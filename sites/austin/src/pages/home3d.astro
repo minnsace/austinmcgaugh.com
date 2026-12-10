@@ -1,0 +1,134 @@
+---
+import Room from "../layouts/Room.astro";
+import "../styles/room.css";
+
+/**
+ * The room: a small 3D studio apartment that works as a homepage.
+ * Every object in it is a door to a page. The list below is the same set
+ * of doors as plain links — it is what visitors get with no JavaScript,
+ * reduced motion, Save-Data, or no WebGL2/WebGPU, and it stays on screen
+ * until the 3D scene has actually started.
+ *
+ * Link note: the Daily Verse and After Vespers project pages exist on the
+ * unmerged seo/phase-1 branch but not on main yet, so the Bible, the
+ * Daily Verse poster, and the After Vespers poster point at /projects/
+ * for now. Retarget them to /projects/daily-verse/ and
+ * /projects/after-vespers/ when those pages land. The hotspot data in
+ * src/scripts/room.ts must change in the same commit.
+ */
+const doors = [
+  {
+    title: "My Bible",
+    line: "Where the day starts — morning prayer, then code.",
+    href: "/projects/",
+  },
+  {
+    title: "The gaming setup",
+    line: "Where the work happens. BeThere Immersive by day, Minnsace by night.",
+    href: "/projects/",
+  },
+  {
+    title: "Deadlight Tavern",
+    line: "Published. A free-to-play tavern on Steam, and the first Minnsace release.",
+    href: "/projects/deadlight-tavern/",
+  },
+  {
+    title: "Daily Verse",
+    line: "Published. Bible puzzles for iOS and Android — one verse, one puzzle, every day.",
+    href: "/projects/",
+  },
+  {
+    title: "After Vespers",
+    line: "In the works. A short, quiet game about the hour after evening prayer.",
+    href: "/projects/",
+  },
+  {
+    title: "ABSOLUTION",
+    line: "In the works in the Forge — an exorcist, a vampire, and a town held hostage by its dead.",
+    href: "/projects/",
+  },
+  {
+    title: "NARROWGATE",
+    line: "In the works. The big one — a full game built in the Forge.",
+    href: "/projects/",
+  },
+  {
+    title: "Mossback",
+    line: "The Forge benchmark that became a playable demo on itch.io.",
+    href: "/projects/",
+  },
+  {
+    title: "The cross",
+    line: "The center of the room, and of everything else in it.",
+    href: "/about/",
+  },
+  {
+    title: "The reading chair",
+    line: "Most mornings start here, not at the desk.",
+    href: "/about/",
+  },
+  {
+    title: "Mia",
+    line: "Five years old, asleep on the job, runs the place anyway.",
+    href: "/about/",
+  },
+  {
+    title: "The window",
+    line: "Evening light. Where the journal gets written.",
+    href: "/journal/",
+  },
+];
+---
+
+<Room
+  title="The Room"
+  description="A small 3D studio apartment that doubles as Austin McGaugh's homepage. Every object is a door: the Bible, the gaming setup, the game posters, the cat."
+  noindex
+>
+  <div class="room-intro">
+    <h1>Come in.</h1>
+    <p>
+      This is my place — or the greybox of it. Drag to look around, tap a
+      thing to walk up to it, and follow it to the page it stands for.
+    </p>
+  </div>
+
+  <section id="room-stage" class="room-stage" data-quality="quiet" aria-label="A 3D model of Austin's studio apartment">
+    <canvas id="room-canvas" class="room-canvas"></canvas>
+
+    <div class="room-fallback" id="room-fallback">
+      <h2>Everything in the room is a door</h2>
+      <p class="room-fallback-note">
+        The 3D room loads after the page and needs WebGL2 or WebGPU. Until
+        it starts — or if it can't — the same doors are here as a list.
+      </p>
+      <ul class="room-link-list">
+        {
+          doors.map((door) => (
+            <li>
+              <a href={door.href}>
+                <span class="room-link-title">{door.title}</span>
+                <span class="room-link-line">{door.line}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <aside id="room-card" class="room-card" hidden aria-live="polite">
+      <button id="room-card-close" class="room-card-close" type="button" aria-label="Close details">&times;</button>
+      <p class="room-card-kicker">In the room</p>
+      <h2 id="room-card-title"></h2>
+      <p id="room-card-line"></p>
+      <a id="room-card-link" class="button" href="/projects/">Open</a>
+    </aside>
+
+    <button id="room-back" class="room-back" type="button" hidden>&larr; Step back</button>
+  </section>
+
+  <script>
+    const { bootRoom } = await import("../scripts/boot-room");
+    bootRoom();
+  </script>
+</Room>

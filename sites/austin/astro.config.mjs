@@ -19,6 +19,7 @@ export default defineConfig({
         !page.includes("/writing/") &&
         !page.includes("/knowledge/") &&
         !page.includes("/m/") &&
+        !page.includes("/home3d") &&
         !page.includes("/projects/lethecary/"),
       serialize(item) {
         return { ...item, lastmod: item.lastmod ?? new Date().toISOString() };

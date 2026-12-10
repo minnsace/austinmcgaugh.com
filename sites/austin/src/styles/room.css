@@ -1,0 +1,200 @@
+/* Styles for the /home3d/ room page. Imported by that page only. */
+
+.room-intro {
+  max-width: 42rem;
+  margin: 0 0 1.25rem;
+}
+
+.room-intro h1 {
+  margin: 0 0 0.5rem;
+}
+
+.room-intro p {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+.room-stage {
+  position: relative;
+  width: 100%;
+  height: min(78svh, 720px);
+  min-height: 430px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 179, 107, 0.16), transparent 55%),
+    linear-gradient(160deg, #241a12 0%, #171008 58%, #100b06 100%);
+}
+
+.room-canvas {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.room-stage.room-live .room-canvas {
+  display: block;
+}
+
+.room-stage.room-live .room-fallback {
+  display: none;
+}
+
+.room-fallback {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: clamp(1.1rem, 3.5vw, 2.2rem);
+}
+
+.room-fallback h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.35rem;
+}
+
+.room-fallback-note {
+  margin: 0 0 1.2rem;
+  max-width: 34rem;
+  color: var(--color-muted);
+}
+
+.room-link-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-link-list a {
+  display: block;
+  height: 100%;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-panel) 82%, transparent);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.room-link-list a:hover,
+.room-link-list a:focus-visible {
+  border-color: var(--color-amber);
+}
+
+.room-link-list .room-link-title {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.room-link-list .room-link-line {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.room-card {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  width: min(21rem, calc(100% - 2rem));
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-panel) 88%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+
+.room-card[hidden] {
+  display: none;
+}
+
+.room-card-kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-amber);
+}
+
+.room-card h2 {
+  margin: 0 1.4rem 0.35rem 0;
+  font-size: 1.25rem;
+}
+
+.room-card p {
+  margin: 0 0 0.85rem;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.room-card-close {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.room-card-close:hover,
+.room-card-close:focus-visible {
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+
+.room-back {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 3;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-panel) 88%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.room-back[hidden] {
+  display: none;
+}
+
+.room-back:hover,
+.room-back:focus-visible {
+  border-color: var(--color-amber);
+}
+
+@media (max-width: 640px) {
+  .room-stage {
+    height: 68svh;
+    min-height: 380px;
+  }
+
+  .room-card {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+  }
+}
