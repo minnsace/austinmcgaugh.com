@@ -1129,42 +1129,261 @@ export async function startRoom(
     const cone = ball(setupGroup, 0.032, std(0x6c7980), x, 0.88, -2.16);
     cone.scale.z = 0.2;
   }
-  // Pinned studies and small photographs between larger project posters.
-  const studies = canvasTexture(
+  // Pinned papers between the larger project posters: a pencil sketch sheet,
+  // a handwritten notes page, and a level-map doodle. Each paper has its own
+  // texture; an earlier shared texture (a grid of framed triangles) read as
+  // an image-placeholder icon and was replaced.
+  const scribble = (
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    len: number,
+    rnd: () => number,
+  ) => {
+    // One "word" of handwriting: a short wavy stroke with uneven humps.
+    c.beginPath();
+    c.moveTo(x, y);
+    const humps = Math.max(2, Math.round(len / 7));
+    for (let i = 1; i <= humps; i++)
+      c.quadraticCurveTo(
+        x + (len * (i - 0.5)) / humps,
+        y - 3 - rnd() * 3,
+        x + (len * i) / humps,
+        y - (i % 2 ? 1 : 0),
+      );
+    c.stroke();
+  };
+  const paperBase = (c: CanvasRenderingContext2D, w: number, h: number) => {
+    c.fillStyle = "#d9cfb6";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "rgba(90,80,60,0.35)";
+    c.lineWidth = 2;
+    c.strokeRect(3, 3, w - 6, h - 6);
+  };
+  const seeded = (start: number) => {
+    let s = start;
+    return () => (s = (s * 16807) % 2147483647) / 2147483647;
+  };
+  const sketchSheet = canvasTexture(
     (c, w, h) => {
-      c.fillStyle = "#b3a381";
-      c.fillRect(0, 0, w, h);
-      c.strokeStyle = "#4a4b4b";
+      paperBase(c, w, h);
+      const rnd = seeded(11);
+      c.strokeStyle = "#55524c";
       c.lineWidth = 2;
-      for (let i = 0; i < 12; i++) {
-        c.strokeRect(12 + (i % 3) * 70, 12 + Math.floor(i / 3) * 60, 54, 43);
+      // Helmet study, top left: dome, brim, cross slit; stroked twice with a
+      // slight offset for a sketchy hand.
+      for (const o of [0, 1.6]) {
+        c.globalAlpha = o ? 0.45 : 0.9;
         c.beginPath();
-        c.moveTo(14 + (i % 3) * 70, 47 + Math.floor(i / 3) * 60);
-        c.lineTo(40 + (i % 3) * 70, 20 + Math.floor(i / 3) * 60);
-        c.lineTo(65 + (i % 3) * 70, 47 + Math.floor(i / 3) * 60);
+        c.arc(62 + o, 88, 32, Math.PI, 0);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(26 + o, 88);
+        c.lineTo(98 + o, 88);
+        c.moveTo(34 + o, 88);
+        c.lineTo(34 + o, 118);
+        c.moveTo(90 + o, 88);
+        c.lineTo(90 + o, 118);
+        c.moveTo(62 + o, 92);
+        c.lineTo(62 + o, 112);
+        c.moveTo(50 + o, 99);
+        c.lineTo(74 + o, 99);
         c.stroke();
       }
+      c.globalAlpha = 0.9;
+      // Sword study, top right: diagonal blade, guard, pommel.
+      c.beginPath();
+      c.moveTo(204, 30);
+      c.lineTo(160, 92);
+      c.moveTo(168, 82);
+      c.lineTo(188, 100);
+      c.moveTo(176, 96);
+      c.lineTo(186, 108);
+      c.stroke();
+      c.beginPath();
+      c.arc(190, 112, 5, 0, Math.PI * 2);
+      c.stroke();
+      // Shield study, bottom left, cross inside.
+      c.beginPath();
+      c.moveTo(34, 152);
+      c.lineTo(94, 152);
+      c.lineTo(94, 192);
+      c.quadraticCurveTo(94, 216, 64, 228);
+      c.quadraticCurveTo(34, 216, 34, 192);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(64, 162);
+      c.lineTo(64, 208);
+      c.moveTo(46, 178);
+      c.lineTo(82, 178);
+      c.stroke();
+      // Archway study, bottom right.
+      c.beginPath();
+      c.moveTo(150, 226);
+      c.lineTo(150, 178);
+      c.arc(182, 178, 32, Math.PI, 0);
+      c.lineTo(214, 226);
+      c.moveTo(162, 226);
+      c.lineTo(162, 184);
+      c.arc(182, 184, 20, Math.PI, 0);
+      c.lineTo(202, 226);
+      c.stroke();
+      // Caption scribbles under the studies.
+      c.strokeStyle = "#6b675e";
+      c.lineWidth = 1.6;
+      scribble(c, 34, 138, 52, rnd);
+      scribble(c, 152, 138, 46, rnd);
+      scribble(c, 40, 242, 48, rnd);
+      scribble(c, 156, 242, 44, rnd);
     },
     256,
     256,
   );
-  for (const [x, y, w, h] of [
+  const notesPage = canvasTexture(
+    (c, w, h) => {
+      paperBase(c, w, h);
+      const rnd = seeded(29);
+      // Ruled lines and a margin.
+      c.strokeStyle = "rgba(120,132,140,0.55)";
+      c.lineWidth = 1;
+      for (let y = 62; y < h - 12; y += 24) {
+        c.beginPath();
+        c.moveTo(10, y);
+        c.lineTo(w - 10, y);
+        c.stroke();
+      }
+      c.strokeStyle = "rgba(176,106,90,0.7)";
+      c.beginPath();
+      c.moveTo(30, 8);
+      c.lineTo(30, h - 8);
+      c.stroke();
+      // Heading: taller scribbles plus an underline.
+      c.strokeStyle = "#3c4148";
+      c.lineWidth = 2.2;
+      scribble(c, 40, 34, 62, rnd);
+      scribble(c, 110, 34, 44, rnd);
+      c.beginPath();
+      c.moveTo(38, 42);
+      c.lineTo(158, 42);
+      c.stroke();
+      // Body handwriting on the ruled lines; one line crossed out, one
+      // phrase circled.
+      c.lineWidth = 1.7;
+      const rows = [56, 80, 104, 128, 152, 176, 200, 224];
+      rows.forEach((y, ri) => {
+        let x = ri % 3 === 2 ? 58 : 40;
+        while (x < w - 46) {
+          const len = 18 + rnd() * 30;
+          scribble(c, x, y, len, rnd);
+          x += len + 9;
+        }
+        if (ri === 3) {
+          c.beginPath();
+          c.moveTo(38, y - 2);
+          c.lineTo(w - 30, y - 3);
+          c.stroke();
+        }
+        if (ri === 5) {
+          c.beginPath();
+          c.ellipse(86, y - 3, 34, 10, -0.04, 0, Math.PI * 2);
+          c.stroke();
+        }
+      });
+    },
+    256,
+    256,
+  );
+  const mapDoodle = canvasTexture(
+    (c, w, h) => {
+      paperBase(c, w, h);
+      const rnd = seeded(47);
+      c.strokeStyle = "#55524c";
+      c.lineWidth = 2;
+      c.strokeRect(16, 16, w - 32, h - 32);
+      // Rooms of a little dungeon, joined by corridors.
+      const rooms: [number, number, number, number][] = [
+        [30, 96, 52, 44],
+        [104, 60, 60, 40],
+        [104, 140, 44, 52],
+        [176, 104, 56, 62],
+        [52, 176, 40, 44],
+      ];
+      for (const [x, y, rw, rh] of rooms) c.strokeRect(x, y, rw, rh);
+      c.beginPath();
+      c.moveTo(82, 118);
+      c.lineTo(104, 118);
+      c.moveTo(134, 100);
+      c.lineTo(134, 140);
+      c.moveTo(148, 166);
+      c.lineTo(176, 140);
+      c.moveTo(82, 190);
+      c.lineTo(104, 182);
+      c.stroke();
+      // Dashed path winding through.
+      c.setLineDash([5, 5]);
+      c.beginPath();
+      c.moveTo(24, 226);
+      c.quadraticCurveTo(90, 200, 120, 166);
+      c.quadraticCurveTo(150, 130, 200, 120);
+      c.stroke();
+      c.setLineDash([]);
+      // The X, in rust red.
+      c.strokeStyle = "#8a3b2e";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(192, 118);
+      c.lineTo(216, 142);
+      c.moveTo(216, 118);
+      c.lineTo(192, 142);
+      c.stroke();
+      // River along the bottom, forest blobs, compass.
+      c.strokeStyle = "#5a6e7a";
+      c.lineWidth = 1.8;
+      for (const o of [0, 6]) {
+        c.beginPath();
+        c.moveTo(20, 236 + o - 6);
+        for (let x = 20; x <= 236; x += 18)
+          c.quadraticCurveTo(x + 9, 224 + o, x + 18, 232 + o - 4);
+        c.stroke();
+      }
+      c.strokeStyle = "#5d6b52";
+      for (let i = 0; i < 9; i++) {
+        c.beginPath();
+        c.arc(36 + rnd() * 60, 34 + rnd() * 26, 4 + rnd() * 3, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.strokeStyle = "#55524c";
+      c.beginPath();
+      c.arc(216, 40, 13, 0, Math.PI * 2);
+      c.moveTo(216, 52);
+      c.lineTo(216, 30);
+      c.moveTo(210, 38);
+      c.lineTo(216, 29);
+      c.lineTo(222, 38);
+      c.stroke();
+    },
+    256,
+    256,
+  );
+  const paperTextures = [sketchSheet, notesPage, mapDoodle];
+  [
     [-1.92, 2.64, 0.5, 0.34],
     [-0.35, 1.8, 0.26, 0.33],
     [-2.38, 2.22, 0.34, 0.4],
-  ]) {
+  ].forEach(([x, y, w, h], i) => {
     const paper = plane(
       lounge,
       w,
       h,
-      std(0xffffff, { map: studies }),
+      std(0xffffff, { map: paperTextures[i % paperTextures.length] }),
       x,
       y,
       -2.345,
     );
     paper.rotation.z = x * 0.04;
     ball(lounge, 0.011, std(0xa68051), x, y + h / 2 - 0.02, -2.33);
-  }
+  });
   // Leaf silhouettes, stems and a trailing pothos at the window, rather than green spheres.
   plantGroup.children
     .slice(1)
