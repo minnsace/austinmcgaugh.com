@@ -5,7 +5,6 @@ import {
   BoxHelper,
   CanvasTexture,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   Group,
   HemisphereLight,
@@ -25,19 +24,28 @@ import {
   WebGPURenderer,
 } from "three/webgpu";
 import { brick, timber, hide, carpet, city, neon } from "./room-surfaces";
-import { canStand, clearLine, routeTo } from "./room-navigation";
+import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
+import { buildApartment } from "./room-apartment";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
 /**
- * Night loft. Texture GPU budget (RGBA8 + mipmaps, no external textures):
- * high < 48 MiB, standard < 18 MiB, quest < 12 MiB; quiet allocates none.
- * Canvas dimensions capped to 1024 / 512 / 512; DPR 1.75 / 1.25 / 1.
- * Six light objects total: hemisphere + five point practicals. No shadows,
- * render targets, full-screen bloom or reflection buffers. Neon glow is
- * baked into transparent emissive cards and local light-pool decals, so
- * the WebGL2 fallback has the same grade without a postprocessing pass.
- * All three classes use three/webgpu; never mix the legacy three bundle.
+ * Night apartment (v3): the v2 loft is now the living room of a 12 m × 9 m
+ * apartment with a kitchen, hall, bedroom and bathroom (room-apartment.ts).
+ *
+ * Texture GPU budget (RGBA8 + mipmaps, every canvas counted at upload, no
+ * external textures; dev builds expose the measured total as
+ * data-texture-mib): high 42.0 MiB < 48, standard 16.4 MiB < 18, quest
+ * 11.2 MiB < 12; quiet allocates none. Canvas caps 1024 / 512 / 384 px;
+ * tiling wall, tile and stone canvases 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
+ *
+ * Lights: hard cap 8 for the whole apartment, asserted at start-up — the
+ * hemisphere fill, four living-room practicals (desk, floor lamp, window,
+ * neon), and one each for the kitchen pendant, bedroom lamp and bathroom
+ * vanity. No shadow maps, render targets, full-screen bloom or reflection
+ * buffers; glow is baked into emissive cards and additive light-pool decals,
+ * so the WebGL2 fallback has the same grade without a postprocessing pass.
+ * All three classes come from three/webgpu; never mix the legacy bundle.
  */
 
 export interface RoomCardElements {
@@ -149,11 +157,12 @@ const HOTSPOTS: Record<string, HotspotDef> = {
   cat: {
     id: "cat",
     title: "Mia",
-    line: "Five years old, asleep on the job, runs the place anyway.",
+    line: "Five years old, top of the cat tree, runs the place anyway.",
     href: "/about/",
     linkLabel: "About Austin",
-    focusPosition: [-0.35, 1.7, 1.0],
-    focusTarget: [0.45, 0.1, 0.3],
+    // Mia sits on the top perch with her head at eye level (~1.65 m).
+    focusPosition: [-1.2, 1.7, 3.29],
+    focusTarget: [-2.27, 1.655, 3.29],
   },
   window: {
     id: "window",
@@ -164,6 +173,55 @@ const HOTSPOTS: Record<string, HotspotDef> = {
     focusPosition: [-1.1, 1.6, -0.35],
     focusTarget: [-2.68, 1.55, -1.9],
   },
+  // ---- v3 apartment hotspots ----
+  counter: {
+    id: "counter",
+    title: "The kitchen counter",
+    line: "Coffee first. Then whatever is on the workbench this week.",
+    href: "/workshop/",
+    linkLabel: "Open the workshop",
+    focusPosition: [4.6, 1.7, -0.65],
+    focusTarget: [4.7, 0.95, -2.1],
+  },
+  fridge: {
+    id: "fridge",
+    title: "The fridge screen",
+    line: "Grocery list, Mia's vet day, and room for a note from you.",
+    href: "/contact/",
+    linkLabel: "Leave a note",
+    focusPosition: [3.22, 1.7, -0.75],
+    focusTarget: [3.28, 1.42, -1.7],
+  },
+  bed: {
+    id: "bed",
+    title: "The bed",
+    line: "Lamplight, rain on the glass, and the day written down before sleep.",
+    href: "/journal/",
+    linkLabel: "Read the journal",
+    focusPosition: [7.0, 1.7, 1.55],
+    focusTarget: [8.4, 0.6, -0.3],
+  },
+  mirror: {
+    id: "mirror",
+    title: "Daily Verse, on the mirror",
+    line: "One verse every morning before anything else gets a say. The app does the same for anyone.",
+    href: "/projects/",
+    linkLabel: "See Daily Verse",
+    focusPosition: [6.15, 1.7, 5.25],
+    focusTarget: [6.15, 1.6, 6.57],
+  },
+};
+
+/** One named stance per room: where the room buttons and ?room-stance= land. */
+const ROOM_STANCES: Record<
+  string,
+  { position: [number, number]; target: [number, number, number] }
+> = {
+  living: { position: [0, 3.65], target: [-0.45, 1.3, -1.6] },
+  kitchen: { position: [3.25, 1.95], target: [5.4, 1.05, -1.4] },
+  hall: { position: [3.4, 3.35], target: [7.8, 1.5, 3.36] },
+  bedroom: { position: [6.95, 1.9], target: [8.7, 0.75, -0.6] },
+  bathroom: { position: [6.05, 4.75], target: [6.9, 1.2, 6.6] },
 };
 
 function posterDef(
@@ -312,6 +370,9 @@ export async function startRoom(
   const camera = new PerspectiveCamera(68, 1, 0.05, 40);
 
   // Lighting first: separate warm practical pools and cool window/screen spill.
+  // Apartment light budget, hard cap 8: this hemisphere + four living-room
+  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light
+  // (added in room-apartment.ts). Every other glow is emissive or a decal.
   scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.22));
   const light = (
     color: number,
@@ -328,9 +389,10 @@ export async function startRoom(
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
   light(0xffbc72, 15, 4.1, 1.7, 1.65, 2.35); // floor lamp / leather
-  light(0x59c8ff, 18, 6, -2.25, 2.25, 0.4); // window
+  // Window spill sits between the reading corner and Mia's cat tree, so it
+  // rims her from behind when the player faces her.
+  light(0x59c8ff, 18, 5.2, -2.3, 2.2, 1.6); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
-  light(0x5ae5df, 3.2, 2.4, -0.7, 1.25, -1.92); // screens
 
   // ---- Build helpers ----
   const disposables: { dispose(): void }[] = [];
@@ -438,16 +500,20 @@ export async function startRoom(
     parent.add(mesh);
     return mesh;
   };
+  // Measured, not estimated: RGBA8 bytes of every canvas uploaded, + 1/3 for mips.
+  let textureBytes = 0;
   const canvasTexture = (
     draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
     w = 256,
     h = 340,
   ) => {
     const el = document.createElement("canvas");
-    const cap = options.tier === "high" ? 1024 : 512;
+    const cap =
+      options.tier === "high" ? 1024 : options.tier === "quest" ? 384 : 512;
     const scale = Math.min(1, cap / Math.max(w, h));
     el.width = Math.round(w * scale);
     el.height = Math.round(h * scale);
+    textureBytes += (el.width * el.height * 4 * 4) / 3;
     const ctx = el.getContext("2d");
     if (ctx) {
       ctx.scale(scale, scale);
@@ -502,8 +568,8 @@ export async function startRoom(
   const floor = plane(roomGroup, 5.4, 6.6, woodMat, 0, 0, 0.9);
   floor.rotation.x = -Math.PI / 2;
   plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, -2.4);
-  const rightWall = plane(roomGroup, 6.6, 3.3, brickMat, 2.7, 1.65, 0.9);
-  rightWall.rotation.y = -Math.PI / 2;
+  // The east wall is built by room-apartment.ts, with the kitchen and hall
+  // doorways cut through it.
   const frontWall = plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, 4.2);
   frontWall.rotation.y = Math.PI;
   const leftWall = plane(roomGroup, 6.6, 3.3, brickMat, -2.7, 1.65, 0.9);
@@ -513,7 +579,12 @@ export async function startRoom(
   for (const z of [-2.25, 0, 2.25, 4.05])
     box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
   box(roomGroup, 5.4, 0.12, 0.06, woodMat, 0, 0.06, -2.36);
-  box(roomGroup, 0.06, 0.12, 6.6, woodMat, 2.66, 0.06, 0.9);
+  for (const [z0, z1] of [
+    [-2.4, -2.2],
+    [-0.6, 2.75],
+    [3.95, 4.2],
+  ])
+    box(roomGroup, 0.06, 0.12, z1 - z0, woodMat, 2.67, 0.06, (z0 + z1) / 2);
   // Door and industrial conduit make the reverse view a complete room too.
   box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
   box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
@@ -772,29 +843,7 @@ export async function startRoom(
   rugOuter.rotation.x = -Math.PI / 2;
   rugOuter.userData.walkableFloor = true;
 
-  const catGroup = new Group();
-  catGroup.position.set(0.45, 0.01, 0.3);
-  catGroup.rotation.y = -0.5;
-  scene.add(catGroup);
-  const catFur = std(0x3c3a42);
-  const catBody = ball(catGroup, 0.085, catFur, 0, 0.05, 0);
-  catBody.scale.set(1.5, 0.62, 1.05);
-  ball(catGroup, 0.052, catFur, 0.1, 0.045, 0.035);
-  const earGeo = new ConeGeometry(0.016, 0.032, 8);
-  disposables.push(earGeo);
-  const earA = new Mesh(earGeo, catFur);
-  earA.position.set(0.085, 0.095, 0.015);
-  catGroup.add(earA);
-  const earB = new Mesh(earGeo, catFur);
-  earB.position.set(0.115, 0.095, 0.055);
-  catGroup.add(earB);
-  const tailGeo = new TorusGeometry(0.075, 0.014, 8, 18, Math.PI * 0.95);
-  disposables.push(tailGeo);
-  const tail = new Mesh(tailGeo, catFur);
-  tail.rotation.x = -Math.PI / 2;
-  tail.position.set(-0.02, 0.018, 0.01);
-  catGroup.add(tail);
-  register(catGroup, HOTSPOTS.cat);
+  // Mia moved to her cat tree by the window wall (room-apartment.ts).
 
   // ---- Dressing: bookshelf, plant, dumbbells, Minnsace shelf plaque ----
   const shelfGroup = new Group();
@@ -843,7 +892,7 @@ export async function startRoom(
       iron,
       2.42,
       0.045,
-      2.9 + dz,
+      2.38 + dz,
     );
     handle.rotation.z = Math.PI / 2;
     const plateA = cyl(
@@ -854,7 +903,7 @@ export async function startRoom(
       iron,
       2.35,
       0.045,
-      0.75 + dz,
+      2.38 + dz,
     );
     plateA.rotation.z = Math.PI / 2;
     const plateB = cyl(
@@ -865,7 +914,7 @@ export async function startRoom(
       iron,
       2.49,
       0.045,
-      0.75 + dz,
+      2.38 + dz,
     );
     plateB.rotation.z = Math.PI / 2;
   }
@@ -1437,11 +1486,41 @@ export async function startRoom(
       1.0 + i * 0.23,
     );
 
+  // ---- v3: kitchen, hall, bedroom, bathroom and Mia's cat tree ----
+  const apartment = buildApartment({
+    scene,
+    tier: options.tier,
+    disposables,
+    std,
+    basic,
+    box,
+    cyl,
+    ball,
+    plane,
+    canvasTexture,
+    register: (root, id) => register(root, HOTSPOTS[id]),
+    light,
+    brickMat,
+    woodMat,
+    metal,
+    leather,
+    warmGlow,
+    glowMap,
+    rugMap,
+    masonry,
+    woodMap,
+    cityMap: windowTexture,
+  });
+
   // ---- First-person camera and collision-aware stance glides ----
-  const doorway = stanceFromTarget(
-    new Vector3(0, EYE_HEIGHT, 3.65),
-    new Vector3(-0.45, 1.3, -1.6),
-  );
+  const roomStance = (name: string) => {
+    const r = ROOM_STANCES[name];
+    return stanceFromTarget(
+      new Vector3(r.position[0], EYE_HEIGHT, r.position[1]),
+      new Vector3(...r.target),
+    );
+  };
+  const doorway = roomStance("living");
   const current = cloneStance(doorway);
   let animFrom = cloneStance(doorway),
     animTo = cloneStance(doorway);
@@ -1542,6 +1621,24 @@ export async function startRoom(
   };
   card.close.addEventListener("click", () => setFocus(null), { signal });
   backButton.addEventListener("click", () => setFocus(null), { signal });
+  // Room buttons glide to each room's named stance along the routed path.
+  const goToRoom = (name: string) => {
+    interact();
+    if (!ROOM_STANCES[name]) return;
+    if (flyTo(roomStance(name))) {
+      focusedId = null;
+      hoveredId = null;
+      setHighlight(null);
+      refreshCard();
+    }
+  };
+  const roomNav = host.querySelector<HTMLElement>("[data-room-nav]");
+  if (roomNav) roomNav.hidden = false;
+  host.querySelectorAll<HTMLButtonElement>("[data-room-stance]").forEach((b) =>
+    b.addEventListener("click", () => goToRoom(b.dataset.roomStance ?? ""), {
+      signal,
+    }),
+  );
   const movementKeys = [
     "KeyW",
     "KeyA",
@@ -1748,8 +1845,21 @@ export async function startRoom(
   observer.observe(host);
   // Development-only repeatable views and observations for browser QA. Stripped in builds.
   if (import.meta.env.DEV) {
-    const view = new URLSearchParams(location.search).get("room-view");
+    const query = new URLSearchParams(location.search);
+    const view = query.get("room-view");
     if (view && defs.has(view)) setFocus(view);
+    // Jump straight to a room stance, or an explicit "x,z,yaw,pitch", for QA.
+    const jump = query.get("room-stance");
+    if (jump && ROOM_STANCES[jump]) Object.assign(current, roomStance(jump));
+    else if (jump) {
+      const [x, z, yaw, pitch] = jump.split(",").map(Number);
+      if ([x, z, yaw].every(Number.isFinite)) {
+        current.position.set(x, EYE_HEIGHT, z);
+        current.yaw = yaw;
+        current.pitch = Number.isFinite(pitch) ? pitch : 0;
+      }
+    }
+    if (jump) interact();
     host.addEventListener(
       "room-test-focus",
       ((e: CustomEvent<string | null>) => setFocus(e.detail)) as EventListener,
@@ -1759,6 +1869,11 @@ export async function startRoom(
   let last = performance.now(),
     sampleStart = last,
     frames = 0;
+  let lightCount = 0;
+  scene.traverse((o: any) => {
+    if (o.isLight) lightCount++;
+  });
+  if (lightCount > 8) throw new Error(`Light budget exceeded: ${lightCount}`);
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.min(0.05, (now - last) / 1000);
@@ -1840,6 +1955,7 @@ export async function startRoom(
         canvas.style.cursor = id ? "pointer" : "grab";
       }
     }
+    apartment.update(now);
     renderer.render(scene, camera);
     if (import.meta.env.DEV) {
       frames++;
@@ -1853,7 +1969,9 @@ export async function startRoom(
         .map((n: number) => n.toFixed(3))
         .join(",");
       host.dataset.yaw = (current.yaw + lookYaw).toFixed(3);
-      host.dataset.lights = "6";
+      host.dataset.lights = String(lightCount);
+      host.dataset.textureMib = (textureBytes / 1048576).toFixed(1);
+      host.dataset.room = roomAt(current.position) ?? "";
     }
   });
   return {

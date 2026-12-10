@@ -1,0 +1,102 @@
+{
+  "desktop-bathroom": {
+    "quality": "high",
+    "renderer": "webgl2",
+    "position": "6.050,1.700,4.750",
+    "yaw": "-2.711",
+    "lights": "8",
+    "textureMib": "42.0",
+    "room": "bathroom",
+    "fps": "2.2"
+  },
+  "desktop-bedroom": {
+    "quality": "high",
+    "renderer": "webgl2",
+    "position": "6.950,1.700,1.900",
+    "yaw": "-0.611",
+    "lights": "8",
+    "textureMib": "42.0",
+    "room": "bedroom",
+    "fps": "2.0"
+  },
+  "desktop-cat-tree": {
+    "quality": "high",
+    "renderer": "webgl2",
+    "position": "-0.700,1.700,3.290",
+    "yaw": "1.571",
+    "lights": "8",
+    "textureMib": "42.0",
+    "room": "living",
+    "fps": "1.5"
+  },
+  "desktop-kitchen": {
+    "quality": "high",
+    "renderer": "webgl2",
+    "position": "3.250,1.700,1.950",
+    "yaw": "-0.571",
+    "lights": "8",
+    "textureMib": "42.0",
+    "room": "kitchen",
+    "fps": "1.5"
+  },
+  "desktop-living-doorway": {
+    "quality": "high",
+    "renderer": "webgl2",
+    "position": "0.000,1.700,3.650",
+    "yaw": "0.086",
+    "lights": "8",
+    "textureMib": "42.0",
+    "room": "living",
+    "fps": "1.0"
+  },
+  "phone-bathroom": {
+    "quality": "standard",
+    "renderer": "webgl2",
+    "position": "6.050,1.700,4.750",
+    "yaw": "-2.711",
+    "lights": "8",
+    "textureMib": "16.4",
+    "room": "bathroom",
+    "fps": "6.1"
+  },
+  "phone-bedroom": {
+    "quality": "standard",
+    "renderer": "webgl2",
+    "position": "6.950,1.700,1.900",
+    "yaw": "-0.611",
+    "lights": "8",
+    "textureMib": "16.4",
+    "room": "bedroom",
+    "fps": "4.1"
+  },
+  "phone-cat-tree": {
+    "quality": "standard",
+    "renderer": "webgl2",
+    "position": "-0.700,1.700,3.290",
+    "yaw": "1.571",
+    "lights": "8",
+    "textureMib": "16.4",
+    "room": "living",
+    "fps": "4.7"
+  },
+  "phone-kitchen": {
+    "quality": "standard",
+    "renderer": "webgl2",
+    "position": "3.250,1.700,1.950",
+    "yaw": "-0.571",
+    "lights": "8",
+    "textureMib": "16.4",
+    "room": "kitchen",
+    "fps": "3.9"
+  },
+  "phone-living-doorway": {
+    "quality": "standard",
+    "renderer": "webgl2",
+    "position": "0.000,1.700,3.650",
+    "yaw": "0.086",
+    "lights": "8",
+    "textureMib": "16.4",
+    "room": "living",
+    "fps": "4.1"
+  }
+}

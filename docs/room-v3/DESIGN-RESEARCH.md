@@ -156,7 +156,7 @@ footprint is **12.0 m × 9.0 m** (x −2.7…9.3, z −2.4…6.6).
 ```
  z=-2.4  ┌──────── window ───────┬─ brick backsplash ─┬──── window ────┐
          │W                      │ fridge  sink       │      plant     │
-         │I   desk + cross       │            stove E │  wardrobe   ║  │
+         │I   desk + cross       │            stove E │ wardrobe    ║  │
          │N   (poster wall N)    ┊  ┌bar┐       wall  │      bed ═══╣  │
          │D   chair  Bible       ┊  └───┘ stools      │ rug         ║  │
          │O              sofa E  │                    │         lamp   │
@@ -196,7 +196,7 @@ right for private rooms.
 
 | Principle | Where it shaped the build |
 | --- | --- |
-| Command position — **bed** | The headboard sits on the bedroom's solid east wall (x 9.3), with the bed centred at z −0.5. The door is in the south-west corner, so from the pillow you see it diagonally across the room, never in line. The foot points at the kitchen wall, not the door. The window is on the north wall beside the bed, not over it, and there is no beam above. |
+| Command position — **bed** | The headboard sits on the bedroom's solid east wall (x 9.3), with the bed centred at z −0.3. The door is in the south-west corner, so from the pillow you see it diagonally across the room, never in line. The foot points at the kitchen wall, not the door. The window is on the north wall beside the bed, not over it, and there is no beam above. |
 | Command position — **stove** | The stove is on the kitchen's east wall, so the cook faces west with a solid wall behind. Both kitchen openings are diagonally in view (living doorway north-west, hall doorway south-west). |
 | Command position — **sofa** | The existing sofa already qualifies: its back is to the solid east wall and the front door is in view diagonally. The new living ↔ kitchen opening is cut north of the sofa (z −2.2…−0.6), so the sofa keeps a full wall behind it. |
 | Stove and sink not opposed | The sink is on the north counter run under the brick backsplash. The stove is on the east wall, perpendicular to it and more than 1.5 m away. The fridge is at the west end of the north run, not facing the stove. |
@@ -206,7 +206,7 @@ right for private rooms.
 | Clear, lit entry | The front door (living south wall) keeps its swing clear. Mia's cat tree goes on the window wall, 1.6 m from the door arc. The floor lamp's pool lights the entry. The view from the door lands on the cross and desk, not on the kitchen, bathroom or a mirror. |
 | Focal point per room, framed by its doorway | **Living:** the cross above the desk, seen from the front door. **Kitchen:** the pendant-lit breakfast counter, seen from both openings. **Hall:** a lit print and sconce at its east end. **Bedroom:** the bed with its lamp, seen diagonally from the door. **Bathroom:** the glowing mirror, straight ahead from the door. |
 | Layered light within the 8-light cap | **Living:** hemisphere (ambient), desk lamp + floor lamp (task), window spill + neon sign (accent). The old "screens" fill light is cut; the screens stay emissive. **Kitchen:** one warm pendant light (task/ambient), plus emissive under-cabinet strips (task) and the fridge screen (accent). **Bedroom:** one warm lamp only (the brief's "lamplight only"), plus the window's cool cast as a decal. **Bathroom:** one cool light over the vanity, plus the cyan LED strip (emissive accent). **Hall:** no light of its own. It uses an emissive sconce, the print, and light-pool decals. Total: hemisphere + 7 point lights = 8. |
-| Traffic flow ≥ 76 cm | Every route between stances is tested in `room-navigation.test.ts`. The breakfast bar leaves 0.93 m on its west side and 0.78 m to the stove run. The bed leaves 2 m between its south side and the door. The hall runs 1.68 m wide. |
+| Traffic flow ≥ 76 cm | Every route between stances is tested in `room-navigation.test.ts`. The breakfast bar leaves 0.78 m on its west side and 0.76 m to the stove run. A 0.6 m strip between the wardrobe and the bed keeps the bedroom window reachable. The bed leaves 2 m between its south side and the door. The hall runs 1.68 m wide. |
 | Scale and proportion | The bed is 1.6 × 2.1 in a 2.9 m-wide room, with 0.45 m nightstands. The breakfast bar is 1.3 × 0.6 with two stools. The tub is 1.85 m in a 3.9 m bathroom. Counters are 0.9 m high and 0.62 m deep. |
 | Texture contrast in the dark palette | **Kitchen:** brick backsplash vs. smooth dark stone counters (with a roughness map) vs. brushed steel. **Bedroom:** matte plaster walls vs. wood grain vs. soft textile (bedding, throw, rug). **Bathroom:** gloss tile (with a roughness map) vs. matte towel vs. glass. **Living:** carried over from v2. |
 | Five-element balance | **Kitchen:** fire (stove, pendants) and water (sink) kept apart, earth (brick, stone), metal (steel), wood (floor, fruit bowl, herbs). **Bedroom (restful, yin):** wood-led (bed, floor, wardrobe), water (dark blue bedding, the wet window), earth (warm throw, ceramic lamp), one small fire (the lamp), a plant. **Bathroom (water-heavy):** balanced with wood (bath mat and shelf, a plant) and earth (stone vanity top), with metal limited to the towel rail and taps. **Living:** unchanged; it already carries all five. |
