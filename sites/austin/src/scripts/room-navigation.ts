@@ -1,12 +1,56 @@
-/** Floor-space collision, shared by keyboard walking and stance glides. Metres. */
+/**
+ * Floor-space collision for the v3 apartment, shared by keyboard walking and
+ * stance glides. Metres; x runs east, z runs south, y = 0 is the floor.
+ *
+ * Walkable space is the union of room interiors (inset by the player radius)
+ * and the open doorway frames between them. Furniture footprints are then
+ * subtracted. Layout rationale: docs/room-v3/DESIGN-RESEARCH.md.
+ */
 export interface FloorPoint {
   x: number;
   z: number;
 }
+export interface FloorRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+export interface Doorway extends FloorRect {
+  /** "x": the wall runs along z, so you cross it travelling in x. */
+  axis: "x" | "z";
+}
 export const PLAYER_RADIUS = 0.19;
-export const ROOM_BOUNDS = { minX: -2.7, maxX: 2.7, minZ: -2.4, maxZ: 4.2 };
-// Conservative footprints include rotated chair arms, lamp bases and sleeping Mia.
-export const FURNITURE = [
+export const WALL_HEIGHT = 3.3;
+export const DOOR_HEIGHT = 2.3;
+
+/** Room interiors (wall faces). Interior walls are 0.12 m thick. */
+export const ROOMS = {
+  living: { minX: -2.7, maxX: 2.7, minZ: -2.4, maxZ: 4.2 },
+  kitchen: { minX: 2.82, maxX: 6.3, minZ: -2.4, maxZ: 2.4 },
+  bedroom: { minX: 6.42, maxX: 9.3, minZ: -2.4, maxZ: 2.4 },
+  hall: { minX: 2.82, maxX: 7.8, minZ: 2.52, maxZ: 4.2 },
+  bathroom: { minX: 5.4, maxX: 9.3, minZ: 4.32, maxZ: 6.6 },
+} satisfies Record<string, FloorRect>;
+export type RoomName = keyof typeof ROOMS;
+
+/** Open frames, spanning the full wall thickness. */
+export const DOORWAYS: Doorway[] = [
+  { axis: "x", minX: 2.7, maxX: 2.82, minZ: -2.2, maxZ: -0.6 }, // living ↔ kitchen
+  { axis: "x", minX: 2.7, maxX: 2.82, minZ: 2.75, maxZ: 3.95 }, // living ↔ hall
+  { axis: "z", minX: 3.3, maxX: 4.5, minZ: 2.4, maxZ: 2.52 }, // kitchen ↔ hall
+  { axis: "z", minX: 6.7, maxX: 7.6, minZ: 2.4, maxZ: 2.52 }, // bedroom ↔ hall
+  { axis: "z", minX: 5.5, maxX: 6.3, minZ: 4.2, maxZ: 4.32 }, // bathroom ↔ hall
+];
+
+/** Whole-apartment extent: 12.0 m × 9.0 m. */
+export const APARTMENT_BOUNDS = { minX: -2.7, maxX: 9.3, minZ: -2.4, maxZ: 6.6 };
+/** v2 name, kept for callers that only need the living room. */
+export const ROOM_BOUNDS = ROOMS.living;
+
+// Conservative footprints include rotated chair arms, lamp bases and stools.
+export const FURNITURE: FloorRect[] = [
+  // Living room (v2 set, Mia's rug spot replaced by the cat tree)
   { minX: -1.85, maxX: 0.36, minZ: -2.4, maxZ: -1.62 }, // desk / PC
   { minX: -2.52, maxX: -1.48, minZ: -1.82, maxZ: -0.8 }, // chair
   { minX: -2.6, maxX: -2.04, minZ: -0.78, maxZ: -0.22 }, // Bible table
@@ -14,19 +58,63 @@ export const FURNITURE = [
   { minX: 0.25, maxX: 1.2, minZ: 0.9, maxZ: 1.9 }, // coffee table
   { minX: -2.65, maxX: -2.2, minZ: 0.85, maxZ: 1.88 }, // bookshelf
   { minX: -2.5, maxX: -2.12, minZ: 0.43, maxZ: 0.81 }, // plant
-  { minX: 0.23, maxX: 0.67, minZ: 0.12, maxZ: 0.48 }, // cat
-  { minX: 2.22, maxX: 2.62, minZ: 2.65, maxZ: 3.12 }, // dumbbells
+  { minX: -2.66, maxX: -1.98, minZ: 2.95, maxZ: 3.63 }, // Mia's cat tree
+  { minX: 2.2, maxX: 2.62, minZ: 2.18, maxZ: 2.6 }, // dumbbells (moved off the hall doorway)
   { minX: 1.5, maxX: 1.9, minZ: 2.15, maxZ: 2.55 }, // floor lamp
+  // Kitchen
+  { minX: 2.82, maxX: 3.62, minZ: -2.4, maxZ: -1.66 }, // fridge
+  { minX: 3.62, maxX: 6.3, minZ: -2.4, maxZ: -1.76 }, // north counter run (sink)
+  { minX: 5.66, maxX: 6.3, minZ: -1.76, maxZ: 0.7 }, // east counter (stove)
+  { minX: 3.6, maxX: 4.9, minZ: 0.3, maxZ: 0.92 }, // breakfast bar
+  { minX: 3.78, maxX: 4.72, minZ: 1.08, maxZ: 1.5 }, // two stools
+  // Bedroom
+  { minX: 7.12, maxX: 9.3, minZ: -1.2, maxZ: 0.62 }, // bed
+  { minX: 8.78, maxX: 9.3, minZ: -1.66, maxZ: -1.2 }, // north nightstand
+  { minX: 8.78, maxX: 9.3, minZ: 0.62, maxZ: 1.08 }, // south nightstand + lamp
+  { minX: 6.42, maxX: 7.32, minZ: -2.4, maxZ: -1.8 }, // wardrobe (north wall)
+  { minX: 8.84, maxX: 9.3, minZ: -2.4, maxZ: -1.94 }, // plant
+  // Bathroom
+  { minX: 7.35, maxX: 9.3, minZ: 5.8, maxZ: 6.6 }, // tub + screen
+  { minX: 5.7, maxX: 6.6, minZ: 6.08, maxZ: 6.6 }, // vanity
+  { minX: 8.62, maxX: 9.3, minZ: 4.42, maxZ: 5.1 }, // toilet
 ];
+
+const insideRoom = (p: FloorPoint, r: number) =>
+  Object.values(ROOMS).some(
+    (room) =>
+      p.x >= room.minX + r &&
+      p.x <= room.maxX - r &&
+      p.z >= room.minZ + r &&
+      p.z <= room.maxZ - r,
+  );
+const insideDoorway = (p: FloorPoint, r: number) =>
+  DOORWAYS.some((d) =>
+    d.axis === "x"
+      ? p.x >= d.minX - r - 0.01 &&
+        p.x <= d.maxX + r + 0.01 &&
+        p.z >= d.minZ + r &&
+        p.z <= d.maxZ - r
+      : p.z >= d.minZ - r - 0.01 &&
+        p.z <= d.maxZ + r + 0.01 &&
+        p.x >= d.minX + r &&
+        p.x <= d.maxX - r,
+  );
+
+export function roomAt(p: FloorPoint): RoomName | null {
+  for (const [name, room] of Object.entries(ROOMS))
+    if (
+      p.x >= room.minX &&
+      p.x <= room.maxX &&
+      p.z >= room.minZ &&
+      p.z <= room.maxZ
+    )
+      return name as RoomName;
+  return null;
+}
+
 export function canStand(p: FloorPoint): boolean {
   const r = PLAYER_RADIUS;
-  if (
-    p.x < ROOM_BOUNDS.minX + r ||
-    p.x > ROOM_BOUNDS.maxX - r ||
-    p.z < ROOM_BOUNDS.minZ + r ||
-    p.z > ROOM_BOUNDS.maxZ - r
-  )
-    return false;
+  if (!insideRoom(p, r) && !insideDoorway(p, r)) return false;
   return !FURNITURE.some(
     (b) =>
       p.x > b.minX - r &&
@@ -44,21 +132,57 @@ export function clearLine(a: FloorPoint, b: FloorPoint): boolean {
   }
   return true;
 }
-/** A small visibility graph gives glides collision-free corners, then shortcuts them. */
-export function routeTo(a: FloorPoint, b: FloorPoint): FloorPoint[] {
-  if (!canStand(a) || !canStand(b)) return [];
-  if (clearLine(a, b)) return [b];
+
+/** Waypoints either side of every doorway, on its centre line. */
+const doorNodes = (): FloorPoint[] =>
+  DOORWAYS.flatMap((d) => {
+    const cx = (d.minX + d.maxX) / 2,
+      cz = (d.minZ + d.maxZ) / 2,
+      off = PLAYER_RADIUS + 0.12;
+    return d.axis === "x"
+      ? [
+          { x: d.minX - off, z: cz },
+          { x: cx, z: cz },
+          { x: d.maxX + off, z: cz },
+        ]
+      : [
+          { x: cx, z: d.minZ - off },
+          { x: cx, z: cz },
+          { x: cx, z: d.maxZ + off },
+        ];
+  });
+/** Inside corners of every room, so glides can turn along walls. */
+const roomNodes = (): FloorPoint[] => {
+  const m = PLAYER_RADIUS + 0.05;
+  return Object.values(ROOMS).flatMap((r) => [
+    { x: r.minX + m, z: r.minZ + m },
+    { x: r.maxX - m, z: r.minZ + m },
+    { x: r.minX + m, z: r.maxZ - m },
+    { x: r.maxX - m, z: r.maxZ - m },
+  ]);
+};
+let staticNodes: FloorPoint[] | null = null;
+const graphNodes = () => {
+  if (staticNodes) return staticNodes;
   const margin = PLAYER_RADIUS + 0.045;
-  const nodes = [
-    a,
-    b,
+  staticNodes = [
+    ...doorNodes(),
+    ...roomNodes(),
     ...FURNITURE.flatMap((r) => [
       { x: r.minX - margin, z: r.minZ - margin },
       { x: r.maxX + margin, z: r.minZ - margin },
       { x: r.minX - margin, z: r.maxZ + margin },
       { x: r.maxX + margin, z: r.maxZ + margin },
-    ]).filter(canStand),
-  ];
+    ]),
+  ].filter(canStand);
+  return staticNodes;
+};
+
+/** A small visibility graph gives glides collision-free corners and doorways. */
+export function routeTo(a: FloorPoint, b: FloorPoint): FloorPoint[] {
+  if (!canStand(a) || !canStand(b)) return [];
+  if (clearLine(a, b)) return [b];
+  const nodes = [a, b, ...graphNodes()];
   const costs = nodes.map(() => Infinity),
     previous = nodes.map(() => -1),
     visited = new Set<number>();
@@ -72,18 +196,31 @@ export function routeTo(a: FloorPoint, b: FloorPoint): FloorPoint[] {
     if (best === 1) {
       const path: FloorPoint[] = [];
       for (let i = 1; i > 0; i = previous[i]) path.unshift(nodes[i]);
-      return path;
+      return shortcut(a, path);
     }
     visited.add(best);
     nodes.forEach((p, i) => {
-      if (visited.has(i) || !clearLine(nodes[best], p)) return;
+      if (visited.has(i)) return;
       const cost =
         costs[best] + Math.hypot(p.x - nodes[best].x, p.z - nodes[best].z);
-      if (cost < costs[i]) {
-        costs[i] = cost;
-        previous[i] = best;
-      }
+      if (cost >= costs[i] || !clearLine(nodes[best], p)) return;
+      costs[i] = cost;
+      previous[i] = best;
     });
   }
   return [];
+}
+/** Drop waypoints that a straight line can skip. */
+function shortcut(a: FloorPoint, path: FloorPoint[]): FloorPoint[] {
+  const out: FloorPoint[] = [];
+  let from = a,
+    i = 0;
+  while (i < path.length) {
+    let j = path.length - 1;
+    while (j > i && !clearLine(from, path[j])) j--;
+    out.push(path[j]);
+    from = path[j];
+    i = j + 1;
+  }
+  return out;
 }

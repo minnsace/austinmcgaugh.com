@@ -3,7 +3,8 @@ import Room from "../layouts/Room.astro";
 import "../styles/room.css";
 
 /**
- * The room: a small 3D studio apartment that works as a homepage.
+ * The apartment: a small 3D home (living room, kitchen, bedroom, bathroom)
+ * that works as a homepage.
  * Every object in it is a door to a page. The list below is the same set
  * of doors as plain links — it is what visitors get with no JavaScript,
  * reduced motion, Save-Data, or no WebGL2/WebGPU, and it stays on screen
@@ -69,7 +70,7 @@ const doors = [
   },
   {
     title: "Mia",
-    line: "Five years old, asleep on the job, runs the place anyway.",
+    line: "Five years old, top of the cat tree, runs the place anyway.",
     href: "/about/",
   },
   {
@@ -77,24 +78,44 @@ const doors = [
     line: "Rain on the glass. The city stays awake while the journal gets written.",
     href: "/journal/",
   },
+  {
+    title: "The kitchen counter",
+    line: "Coffee first. Then whatever is on the workbench this week.",
+    href: "/workshop/",
+  },
+  {
+    title: "The fridge screen",
+    line: "Grocery list, Mia's vet day, and room for a note from you.",
+    href: "/contact/",
+  },
+  {
+    title: "The bed",
+    line: "Lamplight, rain on the glass, and the day written down before sleep.",
+    href: "/journal/",
+  },
+  {
+    title: "Daily Verse, on the mirror",
+    line: "One verse every morning before anything else gets a say. The app does the same for anyone.",
+    href: "/projects/",
+  },
 ];
 ---
 
 <Room
   title="The Room"
-  description="A small 3D studio apartment that doubles as Austin McGaugh's homepage. Every object is a door: the Bible, the gaming setup, the game posters, the cat."
+  description="A small 3D apartment that doubles as Austin McGaugh's homepage. Every object is a door: the Bible, the gaming setup, the game posters, the kitchen, the bedroom, the cat."
   noindex
 >
-  <section id="room-stage" class="room-stage" data-quality="quiet" aria-label="A 3D model of Austin's studio apartment">
+  <section id="room-stage" class="room-stage" data-quality="quiet" aria-label="A 3D model of Austin's apartment">
     <canvas id="room-canvas" class="room-canvas" tabindex="0" aria-label="Explore the apartment. Click to look with the mouse, WASD or arrow keys to walk. On touch, drag to look and tap objects or the floor to walk."></canvas>
     <a class="room-title" href="/">Austin McGaugh <span>After hours</span></a>
     <p class="room-help"><span class="room-desktop-help">Click to look · WASD to walk · Esc to return</span><span class="room-touch-help">Drag to look · Tap an object or floor to walk</span></p>
     <span class="room-reticle" aria-hidden="true"></span>
 
     <div class="room-fallback" id="room-fallback">
-      <h2>Everything in the room is a door</h2>
+      <h2>Everything in the apartment is a door</h2>
       <p class="room-fallback-note">
-        The 3D room loads after the page and needs WebGL2 or WebGPU. Until
+        The 3D apartment loads after the page and needs WebGL2 or WebGPU. Until
         it starts — or if it can't — the same doors are here as a list.
       </p>
       <ul class="room-link-list">
@@ -120,6 +141,13 @@ const doors = [
     </aside>
 
     <button id="room-back" class="room-back" type="button" hidden>Doorway</button>
+
+    <nav class="room-rooms" data-room-nav hidden aria-label="Rooms">
+      <button type="button" data-room-stance="living">Living</button>
+      <button type="button" data-room-stance="kitchen">Kitchen</button>
+      <button type="button" data-room-stance="bedroom">Bedroom</button>
+      <button type="button" data-room-stance="bathroom">Bath</button>
+    </nav>
   </section>
 
   <script>

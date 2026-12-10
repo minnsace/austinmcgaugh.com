@@ -165,7 +165,7 @@ const room = htmlFiles.includes("home3d/index.html") ? read("home3d/index.html")
 check(Boolean(room), "Room route exists");
 const roomDocument = parseHTML(room).document;
 check(roomDocument.querySelector('meta[name="robots"]')?.getAttribute("content")?.includes("noindex"), "Room remains noindex");
-check(roomDocument.querySelectorAll(".room-link-list a").length === 12, "Room preserves all twelve fallback doors");
+check(roomDocument.querySelectorAll(".room-link-list a").length === 16, "Room preserves all sixteen fallback doors (twelve v2 + four apartment)");
 check(roomDocument.querySelector("#room-canvas")?.getAttribute("tabindex") === "0", "Room canvas is keyboard focusable");
 check(!room.includes('id="forge-stage"'), "Room owns its renderer");
 check(home.includes("I’m Austin McGaugh, founder of Minnsace Inc."), "Home hero copy");

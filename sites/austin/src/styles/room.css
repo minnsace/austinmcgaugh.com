@@ -255,15 +255,62 @@
   border-color: var(--color-amber);
 }
 
+/* v3 room buttons: one tap glides to each room's named stance. */
+.room-rooms {
+  position: absolute;
+  z-index: 3;
+  top: max(1rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border: 1px solid #b2b7bd35;
+  border-radius: 999px;
+  background: #0a101bcc;
+  backdrop-filter: blur(10px);
+}
+.room-rooms[hidden] {
+  display: none;
+}
+.room-rooms button {
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #d8d9df;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.room-rooms button:hover,
+.room-rooms button:focus-visible {
+  background: #ffffff1a;
+  color: #f4e6d4;
+}
+
 @media (max-width: 640px) {
   .room-title span {
     display: none;
   }
 
+  .room-rooms {
+    top: auto;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .room-rooms button {
+    padding: 0.45rem 0.6rem;
+  }
+
+  .room-live .room-help {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3rem);
+  }
+
   .room-card {
     left: 0.75rem;
     right: 0.75rem;
-    bottom: 0.75rem;
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3rem);
     width: auto;
   }
 }
