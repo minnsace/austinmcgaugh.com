@@ -10,6 +10,7 @@ export default defineConfig({
   trailingSlash: "always",
   compressHTML: true,
   prefetch: false,
+  devToolbar: { enabled: false },
   integrations: [
     mdx(),
     sitemap({

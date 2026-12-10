@@ -1,13 +1,12 @@
 import {
   AgXToneMapping,
-  AmbientLight,
+  AdditiveBlending,
   BoxGeometry,
   BoxHelper,
   CanvasTexture,
   Color,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
   Group,
   HemisphereLight,
   Mesh,
@@ -25,17 +24,20 @@ import {
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
+import { brick, timber, hide, carpet, city, neon } from "./room-surfaces";
+import { canStand, clearLine, routeTo } from "./room-navigation";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
 /**
- * The room scene for /home3d/. Greybox: primitive geometry, flat colors,
- * warm evening light, and a hotspot on every object that stands for a
- * page. All three.js classes come from "three/webgpu" — never mix it with
- * the plain "three" module, the two bundles each inline their own core.
- * WebGPURenderer falls back to a WebGL2 backend on its own when WebGPU
- * is unavailable; which backend actually ran is recorded on the host
- * element as data-renderer="webgpu" | "webgl2".
+ * Night loft. Texture GPU budget (RGBA8 + mipmaps, no external textures):
+ * high < 48 MiB, standard < 18 MiB, quest < 12 MiB; quiet allocates none.
+ * Canvas dimensions capped to 1024 / 512 / 512; DPR 1.75 / 1.25 / 1.
+ * Six light objects total: hemisphere + five point practicals. No shadows,
+ * render targets, full-screen bloom or reflection buffers. Neon glow is
+ * baked into transparent emissive cards and local light-pool decals, so
+ * the WebGL2 fallback has the same grade without a postprocessing pass.
+ * All three classes use three/webgpu; never mix the legacy three bundle.
  */
 
 export interface RoomCardElements {
@@ -77,11 +79,11 @@ interface Stance {
 const CLICK_TRAVEL = 8; // px, same click-vs-drag threshold as the hub stage
 const YAW_RATE = 0.0032; // stage drag-look rates
 const PITCH_RATE = 0.0022;
-const LOOK_YAW_LIMIT = 0.9; // narrowed from the stage's 2.35 for a room
-const LOOK_PITCH_LIMIT = 0.35; // narrowed from the stage's 0.42
+const LOOK_PITCH_LIMIT = 1.25;
 const FOCUS_MS = 1200;
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function stanceFromTarget(position: Vector3, target: Vector3): Stance {
@@ -94,7 +96,11 @@ function stanceFromTarget(position: Vector3, target: Vector3): Stance {
 }
 
 function cloneStance(stance: Stance): Stance {
-  return { position: stance.position.clone(), yaw: stance.yaw, pitch: stance.pitch };
+  return {
+    position: stance.position.clone(),
+    yaw: stance.yaw,
+    pitch: stance.pitch,
+  };
 }
 
 /**
@@ -146,17 +152,17 @@ const HOTSPOTS: Record<string, HotspotDef> = {
     line: "Five years old, asleep on the job, runs the place anyway.",
     href: "/about/",
     linkLabel: "About Austin",
-    focusPosition: [0.45, 1.0, 1.55],
+    focusPosition: [-0.35, 1.7, 1.0],
     focusTarget: [0.45, 0.1, 0.3],
   },
   window: {
     id: "window",
     title: "The window",
-    line: "Evening light. Where the journal gets written.",
+    line: "Rain on the glass. The city stays awake while the journal gets written.",
     href: "/journal/",
     linkLabel: "Read the journal",
     focusPosition: [-1.1, 1.6, -0.35],
-    focusTarget: [-2.68, 1.7, -0.35],
+    focusTarget: [-2.68, 1.55, -1.9],
   },
 };
 
@@ -261,9 +267,23 @@ const POSTERS: { def: HotspotDef; bg: string; status: string }[] = [
   },
 ];
 
-export async function startRoom(host: HTMLElement, options: RoomOptions): Promise<RoomHandle> {
+export async function startRoom(
+  host: HTMLElement,
+  options: RoomOptions,
+): Promise<RoomHandle> {
   const { canvas, card, backButton } = options;
   const reducedMotion = options.reducedMotion;
+  // Bundle one small licensed script face; wait before baking the neon atlas.
+  const scriptFace = new FontFace(
+    "Room Script",
+    "url(/fonts/dancing-script.ttf)",
+  );
+  try {
+    await scriptFace.load();
+    document.fonts.add(scriptFace);
+  } catch {
+    /* system cursive remains usable offline */
+  }
 
   // Renderer creation is isolated here: WebGPU if the browser has it,
   // the renderer's own WebGL2 fallback if it does not.
@@ -273,32 +293,54 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
     powerPreference: "high-performance",
   });
   renderer.toneMapping = AgXToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.32;
   renderer.outputColorSpace = SRGBColorSpace;
   await renderer.init();
-  host.dataset.renderer = renderer.backend.isWebGPUBackend ? "webgpu" : "webgl2";
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.tier === "high" ? 2 : 1.5));
+  host.dataset.renderer = renderer.backend.isWebGPUBackend
+    ? "webgpu"
+    : "webgl2";
+  renderer.setPixelRatio(
+    Math.min(
+      window.devicePixelRatio || 1,
+      options.tier === "high" ? 1.75 : options.tier === "quest" ? 1 : 1.25,
+    ),
+  );
 
   const scene = new Scene();
-  scene.background = new Color(0x191009);
+  scene.background = new Color(0x030711);
 
-  const camera = new PerspectiveCamera(50, 1, 0.05, 80);
+  const camera = new PerspectiveCamera(68, 1, 0.05, 40);
 
-  // ---- Lights: warm evening grade ----
-  scene.add(new HemisphereLight(0xffe2b8, 0x54402a, 0.55));
-  scene.add(new AmbientLight(0x604a33, 0.5));
-  const evening = new DirectionalLight(0xffb36b, 2.4);
-  evening.position.set(-2.3, 2.1, -0.35);
-  evening.target.position.set(1.6, 0.2, 0.6);
-  scene.add(evening, evening.target);
-  const lampLight = new PointLight(0xffd9a0, 14, 7, 2);
-  lampLight.position.set(-1.48, 1.14, -2.0);
-  scene.add(lampLight);
+  // Lighting first: separate warm practical pools and cool window/screen spill.
+  scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.22));
+  const light = (
+    color: number,
+    intensity: number,
+    distance: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
+    const lamp = new PointLight(color, intensity, distance, 2);
+    lamp.position.set(x, y, z);
+    scene.add(lamp);
+    return lamp;
+  };
+  light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
+  light(0xffbc72, 15, 4.1, 1.7, 1.65, 2.35); // floor lamp / leather
+  light(0x59c8ff, 18, 6, -2.25, 2.25, 0.4); // window
+  light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
+  light(0x5ae5df, 3.2, 2.4, -0.7, 1.25, -1.92); // screens
 
   // ---- Build helpers ----
   const disposables: { dispose(): void }[] = [];
   const std = (color: number, extra: Record<string, unknown> = {}) => {
-    const material = new MeshStandardMaterial({ color, roughness: 0.92, metalness: 0.0, ...extra });
+    const material = new MeshStandardMaterial({
+      color,
+      roughness: 0.92,
+      metalness: 0.0,
+      ...extra,
+    });
     disposables.push(material);
     return material;
   };
@@ -317,7 +359,30 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
     y: number,
     z: number,
   ) => {
-    const geometry = new BoxGeometry(w, h, d);
+    const rounded = material.userData.upholstery === true;
+    const geometry = new BoxGeometry(
+      w,
+      h,
+      d,
+      rounded ? 6 : 1,
+      rounded ? 6 : 1,
+      rounded ? 6 : 1,
+    );
+    if (rounded) {
+      const radius = Math.min(0.075, w / 3, h / 3, d / 3),
+        positions = geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        const p = new Vector3().fromBufferAttribute(positions, i);
+        const inner = new Vector3(
+          clamp(p.x, -w / 2 + radius, w / 2 - radius),
+          clamp(p.y, -h / 2 + radius, h / 2 - radius),
+          clamp(p.z, -d / 2 + radius, d / 2 - radius),
+        );
+        p.sub(inner).normalize().multiplyScalar(radius).add(inner);
+        positions.setXYZ(i, p.x, p.y, p.z);
+      }
+      geometry.computeVertexNormals();
+    }
     disposables.push(geometry);
     const mesh = new Mesh(geometry, material);
     mesh.position.set(x, y, z);
@@ -373,95 +438,158 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
     parent.add(mesh);
     return mesh;
   };
-  const canvasTexture = (draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w = 256, h = 340) => {
+  const canvasTexture = (
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+    w = 256,
+    h = 340,
+  ) => {
     const el = document.createElement("canvas");
-    el.width = w;
-    el.height = h;
+    const cap = options.tier === "high" ? 1024 : 512;
+    const scale = Math.min(1, cap / Math.max(w, h));
+    el.width = Math.round(w * scale);
+    el.height = Math.round(h * scale);
     const ctx = el.getContext("2d");
-    if (ctx) draw(ctx, w, h);
+    if (ctx) {
+      ctx.scale(scale, scale);
+      draw(ctx, w, h);
+    }
     const texture = new CanvasTexture(el);
     texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = options.tier === "high" ? 4 : 2;
     disposables.push(texture);
     return texture;
   };
 
-  // ---- Room shell: floor, back wall, left wall (dollhouse corner) ----
+  const masonry = canvasTexture(brick, 1024, 1024);
+  const woodMap = canvasTexture(timber, 1024, 1024);
+  const leatherMap = canvasTexture(hide, 512, 512);
+  const rugMap = canvasTexture(carpet, 768, 1024);
+  const brickRoughness = canvasTexture(
+    (ctx, w, h) => {
+      brick(ctx, w, h);
+      const pixels = ctx.getImageData(
+        0,
+        0,
+        ctx.canvas.width,
+        ctx.canvas.height,
+      );
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const roughness = 205 + Math.round(pixels.data[i] * 0.23);
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = roughness;
+      }
+      ctx.putImageData(pixels, 0, 0);
+    },
+    1024,
+    1024,
+  );
+  brickRoughness.colorSpace = "";
+  const brickMat = std(0xffffff, {
+    map: masonry,
+    bumpMap: masonry,
+    bumpScale: 0.035,
+    roughnessMap: brickRoughness,
+    roughness: 1,
+  });
+  const woodMat = std(0xffffff, {
+    map: woodMap,
+    bumpMap: woodMap,
+    bumpScale: 0.025,
+    roughness: 0.67,
+  });
+  const metal = std(0x171c23, { metalness: 0.72, roughness: 0.4 });
   const roomGroup = new Group();
   scene.add(roomGroup);
-  const floor = plane(roomGroup, 5.4, 4.8, std(0x7a5636), 0, 0, 0);
+  const floor = plane(roomGroup, 5.4, 6.6, woodMat, 0, 0, 0.9);
   floor.rotation.x = -Math.PI / 2;
-  plane(roomGroup, 5.4, 3.0, std(0xcdb69a), 0, 1.5, -2.4);
-  const leftWall = plane(roomGroup, 4.8, 3.0, std(0xc2a988), -2.7, 1.5, 0);
+  plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, -2.4);
+  const rightWall = plane(roomGroup, 6.6, 3.3, brickMat, 2.7, 1.65, 0.9);
+  rightWall.rotation.y = -Math.PI / 2;
+  const frontWall = plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, 4.2);
+  frontWall.rotation.y = Math.PI;
+  const leftWall = plane(roomGroup, 6.6, 3.3, brickMat, -2.7, 1.65, 0.9);
   leftWall.rotation.y = Math.PI / 2;
+  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x161a20), 0, 3.3, 0.9);
+  ceiling.rotation.x = Math.PI / 2;
+  for (const z of [-2.25, 0, 2.25, 4.05])
+    box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
+  box(roomGroup, 5.4, 0.12, 0.06, woodMat, 0, 0.06, -2.36);
+  box(roomGroup, 0.06, 0.12, 6.6, woodMat, 2.66, 0.06, 0.9);
+  // Door and industrial conduit make the reverse view a complete room too.
+  box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
+  box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
+  box(roomGroup, 0.06, 2.4, 0.1, metal, 1.13, 1.2, 4.1);
+  ball(roomGroup, 0.035, std(0xa78958, { metalness: 0.8 }), 0.95, 1.1, 4.08);
+  for (const y of [2.99, 3.06]) {
+    const pipe = cyl(roomGroup, 0.018, 0.018, 5.4, metal, 0, y, -2.29);
+    pipe.rotation.z = Math.PI / 2;
+  }
 
   // ---- Hotspot registry ----
   const defs = new Map<string, HotspotDef>();
-  const rootsById = new Map<string, Group>();
-  const pickables: Group[] = [];
   const helpers = new Map<string, BoxHelper>();
   const register = (root: Group, def: HotspotDef) => {
     root.traverse((child: any) => {
       child.userData.hotspotId = def.id;
     });
     defs.set(def.id, def);
-    rootsById.set(def.id, root);
-    pickables.push(root);
     const helper = new BoxHelper(root, 0xffb36b);
     helper.visible = false;
     scene.add(helper);
     helpers.set(def.id, helper);
   };
 
-  // ---- Window in the left wall, with the evening outside ----
+  // Almost the entire left wall is wet glazing onto an emissive city.
   const windowGroup = new Group();
   scene.add(windowGroup);
-  const windowTexture = canvasTexture((ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
-    gradient.addColorStop(0, "#ffd9a0");
-    gradient.addColorStop(0.55, "#ff9a5c");
-    gradient.addColorStop(1, "#7a4a6b");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#fff3cf";
-    ctx.beginPath();
-    ctx.arc(w * 0.68, h * 0.62, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(46, 26, 44, 0.85)";
-    ctx.fillRect(0, h * 0.8, w, h * 0.2);
-    ctx.fillRect(0, h * 0.72, w * 0.3, h * 0.1);
-    ctx.fillRect(w * 0.55, h * 0.75, w * 0.45, h * 0.07);
-  }, 256, 256);
-  const pane = plane(windowGroup, 1.5, 1.35, basic({ map: windowTexture }), -2.68, 1.75, -0.35);
+  const windowTexture = canvasTexture(city, 1024, 1024);
+  const pane = plane(
+    windowGroup,
+    5.8,
+    2.65,
+    basic({ map: windowTexture, color: 0xc5eaff }),
+    -2.665,
+    1.84,
+    0.8,
+  );
   pane.rotation.y = Math.PI / 2;
-  const frameMat = std(0x4a3520);
-  box(windowGroup, 0.05, 0.07, 1.62, frameMat, -2.67, 2.46, -0.35);
-  box(windowGroup, 0.09, 0.06, 1.66, frameMat, -2.66, 1.04, -0.35);
-  box(windowGroup, 0.05, 1.42, 0.07, frameMat, -2.67, 1.75, -1.13);
-  box(windowGroup, 0.05, 1.42, 0.07, frameMat, -2.67, 1.75, 0.43);
-  box(windowGroup, 0.04, 1.35, 0.045, frameMat, -2.675, 1.75, -0.35);
+  const frameMat = metal;
+  for (const y of [0.5, 1.65, 3.18])
+    box(windowGroup, 0.08, 0.055, 5.9, frameMat, -2.62, y, 0.8);
+  for (const z of [-2.13, -0.66, 0.8, 2.26, 3.73])
+    box(windowGroup, 0.08, 2.75, 0.055, frameMat, -2.62, 1.84, z);
+  box(windowGroup, 0.23, 0.09, 5.95, woodMat, -2.57, 0.48, 0.8);
   register(windowGroup, HOTSPOTS.window);
 
   // ---- Gaming setup on the back wall ----
   const setupGroup = new Group();
   scene.add(setupGroup);
-  const deskWood = std(0x8a6742);
+  const deskWood = woodMat;
   box(setupGroup, 1.7, 0.05, 0.72, deskWood, -0.95, 0.745, -2.0);
   box(setupGroup, 0.05, 0.72, 0.66, deskWood, -1.76, 0.36, -2.0);
   box(setupGroup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
   const darkPlastic = std(0x1d1f26);
   box(setupGroup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
-  const screenTexture = canvasTexture((ctx, w, h) => {
-    ctx.fillStyle = "#0d1420";
-    ctx.fillRect(0, 0, w, h);
-    const lineColors = ["#7ee0a3", "#9fd8ff", "#e8b4ff", "#ffd9a0", "#5b7a99"];
-    for (let i = 0; i < 15; i++) {
-      ctx.fillStyle = lineColors[i % lineColors.length];
-      const indent = (i % 4) * 16;
-      const width = 60 + ((i * 53) % 150);
-      ctx.fillRect(18 + indent, 20 + i * 20, width, 7);
-    }
-  }, 320, 200);
+  const screenTexture = canvasTexture(
+    (ctx, w, h) => {
+      ctx.fillStyle = "#0d1420";
+      ctx.fillRect(0, 0, w, h);
+      const lineColors = [
+        "#7ee0a3",
+        "#9fd8ff",
+        "#e8b4ff",
+        "#ffd9a0",
+        "#5b7a99",
+      ];
+      for (let i = 0; i < 15; i++) {
+        ctx.fillStyle = lineColors[i % lineColors.length];
+        const indent = (i % 4) * 16;
+        const width = 60 + ((i * 53) % 150);
+        ctx.fillRect(18 + indent, 20 + i * 20, width, 7);
+      }
+    },
+    320,
+    200,
+  );
   plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
   box(setupGroup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
   box(setupGroup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
@@ -469,17 +597,41 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   box(setupGroup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
   // PC tower on the floor, glow strip on its front edge
   box(setupGroup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
-  box(setupGroup, 0.02, 0.4, 0.02, basic({ color: 0x67e8f9 }), 0.115, 0.26, -1.84);
+  box(
+    setupGroup,
+    0.02,
+    0.4,
+    0.02,
+    basic({ color: 0x67e8f9 }),
+    0.115,
+    0.26,
+    -1.84,
+  );
   // Desk lamp
   const lampMetal = std(0x33302c);
   cyl(setupGroup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
-  const lampArm = cyl(setupGroup, 0.012, 0.012, 0.42, lampMetal, -1.57, 0.98, -2.1);
+  const lampArm = cyl(
+    setupGroup,
+    0.012,
+    0.012,
+    0.42,
+    lampMetal,
+    -1.57,
+    0.98,
+    -2.1,
+  );
   lampArm.rotation.z = 0.45;
-  const lampHead = ball(setupGroup, 0.055, basic({ color: 0xffd9a0 }), -1.47, 1.16, -2.06);
+  const lampHead = ball(
+    setupGroup,
+    0.055,
+    basic({ color: 0xffd9a0 }),
+    -1.47,
+    1.16,
+    -2.06,
+  );
   lampHead.scale.set(1, 0.8, 1);
   // Headset on a stand
   cyl(setupGroup, 0.012, 0.03, 0.24, lampMetal, -1.38, 0.89, -2.14);
-  box(setupGroup, 0.17, 0.19, 0.08, std(0x23252c), -1.38, 1.05, -2.14);
   register(setupGroup, HOTSPOTS.setup);
 
   // ---- Poster wall: six framed titles on the back wall ----
@@ -491,6 +643,33 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
     const texture = canvasTexture((ctx, w, h) => {
       ctx.fillStyle = poster.bg;
       ctx.fillRect(0, 0, w, h);
+      // Original graphic studies, varied by project, beneath the title typography.
+      const posterIndex = POSTERS.indexOf(poster);
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, "rgba(0,5,18,.1)");
+      sky.addColorStop(1, "rgba(0,5,18,.85)");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = [
+        "#e7a562",
+        "#a6c4dd",
+        "#d0a1a9",
+        "#a0977c",
+        "#8aa97f",
+        "#b2b777",
+      ][posterIndex];
+      ctx.beginPath();
+      ctx.arc(w * 0.68, h * 0.26, 26 + posterIndex * 2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i % 2 ? "#162226" : "#243438";
+        ctx.beginPath();
+        ctx.moveTo(-20, h * 0.75 + i * 10);
+        ctx.lineTo(w * 0.15 + i * 35, h * 0.3 + (i % 3) * 28);
+        ctx.lineTo(w + 20, h * 0.8 + i * 14);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.strokeStyle = "rgba(255, 240, 214, 0.9)";
       ctx.lineWidth = 5;
       ctx.strokeRect(14, 14, w - 28, h - 28);
@@ -510,7 +689,10 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
         }
       }
       if (current) lines.push(current);
-      lines.forEach((line, i) => ctx.fillText(line, w / 2, 128 + i * 34));
+      ctx.shadowColor = "#050915";
+      ctx.shadowBlur = 6;
+      lines.forEach((line, i) => ctx.fillText(line, w / 2, 205 + i * 29));
+      ctx.shadowBlur = 0;
       ctx.font = "15px Georgia, 'Times New Roman', serif";
       ctx.fillStyle = "rgba(255, 240, 214, 0.85)";
       ctx.fillText(poster.status, w / 2, h - 52);
@@ -524,7 +706,7 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   // ---- The cross, above the desk ----
   const crossGroup = new Group();
   scene.add(crossGroup);
-  const crossWood = std(0x6e4a2c);
+  const crossWood = std(0xc99458, { map: woodMap, roughness: 0.8 });
   box(crossGroup, 0.055, 0.52, 0.028, crossWood, -0.95, 2.12, -2.375);
   box(crossGroup, 0.32, 0.055, 0.028, crossWood, -0.95, 2.22, -2.375);
   register(crossGroup, HOTSPOTS.cross);
@@ -534,8 +716,14 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   chairGroup.position.set(-2.0, 0, -1.3);
   chairGroup.rotation.y = 0.6;
   scene.add(chairGroup);
-  const leather = std(0x845c38);
-  const cushion = std(0x9a7046);
+  const leather = std(0xffffff, {
+    map: leatherMap,
+    bumpMap: leatherMap,
+    bumpScale: 0.012,
+    roughness: 0.63,
+  });
+  leather.userData.upholstery = true;
+  const cushion = leather;
   box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
   box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
   const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
@@ -572,10 +760,17 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   // ---- Rug and Mia ----
   const rugGroup = new Group();
   scene.add(rugGroup);
-  const rugOuter = plane(rugGroup, 2.3, 1.7, std(0x77352d), 0.25, 0.006, 0.15);
+  const rugOuter = plane(
+    rugGroup,
+    3.2,
+    3.1,
+    std(0xffffff, { map: rugMap }),
+    0.45,
+    0.006,
+    1.0,
+  );
   rugOuter.rotation.x = -Math.PI / 2;
-  const rugInner = plane(rugGroup, 2.0, 1.4, std(0x8a4438), 0.25, 0.009, 0.15);
-  rugInner.rotation.x = -Math.PI / 2;
+  rugOuter.userData.walkableFloor = true;
 
   const catGroup = new Group();
   catGroup.position.set(0.45, 0.01, 0.3);
@@ -606,11 +801,13 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   scene.add(shelfGroup);
   const shelfWood = std(0x5e4128);
   box(shelfGroup, 0.03, 1.8, 0.94, shelfWood, -2.56, 0.9, 1.35);
-  const bookColors = [0x7a3b2e, 0x2e4a6e, 0x51683c, 0x8a6d3b, 0x5e3a5e, 0x74522f];
+  const bookColors = [
+    0x7a3b2e, 0x2e4a6e, 0x51683c, 0x8a6d3b, 0x5e3a5e, 0x74522f,
+  ];
   [0.25, 0.75, 1.25, 1.72].forEach((shelfY, shelfIndex) => {
     box(shelfGroup, 0.26, 0.035, 0.9, shelfWood, -2.42, shelfY, 1.35);
     if (shelfIndex < 3) {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 10; i++) {
         const h = 0.22 + ((i * 37 + shelfIndex * 13) % 10) / 100;
         box(
           shelfGroup,
@@ -620,7 +817,7 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
           std(bookColors[(i + shelfIndex * 2) % bookColors.length]),
           -2.42,
           shelfY + 0.018 + h / 2,
-          0.99 + i * 0.115,
+          0.95 + i * 0.08,
         );
       }
     }
@@ -638,273 +835,1034 @@ export async function startRoom(host: HTMLElement, options: RoomOptions): Promis
   scene.add(dumbbellGroup);
   const iron = std(0x2c2e33);
   for (const dz of [-0.12, 0.12]) {
-    const handle = cyl(dumbbellGroup, 0.016, 0.016, 0.15, iron, 2.42, 0.045, 0.75 + dz);
+    const handle = cyl(
+      dumbbellGroup,
+      0.016,
+      0.016,
+      0.15,
+      iron,
+      2.42,
+      0.045,
+      2.9 + dz,
+    );
     handle.rotation.z = Math.PI / 2;
-    const plateA = cyl(dumbbellGroup, 0.075, 0.075, 0.03, iron, 2.35, 0.045, 0.75 + dz);
+    const plateA = cyl(
+      dumbbellGroup,
+      0.075,
+      0.075,
+      0.03,
+      iron,
+      2.35,
+      0.045,
+      0.75 + dz,
+    );
     plateA.rotation.z = Math.PI / 2;
-    const plateB = cyl(dumbbellGroup, 0.075, 0.075, 0.03, iron, 2.49, 0.045, 0.75 + dz);
+    const plateB = cyl(
+      dumbbellGroup,
+      0.075,
+      0.075,
+      0.03,
+      iron,
+      2.49,
+      0.045,
+      0.75 + dz,
+    );
     plateB.rotation.z = Math.PI / 2;
   }
 
   const plaqueGroup = new Group();
   scene.add(plaqueGroup);
   box(plaqueGroup, 0.7, 0.03, 0.18, shelfWood, -1.95, 1.78, -2.3);
-  const plaqueTexture = canvasTexture((ctx, w, h) => {
-    ctx.fillStyle = "#221a12";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#c9a227";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(10, 10, w - 20, h - 20);
-    ctx.fillStyle = "#c9a227";
-    ctx.textAlign = "center";
-    ctx.font = "600 74px Georgia, 'Times New Roman', serif";
-    ctx.fillText("M", w / 2, h / 2 + 6);
-    ctx.font = "600 19px Georgia, 'Times New Roman', serif";
-    ctx.fillText("MINNSACE", w / 2, h / 2 + 44);
-  }, 256, 176);
-  plane(plaqueGroup, 0.36, 0.25, std(0xffffff, { map: plaqueTexture }), -1.95, 2.0, -2.375);
+  const plaqueTexture = canvasTexture(
+    (ctx, w, h) => {
+      ctx.fillStyle = "#221a12";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#c9a227";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.fillStyle = "#c9a227";
+      ctx.textAlign = "center";
+      ctx.font = "600 74px Georgia, 'Times New Roman', serif";
+      ctx.fillText("M", w / 2, h / 2 + 6);
+      ctx.font = "600 19px Georgia, 'Times New Roman', serif";
+      ctx.fillText("MINNSACE", w / 2, h / 2 + 44);
+    },
+    256,
+    176,
+  );
+  plane(
+    plaqueGroup,
+    0.36,
+    0.25,
+    std(0xffffff, { map: plaqueTexture }),
+    -1.95,
+    2.0,
+    -2.375,
+  );
 
-  // ---- Camera: doorway stance, drag-look, click-to-focus ----
-  const doorway = stanceFromTarget(new Vector3(0.55, EYE_HEIGHT, 2.2), new Vector3(-0.3, 1.25, -2.4));
-  let current = cloneStance(doorway);
-  let animFrom = cloneStance(doorway);
-  let animTo = cloneStance(doorway);
-  let animStart = -1;
-  const focusMs = reducedMotion ? 0 : FOCUS_MS;
-
-  let lookYawTarget = 0;
-  let lookPitchTarget = 0;
-  let lookYaw = 0;
-  let lookPitch = 0;
-  let interacted = false;
-
-  let hoveredId: string | null = null;
-  let focusedId: string | null = null;
-
-  const lifted = new Map<MeshStandardMaterial, { hex: number; intensity: number }>();
-  const applyLift = (root: Group) => {
-    root.traverse((child: any) => {
-      const mesh = child as Mesh;
-      if (!mesh.isMesh) return;
-      const material = mesh.material as MeshStandardMaterial;
-      if (!material || !("emissive" in material) || material.map) return;
-      if (!lifted.has(material)) {
-        lifted.set(material, { hex: material.emissive.getHex(), intensity: material.emissiveIntensity });
+  // ---- Lived-in lounge: worn leather, a cluttered table, practical lamps ----
+  const lounge = new Group();
+  scene.add(lounge);
+  // Sofa runs along the right wall, facing the glass.
+  box(lounge, 0.94, 0.23, 2.35, leather, 2.16, 0.31, 0.85);
+  box(lounge, 0.17, 0.64, 2.35, leather, 2.56, 0.68, 0.85);
+  for (const z of [-0.27, 1.97]) {
+    const arm = ball(lounge, 0.18, leather, 2.13, 0.63, z);
+    arm.scale.set(2.7, 1, 1);
+    box(lounge, 0.88, 0.31, 0.17, leather, 2.15, 0.47, z);
+  }
+  for (const z of [0.12, 0.85, 1.58]) {
+    const seat = box(lounge, 0.73, 0.14, 0.69, leather, 2.08, 0.49, z);
+    seat.rotation.z = -0.025;
+    const back = box(lounge, 0.19, 0.46, 0.69, leather, 2.4, 0.77, z);
+    back.rotation.z = 0.13;
+    // Fine piping and button tufts give the silhouette upholstery detail.
+    box(lounge, 0.012, 0.018, 0.64, std(0x936b4e), 1.72, 0.52, z);
+    ball(lounge, 0.018, metal, 2.29, 0.8, z);
+  }
+  const pillow = box(
+    lounge,
+    0.2,
+    0.38,
+    0.38,
+    std(0x294954, { map: leatherMap }),
+    2.24,
+    0.77,
+    1.53,
+  );
+  pillow.rotation.x = 0.22;
+  box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
+  for (const x of [0.3, 1.13])
+    for (const z of [0.97, 1.83])
+      box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
+  box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
+  for (let i = 0; i < 5; i++) {
+    const book = box(
+      lounge,
+      0.29,
+      0.035,
+      0.21,
+      std(bookColors[i]),
+      0.68,
+      0.16 + i * 0.035,
+      1.35,
+    );
+    book.rotation.y = i * 0.13;
+  }
+  const magazine = box(
+    lounge,
+    0.32,
+    0.012,
+    0.24,
+    std(0xc3ac84),
+    0.85,
+    0.46,
+    1.63,
+  );
+  magazine.rotation.y = 0.25;
+  box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
+  cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
+  cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
+  const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
+  disposables.push(mugHandleGeo);
+  const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
+  mugHandle.position.set(0.97, 0.51, 1.12);
+  lounge.add(mugHandle);
+  box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
+  // Floor lamp, desk shade and three suspended Edison bulbs; only two real practical lights.
+  cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
+  cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);
+  const warmGlow = std(0xffd49a, {
+    emissive: 0xffae4f,
+    emissiveIntensity: 2.3,
+    roughness: 0.8,
+  });
+  cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
+  cyl(
+    setupGroup,
+    0.08,
+    0.14,
+    0.13,
+    std(0x8a704d, { emissive: 0xffa451, emissiveIntensity: 0.32 }),
+    -1.47,
+    1.23,
+    -2.06,
+  );
+  for (const [x, z, drop] of [
+    [-0.7, 1.7, 0.5],
+    [0.15, 2.45, 0.75],
+    [1.0, 0.5, 0.38],
+  ]) {
+    cyl(lounge, 0.009, 0.009, drop, metal, x, 3.3 - drop / 2, z);
+    cyl(lounge, 0.035, 0.035, 0.08, metal, x, 3.26 - drop, z);
+    const bulb = ball(lounge, 0.065, warmGlow, x, 3.16 - drop, z);
+    bulb.scale.y = 1.35;
+  }
+  // Soft baked light pools and contact shadows: no shadow-map cost on phones.
+  const glowMap = canvasTexture(
+    (c, w, h) => {
+      const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, "rgba(255,255,255,.75)");
+      g.addColorStop(0.25, "rgba(255,255,255,.3)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    },
+    128,
+    128,
+  );
+  const pool = (
+    x: number,
+    z: number,
+    w: number,
+    h: number,
+    color: number,
+    opacity: number,
+  ) => {
+    const p = plane(
+      lounge,
+      w,
+      h,
+      basic({
+        map: glowMap,
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+      x,
+      0.012,
+      z,
+    );
+    p.rotation.x = -Math.PI / 2;
+  };
+  pool(-1.35, -1.5, 2.1, 1.6, 0xff953d, 0.15);
+  pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
+  pool(-1.9, 0.8, 1.5, 5.2, 0x4ab1ed, 0.11);
+  pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
+  for (const [x, z, w, h] of [
+    [2.1, 0.85, 1.35, 2.7],
+    [0.72, 1.4, 1.3, 1.5],
+    [-2, -1.3, 1.3, 1.2],
+  ]) {
+    const p = plane(
+      lounge,
+      w,
+      h,
+      basic({
+        map: glowMap,
+        color: 0x000000,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+      }),
+      x,
+      0.018,
+      z,
+    );
+    p.rotation.x = -Math.PI / 2;
+  }
+  const neonMap = canvasTexture(neon, 1024, 256);
+  plane(
+    lounge,
+    2.7,
+    0.66,
+    std(0xffffff, {
+      map: neonMap,
+      emissiveMap: neonMap,
+      emissive: 0xffffff,
+      emissiveIntensity: 3,
+      transparent: true,
+      depthWrite: false,
+    }),
+    0.6,
+    2.82,
+    -2.34,
+  );
+  // Wall display, a second desk monitor, keyboard keys, speakers and a real headset arc.
+  const display = plane(
+    lounge,
+    1.28,
+    0.74,
+    basic({ map: screenTexture, color: 0x65e4de }),
+    2.65,
+    2.05,
+    0.7,
+  );
+  display.rotation.y = -Math.PI / 2;
+  box(lounge, 0.035, 0.82, 1.36, metal, 2.67, 2.05, 0.7);
+  box(setupGroup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
+  plane(
+    setupGroup,
+    0.33,
+    0.42,
+    basic({ map: screenTexture, color: 0x72bdde }),
+    -0.38,
+    1.11,
+    -2.16,
+  );
+  for (let row = 0; row < 4; row++)
+    for (let k = 0; k < 13; k++)
+      box(
+        setupGroup,
+        0.026,
+        0.008,
+        0.024,
+        std(0x4b5360, {
+          emissive: row % 2 ? 0x217078 : 0x702654,
+          emissiveIntensity: 0.25,
+        }),
+        -1.2 + k * 0.033,
+        0.795,
+        -1.94 + row * 0.035,
+      );
+  const bandGeo = new TorusGeometry(0.082, 0.012, 8, 20, Math.PI);
+  disposables.push(bandGeo);
+  const band = new Mesh(bandGeo, metal);
+  band.position.set(-1.38, 1.1, -2.1);
+  setupGroup.add(band);
+  for (const x of [-1.46, -1.3])
+    box(setupGroup, 0.035, 0.075, 0.055, leather, x, 1.07, -2.1);
+  for (const x of [-1.68, -0.03]) {
+    box(setupGroup, 0.1, 0.18, 0.1, metal, x, 0.87, -2.22);
+    const cone = ball(setupGroup, 0.032, std(0x6c7980), x, 0.88, -2.16);
+    cone.scale.z = 0.2;
+  }
+  // Pinned papers between the larger project posters: a pencil sketch sheet,
+  // a handwritten notes page, and a level-map doodle. Each paper has its own
+  // texture; an earlier shared texture (a grid of framed triangles) read as
+  // an image-placeholder icon and was replaced.
+  const scribble = (
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    len: number,
+    rnd: () => number,
+  ) => {
+    // One "word" of handwriting: a short wavy stroke with uneven humps.
+    c.beginPath();
+    c.moveTo(x, y);
+    const humps = Math.max(2, Math.round(len / 7));
+    for (let i = 1; i <= humps; i++)
+      c.quadraticCurveTo(
+        x + (len * (i - 0.5)) / humps,
+        y - 3 - rnd() * 3,
+        x + (len * i) / humps,
+        y - (i % 2 ? 1 : 0),
+      );
+    c.stroke();
+  };
+  const paperBase = (c: CanvasRenderingContext2D, w: number, h: number) => {
+    c.fillStyle = "#d9cfb6";
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "rgba(90,80,60,0.35)";
+    c.lineWidth = 2;
+    c.strokeRect(3, 3, w - 6, h - 6);
+  };
+  const seeded = (start: number) => {
+    let s = start;
+    return () => (s = (s * 16807) % 2147483647) / 2147483647;
+  };
+  const sketchSheet = canvasTexture(
+    (c, w, h) => {
+      paperBase(c, w, h);
+      const rnd = seeded(11);
+      c.strokeStyle = "#55524c";
+      c.lineWidth = 2;
+      // Helmet study, top left: dome, brim, cross slit; stroked twice with a
+      // slight offset for a sketchy hand.
+      for (const o of [0, 1.6]) {
+        c.globalAlpha = o ? 0.45 : 0.9;
+        c.beginPath();
+        c.arc(62 + o, 88, 32, Math.PI, 0);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(26 + o, 88);
+        c.lineTo(98 + o, 88);
+        c.moveTo(34 + o, 88);
+        c.lineTo(34 + o, 118);
+        c.moveTo(90 + o, 88);
+        c.lineTo(90 + o, 118);
+        c.moveTo(62 + o, 92);
+        c.lineTo(62 + o, 112);
+        c.moveTo(50 + o, 99);
+        c.lineTo(74 + o, 99);
+        c.stroke();
       }
-      material.emissive.setHex(0xff9a3d);
-      material.emissiveIntensity = 0.28;
-    });
-  };
-  /** Show exactly one hotspot's outline + emissive lift, or none. */
-  const setHighlight = (id: string | null) => {
-    for (const [key, helper] of helpers) helper.visible = key === id;
-    for (const [material, original] of lifted) {
-      material.emissive.setHex(original.hex);
-      material.emissiveIntensity = original.intensity;
+      c.globalAlpha = 0.9;
+      // Sword study, top right: diagonal blade, guard, pommel.
+      c.beginPath();
+      c.moveTo(204, 30);
+      c.lineTo(160, 92);
+      c.moveTo(168, 82);
+      c.lineTo(188, 100);
+      c.moveTo(176, 96);
+      c.lineTo(186, 108);
+      c.stroke();
+      c.beginPath();
+      c.arc(190, 112, 5, 0, Math.PI * 2);
+      c.stroke();
+      // Shield study, bottom left, cross inside.
+      c.beginPath();
+      c.moveTo(34, 152);
+      c.lineTo(94, 152);
+      c.lineTo(94, 192);
+      c.quadraticCurveTo(94, 216, 64, 228);
+      c.quadraticCurveTo(34, 216, 34, 192);
+      c.closePath();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(64, 162);
+      c.lineTo(64, 208);
+      c.moveTo(46, 178);
+      c.lineTo(82, 178);
+      c.stroke();
+      // Archway study, bottom right.
+      c.beginPath();
+      c.moveTo(150, 226);
+      c.lineTo(150, 178);
+      c.arc(182, 178, 32, Math.PI, 0);
+      c.lineTo(214, 226);
+      c.moveTo(162, 226);
+      c.lineTo(162, 184);
+      c.arc(182, 184, 20, Math.PI, 0);
+      c.lineTo(202, 226);
+      c.stroke();
+      // Caption scribbles under the studies.
+      c.strokeStyle = "#6b675e";
+      c.lineWidth = 1.6;
+      scribble(c, 34, 138, 52, rnd);
+      scribble(c, 152, 138, 46, rnd);
+      scribble(c, 40, 242, 48, rnd);
+      scribble(c, 156, 242, 44, rnd);
+    },
+    256,
+    256,
+  );
+  const notesPage = canvasTexture(
+    (c, w, h) => {
+      paperBase(c, w, h);
+      const rnd = seeded(29);
+      // Ruled lines and a margin.
+      c.strokeStyle = "rgba(120,132,140,0.55)";
+      c.lineWidth = 1;
+      for (let y = 62; y < h - 12; y += 24) {
+        c.beginPath();
+        c.moveTo(10, y);
+        c.lineTo(w - 10, y);
+        c.stroke();
+      }
+      c.strokeStyle = "rgba(176,106,90,0.7)";
+      c.beginPath();
+      c.moveTo(30, 8);
+      c.lineTo(30, h - 8);
+      c.stroke();
+      // Heading: taller scribbles plus an underline.
+      c.strokeStyle = "#3c4148";
+      c.lineWidth = 2.2;
+      scribble(c, 40, 34, 62, rnd);
+      scribble(c, 110, 34, 44, rnd);
+      c.beginPath();
+      c.moveTo(38, 42);
+      c.lineTo(158, 42);
+      c.stroke();
+      // Body handwriting on the ruled lines; one line crossed out, one
+      // phrase circled.
+      c.lineWidth = 1.7;
+      const rows = [56, 80, 104, 128, 152, 176, 200, 224];
+      rows.forEach((y, ri) => {
+        let x = ri % 3 === 2 ? 58 : 40;
+        while (x < w - 46) {
+          const len = 18 + rnd() * 30;
+          scribble(c, x, y, len, rnd);
+          x += len + 9;
+        }
+        if (ri === 3) {
+          c.beginPath();
+          c.moveTo(38, y - 2);
+          c.lineTo(w - 30, y - 3);
+          c.stroke();
+        }
+        if (ri === 5) {
+          c.beginPath();
+          c.ellipse(86, y - 3, 34, 10, -0.04, 0, Math.PI * 2);
+          c.stroke();
+        }
+      });
+    },
+    256,
+    256,
+  );
+  const mapDoodle = canvasTexture(
+    (c, w, h) => {
+      paperBase(c, w, h);
+      const rnd = seeded(47);
+      c.strokeStyle = "#55524c";
+      c.lineWidth = 2;
+      c.strokeRect(16, 16, w - 32, h - 32);
+      // Rooms of a little dungeon, joined by corridors.
+      const rooms: [number, number, number, number][] = [
+        [30, 96, 52, 44],
+        [104, 60, 60, 40],
+        [104, 140, 44, 52],
+        [176, 104, 56, 62],
+        [52, 176, 40, 44],
+      ];
+      for (const [x, y, rw, rh] of rooms) c.strokeRect(x, y, rw, rh);
+      c.beginPath();
+      c.moveTo(82, 118);
+      c.lineTo(104, 118);
+      c.moveTo(134, 100);
+      c.lineTo(134, 140);
+      c.moveTo(148, 166);
+      c.lineTo(176, 140);
+      c.moveTo(82, 190);
+      c.lineTo(104, 182);
+      c.stroke();
+      // Dashed path winding through.
+      c.setLineDash([5, 5]);
+      c.beginPath();
+      c.moveTo(24, 226);
+      c.quadraticCurveTo(90, 200, 120, 166);
+      c.quadraticCurveTo(150, 130, 200, 120);
+      c.stroke();
+      c.setLineDash([]);
+      // The X, in rust red.
+      c.strokeStyle = "#8a3b2e";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(192, 118);
+      c.lineTo(216, 142);
+      c.moveTo(216, 118);
+      c.lineTo(192, 142);
+      c.stroke();
+      // River along the bottom, forest blobs, compass.
+      c.strokeStyle = "#5a6e7a";
+      c.lineWidth = 1.8;
+      for (const o of [0, 6]) {
+        c.beginPath();
+        c.moveTo(20, 236 + o - 6);
+        for (let x = 20; x <= 236; x += 18)
+          c.quadraticCurveTo(x + 9, 224 + o, x + 18, 232 + o - 4);
+        c.stroke();
+      }
+      c.strokeStyle = "#5d6b52";
+      for (let i = 0; i < 9; i++) {
+        c.beginPath();
+        c.arc(36 + rnd() * 60, 34 + rnd() * 26, 4 + rnd() * 3, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.strokeStyle = "#55524c";
+      c.beginPath();
+      c.arc(216, 40, 13, 0, Math.PI * 2);
+      c.moveTo(216, 52);
+      c.lineTo(216, 30);
+      c.moveTo(210, 38);
+      c.lineTo(216, 29);
+      c.lineTo(222, 38);
+      c.stroke();
+    },
+    256,
+    256,
+  );
+  const paperTextures = [sketchSheet, notesPage, mapDoodle];
+  [
+    [-1.92, 2.64, 0.5, 0.34],
+    [-0.35, 1.8, 0.26, 0.33],
+    [-2.38, 2.22, 0.34, 0.4],
+  ].forEach(([x, y, w, h], i) => {
+    const paper = plane(
+      lounge,
+      w,
+      h,
+      std(0xffffff, { map: paperTextures[i % paperTextures.length] }),
+      x,
+      y,
+      -2.345,
+    );
+    paper.rotation.z = x * 0.04;
+    ball(lounge, 0.011, std(0xa68051), x, y + h / 2 - 0.02, -2.33);
+  });
+  // Leaf silhouettes, stems and a trailing pothos at the window, rather than green spheres.
+  plantGroup.children
+    .slice(1)
+    .forEach((child: Group) => plantGroup.remove(child));
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.4,
+      y = 0.35 + (i % 6) * 0.095;
+    const stem = cyl(
+      plantGroup,
+      0.004,
+      0.004,
+      0.35,
+      leaf,
+      -2.32,
+      y - 0.08,
+      0.62,
+      5,
+    );
+    stem.rotation.z = Math.sin(a) * 0.45;
+    const l = ball(
+      plantGroup,
+      0.075,
+      leaf,
+      -2.32 + Math.cos(a) * 0.17,
+      y,
+      0.62 + Math.sin(a) * 0.17,
+    );
+    l.scale.set(0.35, 1.6, 0.6);
+    l.rotation.z = a;
+  }
+  cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 2.25);
+  for (let vine = 0; vine < 5; vine++)
+    for (let i = 0; i < 13; i++) {
+      const z = 2.25 + Math.sin(i * 0.6 + vine) * 0.14,
+        x = -2.41 + vine * 0.055,
+        y = 2.8 - i * 0.09;
+      const l = ball(lounge, 0.045, leaf, x, y, z);
+      l.scale.set(0.5, 1.4, 1);
+      l.rotation.z = i * 0.7;
+      cyl(lounge, 0.003, 0.003, 0.11, leaf, x, y + 0.04, z, 5);
     }
-    lifted.clear();
-    if (!id) return;
-    const root = rootsById.get(id);
-    if (root) applyLift(root);
-  };
+  for (let i = 0; i < 4; i++)
+    box(
+      shelfGroup,
+      0.22,
+      0.15,
+      0.19,
+      std(i % 2 ? 0x706350 : 0x263a47),
+      -2.4,
+      1.82 + i * 0.015,
+      1.0 + i * 0.23,
+    );
 
+  // ---- First-person camera and collision-aware stance glides ----
+  const doorway = stanceFromTarget(
+    new Vector3(0, EYE_HEIGHT, 3.65),
+    new Vector3(-0.45, 1.3, -1.6),
+  );
+  const current = cloneStance(doorway);
+  let animFrom = cloneStance(doorway),
+    animTo = cloneStance(doorway);
+  let path: Vector3[] = [],
+    pathLength = 0,
+    animStart = -1,
+    duration = FOCUS_MS;
+  let lookYawTarget = 0,
+    lookPitchTarget = 0,
+    lookYaw = 0,
+    lookPitch = 0;
+  let interacted = false,
+    hoveredId: string | null = null,
+    focusedId: string | null = null;
+  const keys = new Set<string>();
+  const velocity = new Vector3();
+  const listeners = new AbortController();
+  const signal = listeners.signal;
+  const setHighlight = (id: string | null) => {
+    for (const [key, helper] of helpers)
+      helper.visible = key === id && id !== focusedId;
+  };
   const refreshCard = () => {
-    const id = hoveredId ?? focusedId;
-    backButton.hidden = focusedId === null;
-    if (!id) {
-      card.root.hidden = true;
-      return;
-    }
-    const def = defs.get(id);
-    if (!def) {
-      card.root.hidden = true;
-      return;
-    }
+    const def = defs.get(hoveredId ?? focusedId ?? "");
+    backButton.hidden = !interacted;
+    card.root.hidden = !def;
+    if (!def) return;
     card.title.textContent = def.title;
     card.line.textContent = def.line;
     card.link.href = def.href;
     card.link.textContent = def.linkLabel;
-    card.root.hidden = false;
   };
-
-  const flyTo = (stance: Stance) => {
-    animFrom = cloneStance(current);
-    animTo = cloneStance(stance);
-    animStart = performance.now();
-    lookYawTarget = 0;
-    lookPitchTarget = 0;
-  };
-
-  const setFocus = (id: string | null) => {
-    focusedId = id;
-    setHighlight(id ?? hoveredId);
-    if (id) {
-      const def = defs.get(id)!;
-      flyTo(
-        stanceFromTarget(
-          new Vector3(...def.focusPosition),
-          new Vector3(...def.focusTarget),
-        ),
-      );
-    } else {
-      flyTo(doorway);
-    }
-    refreshCard();
-  };
-
-  card.close.addEventListener("click", () => {
-    hoveredId = null;
-    setFocus(null);
-  });
-  backButton.addEventListener("click", () => setFocus(null));
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && focusedId) setFocus(null);
-  };
-  window.addEventListener("keydown", onKeyDown);
-
-  // ---- Pointer handling, mirroring the hub stage ----
-  const raycaster = new Raycaster();
-  const pointerNdc = new Vector2();
-  let pointerOnCanvas = false;
-  let pointerIsMouse = false;
-  let dragging = false;
-  let dragId = -1;
-  let dragX = 0;
-  let dragY = 0;
-  let dragDistance = 0;
-
-  const updatePointer = (event: PointerEvent) => {
-    const bounds = canvas.getBoundingClientRect();
-    pointerNdc.x = ((event.clientX - bounds.left) / Math.max(1, bounds.width)) * 2 - 1;
-    pointerNdc.y = -(((event.clientY - bounds.top) / Math.max(1, bounds.height)) * 2 - 1);
-  };
-  const pick = (): string | null => {
-    raycaster.setFromCamera(pointerNdc, camera);
-    const hits = raycaster.intersectObjects(pickables, true);
-    for (const hit of hits) {
-      const id = hit.object.userData.hotspotId as string | undefined;
-      if (id) return id;
-    }
-    return null;
-  };
-
-  const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0) return;
+  const interact = () => {
     interacted = true;
-    dragging = true;
-    dragId = event.pointerId;
-    dragX = event.clientX;
-    dragY = event.clientY;
-    dragDistance = 0;
-    updatePointer(event);
-    canvas.setPointerCapture(event.pointerId);
+    host.classList.add("room-interacted");
+    backButton.hidden = false;
   };
-  const onPointerMove = (event: PointerEvent) => {
-    updatePointer(event);
-    pointerOnCanvas = true;
-    pointerIsMouse = event.pointerType === "mouse";
-    if (!dragging || event.pointerId !== dragId) return;
-    const dx = event.clientX - dragX;
-    const dy = event.clientY - dragY;
-    dragX = event.clientX;
-    dragY = event.clientY;
-    dragDistance += Math.abs(dx) + Math.abs(dy);
-    lookYawTarget = clamp(lookYawTarget - dx * YAW_RATE, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT);
-    lookPitchTarget = clamp(lookPitchTarget + dy * PITCH_RATE, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+  const cancelGlide = () => {
+    animStart = -1;
+    current.yaw += lookYaw;
+    current.pitch = clamp(
+      current.pitch + lookPitch,
+      -LOOK_PITCH_LIMIT,
+      LOOK_PITCH_LIMIT,
+    );
+    lookYaw = lookYawTarget = lookPitch = lookPitchTarget = 0;
   };
-  const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerId !== dragId) return;
-    dragging = false;
-    dragId = -1;
-    if (dragDistance >= CLICK_TRAVEL) return;
-    updatePointer(event);
-    const id = pick();
-    if (id) {
-      setFocus(id);
-    } else if (focusedId) {
-      setFocus(null);
+  const flyTo = (stance: Stance, straightOnly = false) => {
+    const destination = stance.position.clone();
+    destination.y = EYE_HEIGHT;
+    const route = straightOnly
+      ? clearLine(current.position, destination)
+        ? [destination]
+        : []
+      : routeTo(current.position, destination);
+    if (!route.length) {
+      host.dataset.walk = "blocked";
+      return false;
     }
+    cancelGlide();
+    velocity.set(0, 0, 0);
+    animFrom = cloneStance(current);
+    animTo = { ...stance, position: destination };
+    // Always take the shortest yaw turn, including across +/- pi.
+    animTo.yaw =
+      current.yaw +
+      Math.atan2(
+        Math.sin(stance.yaw - current.yaw),
+        Math.cos(stance.yaw - current.yaw),
+      );
+    path = [
+      current.position.clone(),
+      ...route.map((p) => new Vector3(p.x, EYE_HEIGHT, p.z)),
+    ];
+    pathLength = path
+      .slice(1)
+      .reduce((sum, p, i) => sum + p.distanceTo(path[i]), 0);
+    duration = Math.max(FOCUS_MS, (pathLength / 1.8) * 1000);
+    animStart = performance.now();
+    host.dataset.walk = "moving";
+    return true;
   };
-  const onPointerLeave = () => {
-    pointerOnCanvas = false;
-    if (hoveredId) {
+  const setFocus = (id: string | null) => {
+    interact();
+    const def = id ? defs.get(id) : null;
+    const stance = def
+      ? stanceFromTarget(
+          new Vector3(def.focusPosition[0], EYE_HEIGHT, def.focusPosition[2]),
+          new Vector3(...def.focusTarget),
+        )
+      : doorway;
+    if (flyTo(stance)) {
+      focusedId = id;
       hoveredId = null;
-      setHighlight(focusedId);
+      setHighlight(id);
       refreshCard();
     }
   };
-  canvas.addEventListener("pointerdown", onPointerDown);
-  canvas.addEventListener("pointermove", onPointerMove);
-  canvas.addEventListener("pointerup", onPointerUp);
-  canvas.addEventListener("pointercancel", onPointerUp);
-  canvas.addEventListener("pointerleave", onPointerLeave);
+  card.close.addEventListener("click", () => setFocus(null), { signal });
+  backButton.addEventListener("click", () => setFocus(null), { signal });
+  const movementKeys = [
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+  ];
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Escape") {
+        keys.clear();
+        setFocus(null);
+        return;
+      }
+      if ((e.target as HTMLElement)?.closest("a,button,input,select,textarea"))
+        return;
+      if (movementKeys.includes(e.code)) {
+        e.preventDefault();
+        interact();
+        if (animStart >= 0) cancelGlide();
+        keys.add(e.code);
+        focusedId = null;
+      }
+    },
+    { signal },
+  );
+  window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
+  const stopInput = () => {
+    keys.clear();
+    velocity.set(0, 0, 0);
+  };
+  window.addEventListener("blur", stopInput, { signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) stopInput();
+    },
+    { signal },
+  );
 
-  // ---- Resize ----
+  const raycaster = new Raycaster(),
+    pointerNdc = new Vector2();
+  let pointerOnCanvas = false,
+    pointerIsMouse = false,
+    dragging = false;
+  let dragId = -1,
+    dragX = 0,
+    dragY = 0,
+    dragDistance = 0,
+    suppressUnlock = false;
+  const locked = () => document.pointerLockElement === canvas;
+  const updatePointer = (e: PointerEvent) => {
+    if (locked()) {
+      pointerNdc.set(0, 0);
+      return;
+    }
+    const b = canvas.getBoundingClientRect();
+    pointerNdc.set(
+      ((e.clientX - b.left) / b.width) * 2 - 1,
+      -(((e.clientY - b.top) / b.height) * 2 - 1),
+    );
+  };
+  const visibleHit = (): { object: Mesh; point: Vector3 } | undefined => {
+    raycaster.setFromCamera(pointerNdc, camera);
+    // Test all visible geometry so a hidden poster cannot be selected through furniture.
+    return raycaster
+      .intersectObjects(scene.children, true)
+      .find(
+        (h: { object: Mesh }) =>
+          h.object instanceof Mesh && !(h.object as Mesh).material.transparent,
+      );
+  };
+  const pick = (): string | null => {
+    return (
+      (visibleHit()?.object.userData.hotspotId as string | undefined) ?? null
+    );
+  };
+  const releaseForCard = () => {
+    if (locked()) {
+      suppressUnlock = true;
+      document.exitPointerLock();
+    }
+  };
+  document.addEventListener(
+    "pointerlockchange",
+    () => {
+      host.classList.toggle("room-locked", locked());
+      stopInput();
+      if (!locked()) {
+        if (suppressUnlock) suppressUnlock = false;
+        else setFocus(null);
+      }
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.button !== 0 || dragging) return;
+      interact();
+      canvas.focus({ preventScroll: true });
+      pointerIsMouse = e.pointerType === "mouse";
+      dragging = true;
+      dragId = e.pointerId;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      dragDistance = 0;
+      updatePointer(e);
+      if (!locked()) canvas.setPointerCapture(e.pointerId);
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "pointermove",
+    (e) => {
+      updatePointer(e);
+      pointerOnCanvas = true;
+      pointerIsMouse = e.pointerType === "mouse";
+      if (!locked() && (!dragging || e.pointerId !== dragId)) return;
+      const dx = locked() ? e.movementX : e.clientX - dragX,
+        dy = locked() ? e.movementY : e.clientY - dragY;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      dragDistance += Math.abs(dx) + Math.abs(dy);
+      if (animStart >= 0 && Math.abs(dx) + Math.abs(dy) > 0) cancelGlide();
+      lookYawTarget -= dx * YAW_RATE;
+      lookPitchTarget = clamp(
+        lookPitchTarget - dy * PITCH_RATE,
+        -LOOK_PITCH_LIMIT - current.pitch,
+        LOOK_PITCH_LIMIT - current.pitch,
+      );
+    },
+    { signal },
+  );
+  const cancelPointer = () => {
+    dragging = false;
+    dragId = -1;
+    dragDistance = 0;
+  };
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerId !== dragId) return;
+      dragging = false;
+      dragId = -1;
+      if (canvas.hasPointerCapture(e.pointerId))
+        canvas.releasePointerCapture(e.pointerId);
+      if (dragDistance >= CLICK_TRAVEL) return;
+      updatePointer(e);
+      const id = pick();
+      if (id) {
+        setFocus(id);
+        releaseForCard();
+        return;
+      }
+      if (e.pointerType === "mouse") {
+        if (!locked())
+          void canvas.requestPointerLock()?.catch(() => {
+            host.dataset.pointerLock = "unavailable";
+          });
+        return;
+      }
+      const hit = visibleHit();
+      if (
+        hit &&
+        (hit.object === floor || hit.object.userData.walkableFloor) &&
+        flyTo({ ...current, position: hit.point.clone() }, true)
+      ) {
+        focusedId = null;
+        hoveredId = null;
+        setHighlight(null);
+        refreshCard();
+      }
+    },
+    { signal },
+  );
+  canvas.addEventListener("pointercancel", cancelPointer, { signal });
+  canvas.addEventListener("lostpointercapture", cancelPointer, { signal });
+  canvas.addEventListener(
+    "pointerleave",
+    () => {
+      pointerOnCanvas = false;
+      hoveredId = null;
+      setHighlight(focusedId);
+      refreshCard();
+    },
+    { signal },
+  );
+
   const resize = () => {
-    const w = Math.max(1, host.clientWidth);
-    const h = Math.max(1, host.clientHeight);
+    const w = Math.max(1, host.clientWidth),
+      h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    camera.fov = w / h < 0.8 ? 78 : 68;
     camera.updateProjectionMatrix();
   };
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-
-  // ---- Loop ----
-  let last = performance.now();
+  // Development-only repeatable views and observations for browser QA. Stripped in builds.
+  if (import.meta.env.DEV) {
+    const view = new URLSearchParams(location.search).get("room-view");
+    if (view && defs.has(view)) setFocus(view);
+    host.addEventListener(
+      "room-test-focus",
+      ((e: CustomEvent<string | null>) => setFocus(e.detail)) as EventListener,
+      { signal },
+    );
+  }
+  let last = performance.now(),
+    sampleStart = last,
+    frames = 0;
   renderer.setAnimationLoop(() => {
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const now = performance.now(),
+      dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-
+    if (document.hidden) return;
     if (animStart >= 0) {
-      const t = focusMs <= 0 ? 1 : Math.min(1, (now - animStart) / focusMs);
-      const e = smoothstep(t);
-      current.position.lerpVectors(animFrom.position, animTo.position, e);
+      const t = reducedMotion ? 1 : Math.min(1, (now - animStart) / duration),
+        e = smoothstep(t);
+      let distance = pathLength * e;
+      for (let i = 1; i < path.length; i++) {
+        const length = path[i].distanceTo(path[i - 1]);
+        if (distance <= length || i === path.length - 1) {
+          current.position.lerpVectors(
+            path[i - 1],
+            path[i],
+            length ? Math.min(1, distance / length) : 1,
+          );
+          break;
+        }
+        distance -= length;
+      }
       current.yaw = lerp(animFrom.yaw, animTo.yaw, e);
       current.pitch = lerp(animFrom.pitch, animTo.pitch, e);
-      if (t >= 1) animStart = -1;
+      if (t >= 1) {
+        animStart = -1;
+        host.dataset.walk = "arrived";
+      }
+    } else {
+      let forward =
+        Number(keys.has("KeyW") || keys.has("ArrowUp")) -
+        Number(keys.has("KeyS") || keys.has("ArrowDown"));
+      let side =
+        Number(keys.has("KeyD") || keys.has("ArrowRight")) -
+        Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+      const length = Math.hypot(side, forward);
+      if (length) {
+        forward /= length;
+        side /= length;
+      }
+      const yaw = current.yaw + lookYaw,
+        speed = 1.65,
+        ease = 1 - Math.exp(-dt * (length ? 9 : 13));
+      velocity.x +=
+        ((side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed -
+          velocity.x) *
+        ease;
+      velocity.z +=
+        ((-forward * Math.cos(yaw) - side * Math.sin(yaw)) * speed -
+          velocity.z) *
+        ease;
+      const next = current.position.clone();
+      next.x += velocity.x * dt;
+      if (canStand(next)) current.position.x = next.x;
+      else velocity.x = 0;
+      next.copy(current.position);
+      next.z += velocity.z * dt;
+      if (canStand(next)) current.position.z = next.z;
+      else velocity.z = 0;
     }
-
-    const ease = 1 - Math.exp(-dt * 10);
+    const ease = 1 - Math.exp(-dt * 14);
     lookYaw += (lookYawTarget - lookYaw) * ease;
     lookPitch += (lookPitchTarget - lookPitch) * ease;
-
-    let swayYaw = 0;
-    let swayPitch = 0;
-    if (!interacted && !reducedMotion && !focusedId) {
-      swayYaw = Math.sin(now * ((Math.PI * 2) / 20000)) * 0.05;
-      swayPitch = Math.sin(now * ((Math.PI * 2) / 26000)) * 0.012;
-    }
-
+    const sway = !interacted && !reducedMotion;
     camera.position.copy(current.position);
     camera.rotation.order = "YXZ";
-    camera.rotation.set(current.pitch + lookPitch + swayPitch, current.yaw + lookYaw + swayYaw, 0);
-
-    if (pointerOnCanvas && pointerIsMouse && !dragging) {
+    camera.rotation.set(
+      current.pitch + lookPitch + (sway ? Math.sin(now * 0.00024) * 0.012 : 0),
+      current.yaw + lookYaw + (sway ? Math.sin(now * 0.00031) * 0.035 : 0),
+      0,
+    );
+    camera.updateMatrixWorld();
+    if (locked() || (pointerOnCanvas && pointerIsMouse && !dragging)) {
+      if (locked()) pointerNdc.set(0, 0);
       const id = pick();
       if (id !== hoveredId) {
         hoveredId = id;
-        canvas.style.cursor = id ? "pointer" : "grab";
-        setHighlight(hoveredId ?? focusedId);
+        setHighlight(id ?? focusedId);
         refreshCard();
+        canvas.style.cursor = id ? "pointer" : "grab";
       }
     }
-
     renderer.render(scene, camera);
+    if (import.meta.env.DEV) {
+      frames++;
+      if (now - sampleStart > 2000) {
+        host.dataset.fps = ((frames * 1000) / (now - sampleStart)).toFixed(1);
+        sampleStart = now;
+        frames = 0;
+      }
+      host.dataset.position = current.position
+        .toArray()
+        .map((n: number) => n.toFixed(3))
+        .join(",");
+      host.dataset.yaw = (current.yaw + lookYaw).toFixed(3);
+      host.dataset.lights = "6";
+    }
   });
-
   return {
     dispose() {
+      listeners.abort();
       observer.disconnect();
       renderer.setAnimationLoop(null);
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
-      canvas.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("keydown", onKeyDown);
+      document.fonts.delete(scriptFace);
+      if (locked()) document.exitPointerLock();
       for (const helper of helpers.values()) {
         helper.geometry.dispose();
         (helper.material as MeshBasicMaterial).dispose();

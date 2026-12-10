@@ -1,0 +1,82 @@
+{
+  "results": [
+    {
+      "check": "pointer lock, WASD and desk collision",
+      "quality": "high",
+      "renderer": "webgpu",
+      "position": "-0.775,1.700,-1.430",
+      "yaw": "0.086",
+      "lights": "6",
+      "fps": "60.0"
+    },
+    {
+      "check": "unlock returns to doorway",
+      "pass": true
+    },
+    {
+      "check": "desktop hotspot pick",
+      "selected": "The gaming setup",
+      "position": "-0.950,1.700,-0.500"
+    },
+    {
+      "check": "touch floor walk",
+      "quality": "standard",
+      "renderer": "webgpu",
+      "position": "-0.269,1.700,0.979",
+      "yaw": "0.086",
+      "lights": "6",
+      "walk": "arrived",
+      "fps": "49.8"
+    },
+    {
+      "check": "touch drag look",
+      "before": 0.086,
+      "after": 0.597
+    },
+    {
+      "check": "WebGL2 fallback",
+      "quality": "standard",
+      "renderer": "webgl2",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6",
+      "fps": "60.0"
+    },
+    {
+      "check": "quiet fallback",
+      "links": 12,
+      "renderer": "none"
+    },
+    {
+      "check": "no WebGL fallback",
+      "links": 12
+    },
+    {
+      "check": "tier frame sample",
+      "quality": "standard",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6"
+    },
+    {
+      "check": "tier frame sample",
+      "quality": "high",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6",
+      "fps": "60.0"
+    },
+    {
+      "check": "tier frame sample",
+      "quality": "quest",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6",
+      "fps": "60.0"
+    }
+  ],
+  "errors": []
+}
