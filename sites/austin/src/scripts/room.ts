@@ -1,5 +1,5 @@
 import {
-  AgXToneMapping,
+  ACESFilmicToneMapping,
   AdditiveBlending,
   BoxGeometry,
   BoxHelper,
@@ -23,28 +23,40 @@ import {
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
-import { brick, timber, hide, carpet, city, neon } from "./room-surfaces";
+import { brick, timber, hide, carpet, neon } from "./room-surfaces";
 import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
 import { buildApartment } from "./room-apartment";
+import { buildExterior } from "./room-exterior";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
 /**
  * Night apartment (v3): the v2 loft is now the living room of a 12 m × 9 m
- * apartment with a kitchen, hall, bedroom and bathroom (room-apartment.ts).
+ * eighth-floor apartment with a kitchen, hall, bedroom and bathroom
+ * (room-apartment.ts), looking out through two windows onto a real city
+ * (room-exterior.ts).
  *
  * Texture GPU budget (RGBA8 + mipmaps, every canvas counted at upload, no
  * external textures; dev builds expose the measured total as
- * data-texture-mib): high 42.0 MiB < 48, standard 16.4 MiB < 18, quest
- * 11.2 MiB < 12; quiet allocates none. Canvas caps 1024 / 512 / 384 px;
- * tiling wall, tile and stone canvases 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
+ * data-texture-mib): high 43.4 MiB < 48, standard 17.0 MiB < 18, quest
+ * 11.5 MiB < 12; quiet allocates none. Canvas caps 1024 / 512 / 384 px;
+ * tiling wall, tile, stone and floor-roughness canvases 512 / 256 / 128 px;
+ * glass droplet maps 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
  *
  * Lights: hard cap 8 for the whole apartment, asserted at start-up — the
  * hemisphere fill, four living-room practicals (desk, floor lamp, window,
  * neon), and one each for the kitchen pendant, bedroom lamp and bathroom
  * vanity. No shadow maps, render targets, full-screen bloom or reflection
  * buffers; glow is baked into emissive cards and additive light-pool decals,
- * so the WebGL2 fallback has the same grade without a postprocessing pass.
+ * contact shadows and wall-base AO are decals, so the WebGL2 fallback has
+ * the same grade without a postprocessing pass.
+ *
+ * Tone mapping: ACES Filmic, exposure 1.0 (v2 was AgX at 1.32).
+ *
+ * Exterior per tier (high / standard / quest): building layers 3 / 3 / 3
+ * (one merged draw each), rain sheets per window 3 / 2 / 1, glass streaks
+ * living 56 / 32 / 16 and bedroom 14 / 8 / 5 (one instanced draw per window).
+ * Quiet never starts the renderer, so it has no rain at all.
  * All three classes come from three/webgpu; never mix the legacy bundle.
  */
 
@@ -350,8 +362,10 @@ export async function startRoom(
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.toneMapping = AgXToneMapping;
-  renderer.toneMappingExposure = 1.32;
+  // v2 shipped AgX at exposure 1.32. v3 uses ACES Filmic: deeper blacks and
+  // a filmic shoulder on the practicals, matching the references' contrast.
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
   await renderer.init();
   host.dataset.renderer = renderer.backend.isWebGPUBackend
@@ -367,13 +381,15 @@ export async function startRoom(
   const scene = new Scene();
   scene.background = new Color(0x030711);
 
-  const camera = new PerspectiveCamera(68, 1, 0.05, 40);
+  // Far plane reaches the 35 m building layer and the sky dome beyond it.
+  const camera = new PerspectiveCamera(68, 1, 0.05, 220);
 
   // Lighting first: separate warm practical pools and cool window/screen spill.
   // Apartment light budget, hard cap 8: this hemisphere + four living-room
   // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light
   // (added in room-apartment.ts). Every other glow is emissive or a decal.
-  scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.22));
+  // Ambient pulled down from v2's 0.22: the practicals carry each room.
+  scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.13));
   const light = (
     color: number,
     intensity: number,
@@ -389,9 +405,9 @@ export async function startRoom(
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
   light(0xffbc72, 15, 4.1, 1.7, 1.65, 2.35); // floor lamp / leather
-  // Window spill sits between the reading corner and Mia's cat tree, so it
-  // rims her from behind when the player faces her.
-  light(0x59c8ff, 18, 5.2, -2.3, 2.2, 1.6); // window
+  // Window spill hangs just in from the glass, north of Mia's cat tree, so
+  // it catches her edge and the cushion when the player walks up to her.
+  light(0x59c8ff, 16, 5.2, -2.25, 2.4, 2.35); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
 
   // ---- Build helpers ----
@@ -549,18 +565,35 @@ export async function startRoom(
     1024,
   );
   brickRoughness.colorSpace = "";
-  const brickMat = std(0xffffff, {
+  // A step deeper than v2 toward the references' mood.
+  const brickMat = std(0xcbb5ab, {
     map: masonry,
     bumpMap: masonry,
     bumpScale: 0.035,
     roughnessMap: brickRoughness,
     roughness: 1,
   });
-  const woodMat = std(0xffffff, {
+  // Floor roughness varies with the grain: worn boards shine, seams don't.
+  const woodRoughness = canvasTexture(
+    (ctx, w, h) => {
+      timber(ctx, w, h);
+      const pixels = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const v = 120 + Math.round((255 - pixels.data[i] * 2.2) * 0.45);
+        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = clamp(v, 70, 240);
+      }
+      ctx.putImageData(pixels, 0, 0);
+    },
+    options.tier === "high" ? 512 : options.tier === "quest" ? 128 : 256,
+    options.tier === "high" ? 512 : options.tier === "quest" ? 128 : 256,
+  );
+  woodRoughness.colorSpace = "";
+  const woodMat = std(0xc9b6a4, {
     map: woodMap,
     bumpMap: woodMap,
     bumpScale: 0.025,
-    roughness: 0.67,
+    roughnessMap: woodRoughness,
+    roughness: 1,
   });
   const metal = std(0x171c23, { metalness: 0.72, roughness: 0.4 });
   const roomGroup = new Group();
@@ -572,8 +605,17 @@ export async function startRoom(
   // doorways cut through it.
   const frontWall = plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, 4.2);
   frontWall.rotation.y = Math.PI;
-  const leftWall = plane(roomGroup, 6.6, 3.3, brickMat, -2.7, 1.65, 0.9);
-  leftWall.rotation.y = Math.PI / 2;
+  // Window wall: brick only around the glazing opening (z -2.1…3.7,
+  // y 0.51…3.17), so the real exterior shows through the glass.
+  for (const [w, h, y, z] of [
+    [6.6, 0.51, 0.255, 0.9],
+    [6.6, 0.13, 3.235, 0.9],
+    [0.3, 2.66, 1.84, -2.25],
+    [0.5, 2.66, 1.84, 3.95],
+  ]) {
+    const strip = plane(roomGroup, w, h, brickMat, -2.7, y, z);
+    strip.rotation.y = Math.PI / 2;
+  }
   const ceiling = plane(roomGroup, 5.4, 6.6, std(0x161a20), 0, 3.3, 0.9);
   ceiling.rotation.x = Math.PI / 2;
   for (const z of [-2.25, 0, 2.25, 4.05])
@@ -612,17 +654,19 @@ export async function startRoom(
   // Almost the entire left wall is wet glazing onto an emissive city.
   const windowGroup = new Group();
   scene.add(windowGroup);
-  const windowTexture = canvasTexture(city, 1024, 1024);
+  // The glass, droplets and city are real geometry (room-exterior.ts). This
+  // hidden opaque proxy keeps the whole glazing clickable as the window hotspot.
   const pane = plane(
     windowGroup,
     5.8,
     2.65,
-    basic({ map: windowTexture, color: 0xc5eaff }),
-    -2.665,
+    basic({ color: 0x000000 }),
+    -2.67,
     1.84,
     0.8,
   );
   pane.rotation.y = Math.PI / 2;
+  pane.visible = false;
   const frameMat = metal;
   for (const y of [0.5, 1.65, 3.18])
     box(windowGroup, 0.08, 0.055, 5.9, frameMat, -2.62, y, 0.8);
@@ -1463,10 +1507,12 @@ export async function startRoom(
     l.scale.set(0.35, 1.6, 0.6);
     l.rotation.z = a;
   }
-  cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 2.25);
+  // Hanging pothos moved north over the Bible table in v3, clearing the
+  // window light that now catches Mia on her cat tree.
+  cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
   for (let vine = 0; vine < 5; vine++)
     for (let i = 0; i < 13; i++) {
-      const z = 2.25 + Math.sin(i * 0.6 + vine) * 0.14,
+      const z = 0.0 + Math.sin(i * 0.6 + vine) * 0.14,
         x = -2.41 + vine * 0.055,
         y = 2.8 - i * 0.09;
       const l = ball(lounge, 0.045, leaf, x, y, z);
@@ -1509,8 +1555,45 @@ export async function startRoom(
     rugMap,
     masonry,
     woodMap,
-    cityMap: windowTexture,
   });
+
+  // ---- Stage 2: exterior, rain, and water on the glass ----
+  const streakCount = (high: number, standard: number, quest: number) =>
+    options.tier === "high" ? high : options.tier === "quest" ? quest : standard;
+  const exterior = buildExterior(
+    {
+      scene,
+      tier: options.tier,
+      reducedMotion,
+      disposables,
+      std,
+      basic,
+      canvasTexture,
+      glowMap,
+    },
+    [
+      {
+        facing: "west",
+        plane: -2.665,
+        u0: -2.1,
+        u1: 3.7,
+        y0: 0.51,
+        y1: 3.17,
+        mullions: [-2.13, -0.66, 0.8, 2.26, 3.73],
+        streaks: streakCount(56, 32, 16),
+      },
+      {
+        facing: "north",
+        plane: -2.47,
+        u0: apartment.bedroomWindow.x0,
+        u1: apartment.bedroomWindow.x1,
+        y0: apartment.bedroomWindow.y0,
+        y1: apartment.bedroomWindow.y1,
+        mullions: [(apartment.bedroomWindow.x0 + apartment.bedroomWindow.x1) / 2],
+        streaks: streakCount(14, 8, 5),
+      },
+    ],
+  );
 
   // ---- First-person camera and collision-aware stance glides ----
   const roomStance = (name: string) => {
@@ -1956,6 +2039,7 @@ export async function startRoom(
       }
     }
     apartment.update(now);
+    exterior.update(dt);
     renderer.render(scene, camera);
     if (import.meta.env.DEV) {
       frames++;
@@ -1971,6 +2055,10 @@ export async function startRoom(
       host.dataset.yaw = (current.yaw + lookYaw).toFixed(3);
       host.dataset.lights = String(lightCount);
       host.dataset.textureMib = (textureBytes / 1048576).toFixed(1);
+      host.dataset.toneMapping =
+        renderer.toneMapping === ACESFilmicToneMapping
+          ? `aces-filmic@${renderer.toneMappingExposure}`
+          : String(renderer.toneMapping);
       host.dataset.room = roomAt(current.position) ?? "";
     }
   });

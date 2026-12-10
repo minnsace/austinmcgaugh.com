@@ -9,6 +9,17 @@
  */
 declare module "three/webgpu" {
   export const AdditiveBlending: number;
+  export const BackSide: number;
+  export type ACESFilmicToneMapping = any;
+  export const ACESFilmicToneMapping: any;
+  export type BufferAttribute = any;
+  export const BufferAttribute: any;
+  export type BufferGeometry = any;
+  export const BufferGeometry: any;
+  export type InstancedMesh = any;
+  export const InstancedMesh: any;
+  export type Object3D = any;
+  export const Object3D: any;
   export type AgXToneMapping = any;
   export const AgXToneMapping: any;
   export type AmbientLight = any;

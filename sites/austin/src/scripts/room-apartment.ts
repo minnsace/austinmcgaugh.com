@@ -45,7 +45,6 @@ export interface Kit {
   rugMap: any;
   masonry: any;
   woodMap: any;
-  cityMap: any;
 }
 
 export interface ApartmentHandle {
@@ -79,7 +78,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
       const px = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
       // Grout lines (dark) are rough, glazed faces are glossy.
       for (let i = 0; i < px.data.length; i += 4) {
-        const v = px.data[i] < 120 ? 235 : 40 + ((px.data[i + 1] * 13) % 40);
+        const v = px.data[i] < 120 ? 235 : 95 + ((px.data[i + 1] * 13) % 45);
         px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
       }
       c.putImageData(px, 0, 0);
@@ -495,7 +494,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }
   decal(barGroup, 4.25, 1.032, 0.61, 1.5, 0.9, 0xffb867, 0.3);
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
-  k.light(0xffb46a, 6, 3.9, 4.35, 1.85, -0.1); // kitchen pendant pool (light 6 of 8)
+  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 8)
   // A runner in front of the sink run.
   const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, 0.006, -1.3);
   runner.rotation.x = -Math.PI / 2;
@@ -556,7 +555,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
   k.cyl(root, 0.06, 0.08, 0.2, k.std(0xb07a4f, { roughness: 0.4 }), 9.05, 0.62, 0.85);
   k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
-  k.light(0xffa458, 5.5, 3.3, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
+  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
   const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
@@ -590,9 +589,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
   for (const y of [bw.y0, bw.y1])
     k.box(root, bw.x1 - bw.x0 + 0.05, 0.05, 0.07, k.metal, (bw.x0 + bw.x1) / 2, y, -2.42);
   k.box(root, bw.x1 - bw.x0 + 0.16, 0.04, 0.2, darkWood, (bw.x0 + bw.x1) / 2, bw.y0 - 0.02, -2.32);
-  decal(root, 8.25, 0.012, -1.7, 1.8, 1.4, 0x4ab1ed, 0.1);
-  const backdrop = k.plane(root, 3.2, 2.6, k.basic({ map: k.cityMap, color: 0xc5eaff }), 8.25, 1.75, -3.4);
-  backdrop.userData.noPick = true;
+  decal(root, 8.25, 0.012, -1.7, 2.4, 1.8, 0x4ab1ed, 0.16);
+  const windowWash = k.plane(root, 2.2, 2.2, k.basic({
+    map: k.glowMap, color: 0x4a8fd0, transparent: true, opacity: 0.12,
+    depthWrite: false, blending: AdditiveBlending,
+  }), 6.44, 1.3, -1.2);
+  windowWash.rotation.y = Math.PI / 2;
+
 
   // ---- Bathroom --------------------------------------------------------------
   // Tub along the south wall's east end, glass screen at the shower end.
@@ -665,7 +668,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }), 7.35, 3.0, 6.59);
   cove.rotation.y = Math.PI;
   decal(root, 6.15, 0.012, 5.9, 1.4, 0.8, 0x46e6ff, 0.12);
-  k.light(0xd6f1ff, 4.5, 3.8, 7.0, 2.65, 5.45); // bathroom vanity light (light 8 of 8)
+  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 8)
 
   // ---- Mia's cat tree (living room, by the window wall) ----------------------
   const tree = new Group();
@@ -747,6 +750,63 @@ export function buildApartment(k: Kit): ApartmentHandle {
     [6.15, 6.06, 1.0, 0.4],
   ] as const)
     decal(root, x, 0.014, z, w, h, 0x000000, 0.55, false);
+
+  // Ambient occlusion along every wall base: a dark gradient up the wall and
+  // across the floor edge, skipped where a doorway opens the wall.
+  const aoMap = k.canvasTexture(
+    (c, w, h) => {
+      const g = c.createLinearGradient(0, h, 0, 0);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(0.35, "rgba(0,0,0,.45)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    },
+    8,
+    64,
+  );
+  const aoWall = k.basic({ map: aoMap, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
+  const aoFloor = k.basic({ map: aoMap, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false });
+  const allRooms = Object.values(ROOMS);
+  for (const r of allRooms) {
+    const sides: { a: number; b: number; fixed: number; along: "x" | "z"; inward: 1 | -1 }[] = [
+      { a: r.minX, b: r.maxX, fixed: r.minZ, along: "x", inward: 1 },
+      { a: r.minX, b: r.maxX, fixed: r.maxZ, along: "x", inward: -1 },
+      { a: r.minZ, b: r.maxZ, fixed: r.minX, along: "z", inward: 1 },
+      { a: r.minZ, b: r.maxZ, fixed: r.maxX, along: "z", inward: -1 },
+    ];
+    for (const side of sides) {
+      // Spans of this side not covered by a doorway.
+      const cuts = DOORWAYS.filter((d) =>
+        side.along === "x"
+          ? d.axis === "z" && side.fixed >= d.minZ - 0.01 && side.fixed <= d.maxZ + 0.01
+          : d.axis === "x" && side.fixed >= d.minX - 0.01 && side.fixed <= d.maxX + 0.01,
+      ).map((d) => (side.along === "x" ? [d.minX, d.maxX] : [d.minZ, d.maxZ]) as [number, number]);
+      let from = side.a;
+      for (const [c0, c1] of [...cuts.sort((p, q) => p[0] - q[0]), [side.b, side.b] as [number, number]]) {
+        const to = Math.min(c0, side.b);
+        if (to - from > 0.05) {
+          const len = to - from,
+            mid = (from + to) / 2;
+          const wallStrip = k.plane(root, len, 0.32, aoWall, 0, 0.16, 0);
+          const floorStrip = k.plane(root, len, 0.3, aoFloor, 0, 0.004, 0);
+          const off = 0.006 * side.inward;
+          if (side.along === "x") {
+            wallStrip.position.set(mid, 0.16, side.fixed + off);
+            wallStrip.rotation.y = side.inward > 0 ? 0 : Math.PI;
+            floorStrip.position.set(mid, 0.004, side.fixed + side.inward * 0.15);
+            floorStrip.rotation.set(-Math.PI / 2, 0, side.inward > 0 ? Math.PI : 0);
+          } else {
+            wallStrip.position.set(side.fixed + off, 0.16, mid);
+            wallStrip.rotation.y = side.inward > 0 ? Math.PI / 2 : -Math.PI / 2;
+            floorStrip.position.set(side.fixed + side.inward * 0.15, 0.004, mid);
+            floorStrip.rotation.set(-Math.PI / 2, 0, side.inward > 0 ? -Math.PI / 2 : Math.PI / 2);
+          }
+        }
+        from = Math.max(from, c1);
+      }
+    }
+  }
 
   return {
     floors,

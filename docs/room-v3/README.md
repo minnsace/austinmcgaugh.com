@@ -198,3 +198,207 @@ tier, with touch emulation.
 | `sites/austin/scripts/verify-build.mjs` | The fallback-door assertion is now 16. The noindex and sitemap assertions are unchanged. |
 | `sites/austin/test/room-navigation.test.ts` | Six tests: apartment size, walls and furniture, doorway widths, named stances, all-pairs routing across 18 points, and blocked lines. |
 | `docs/room-v3/` | Research note fixes (bed z, clearances), this report, screenshots and observations. |
+
+## Stage 2 — realism: window, parallax and weather
+
+### A real exterior
+
+The flat painted city backdrop (the v2 `city` canvas, 1024²) is gone. In
+its place, `room-exterior.ts` builds actual geometry outside both windows:
+
+- **Three layers of building volumes.** Their front faces stand
+  **8 m, 18 m and 35 m** from the glass. There are layers both west of the
+  living-room glazing and north of the bedroom window.
+  - Each layer is merged into one mesh: 3 draw calls in total.
+  - A canvas lit-window texture is mapped at real-world scale, one
+    1.6 × 3.2 m cell per window, and each block gets a random cell offset.
+    Concrete spandrels, curtains, and warm, cool and dark glass break the
+    grid.
+  - Deeper layers take on the haze colour (aerial perspective).
+  - The tallest blocks carry red aviation lights, and alternate near blocks
+    carry vertical neon signs with invented names.
+- **The apartment is on the eighth floor.** The street is 24 m below its
+  floor, so most near roofs sit below the eye line. The middle layer and the
+  far towers read above them, which gives three depths and three parallax
+  rates.
+- **Street level.** A dark wet surface with lamp posts on both streets. Its
+  gloss is faked with additive streaks: each lamp and neon sign gets a long
+  reflection stretched toward the viewer.
+- **Sky.** A dome with a band of city-lit cloud just above the horizon, so
+  every roofline reads as a silhouette.
+- **The camera's far plane** moved from 40 m to 220 m to reach the far layer
+  and the sky.
+
+### Proof of parallax: two positions 1 m apart
+
+Both shots face due west with level gaze, from (−1.0, 1.7, **0.1**) and
+(−1.0, 1.7, **1.1**). Same pixel scale: f = 667 px (68° vertical FOV at
+900 px tall). For a 1 m sideways move, the expected screen shift of each
+depth is f ÷ distance:
+
+| Depth from the eye | Object | Expected shift |
+| --- | --- | --- |
+| ~1.7 m | Window mullions / bookshelf | ~400 px |
+| ~9.7 m | Near building layer (8 m beyond the glass) | ~69 px |
+| ~19.7 m | Middle layer (18 m) | ~34 px |
+| ~36.7 m | Far towers (35 m) | ~18 px |
+
+The pair shows exactly that ordering. The shelf and mullions jump most of
+a pane width; the near facades slide past the middle ones; the far towers
+barely move. The bottom row is the same 720×450 crop from both frames.
+
+| Position A (z = 0.1) | Position B (z = 1.1) |
+| --- | --- |
+| ![](stage2/desktop-parallax-a.png) | ![](stage2/desktop-parallax-b.png) |
+
+![Parallax pair, full frames and matching crops](stage2/parallax-pair-comparison.png)
+
+Phone pair: [A](stage2/phone-parallax-a.png) and [B](stage2/phone-parallax-b.png).
+
+### Water on the glass
+
+- **Micro-droplet layer.** One canvas of a few hundred drops drives three
+  maps on each pane:
+  - **Colour and opacity** (map alpha): a faint film, dark drop rims, and
+    a bright refracted crescent.
+  - **The same map as emissive**, so the drops glow with city light.
+  - **A matching roughness map:** hazy film at roughness 0.78, drops at
+    0.23.
+
+  The texture tiles every 0.6 m of glass, so the drops are millimetre-scale.
+  Its canvas is 512 / 256 / 128 px by tier.
+- **Running streaks.** These are instanced quads on the inside face of each
+  pane, one draw call per window. Each streak follows a simple cycle:
+  1. It gathers: the drop swells for 0.4–5.4 s.
+  2. It runs down the pane with acceleration, stalling at random.
+  3. It leaves a trail of 0.18–0.73 m that thins from the top.
+  4. It respawns higher up once it reaches the sill.
+
+  Streaks steer clear of the mullions. Counts by tier (high / standard /
+  quest): living room 56 / 32 / 16, bedroom 14 / 8 / 5. There is no
+  per-droplet physics: this is texture animation plus matrix updates.
+- **The bedroom window** (1.5 × 1.7 m, north wall) reuses the same glass,
+  streaks, rain and exterior.
+- **The living-room window hotspot still works.** The glass is transparent,
+  and transparent meshes are ignored by the picker, so a hidden opaque proxy
+  keeps the whole glazing clickable. It was verified by a pointer pick.
+
+### Rain outside
+
+Rain is drawn as scrolling additive sheets parallel to each window, 0.9 m,
+2.6 m and 5.5 m beyond the glass. It is **densest and brightest nearest the
+window**: opacity 0.34 / 0.24 / 0.16, with texture density falling with
+distance. The sheets read against the lit facades. Sheet counts by tier
+(high / standard / quest): 3 / 2 / 1. Quiet never starts the renderer, so
+it has no rain at all.
+
+### The rest of the realism checklist
+
+- **Tone mapping, verified at runtime.** v2 shipped `AgXToneMapping` at
+  exposure 1.32. v3 sets **`ACESFilmicToneMapping` at exposure 1.0**. The
+  dev build reports the renderer's live value as `data-tone-mapping`, and
+  every Stage 2 capture reads `"aces-filmic@1"`
+  ([observations](stage2/browser-observations.json)).
+- **Roughness variation on the hero surfaces:**
+  - **Brick:** keeps its v2 roughness map.
+  - **Wood floor:** new grain-driven roughness map (worn boards shine,
+    seams stay matte), 512 / 256 / 128 px.
+  - **Counters and vanity top:** stone roughness map.
+  - **Bathroom tile:** glossy glaze, rough grout.
+  - **Window glass:** drop vs. film.
+- **Fake contact shadows and AO:**
+  - Contact decals sit under the furniture in every room.
+  - New **wall-base AO** runs in every room: a dark gradient up the wall
+    and across the floor edge, skipped wherever a doorway opens the wall.
+- **Mood (the carried v2 note):**
+  - Hemisphere ambient is down from 0.22 to 0.13.
+  - Brick is tinted a step deeper (`#cbb5ab` multiplier) and wood too
+    (`#c9b6a4`).
+  - Practicals were re-balanced for ACES. The kitchen pendant is now 22 cd,
+    because at 10 cd the kitchen went black. The bedroom lamp is 9 cd, and
+    the bathroom 6.5 cd.
+
+### Other changes in Stage 2
+
+- **Living-room window wall.** It was a single brick plane, which v2's
+  opaque backdrop hid. It is now brick strips around the glazing opening,
+  so the exterior is actually visible through the glass.
+- **Window light and pothos.** The window light moved in from the glass,
+  just north of the cat tree, so it catches Mia's edge and cushion. The
+  hanging pothos moved north over the reading corner to make room. Its old
+  spot put it 0.3 m from that light, and it washed out.
+- **The v2 `city` painter was removed** as dead code.
+
+### Tier texture totals (measured, Stage 2 final)
+
+| Tier | v2 budget | v3 measured |
+| --- | --- | --- |
+| high | < 48 MiB | **43.4 MiB** |
+| standard | < 18 MiB | **17.0 MiB** |
+| quest | < 12 MiB | **11.5 MiB** |
+| quiet | none | none |
+
+Lights: **8**, asserted. Every capture reports `"lights":"8"`.
+
+### Frame rate per tier
+
+**Not measured.** The harness renders on SwiftShader, a CPU rasteriser,
+at 1–10 fps whatever the tier. Its fps fields are recorded but describe
+the CPU, not the scene. Performance was managed by budget instead:
+
+- 8 lights, unchanged texture budgets, and 3 merged draws for the city.
+- One instanced draw per window for the streaks.
+- Rain as 1–3 textured quads per window.
+- No render targets or postprocessing.
+
+The likeliest standard-tier cost is fill rate when the player stands at
+the living-room glass. That view draws the lit, transparent droplet pane
+plus two additive rain sheets. If a mid-range phone dips there, the brief's
+rule applies: gate it to high rather than cutting it. Rain sheets would go
+to 0 on standard (`sheets` in `room-exterior.ts`), and the streak count
+would drop (`streakCount` in `room.ts`). **This still needs a real device
+on the standard tier, walking the whole apartment.**
+
+### Screenshots (Stage 2 final)
+
+Desktop is 1440×900 on the high tier. Phone is 390×844 on the standard
+tier, with touch emulation.
+
+| | Desktop | Phone |
+| --- | --- | --- |
+| Living room doorway | ![](stage2/desktop-living-doorway.png) | ![](stage2/phone-living-doorway.png) |
+| Kitchen | ![](stage2/desktop-kitchen.png) | ![](stage2/phone-kitchen.png) |
+| Bedroom | ![](stage2/desktop-bedroom.png) | ![](stage2/phone-bedroom.png) |
+| Bathroom | ![](stage2/desktop-bathroom.png) | ![](stage2/phone-bathroom.png) |
+| Cat tree from standing height (Mia's head at eye level) | ![](stage2/desktop-cat-tree.png) | ![](stage2/phone-cat-tree.png) |
+| Window close-up: droplets and running streaks | ![](stage2/desktop-window-closeup.png) | ![](stage2/phone-window-closeup.png) |
+| Bedroom window (same glass and exterior system) | ![](stage2/desktop-bedroom-window.png) | ![](stage2/phone-bedroom-window.png) |
+
+### Simplified versus the brief
+
+- **The reference images were not available to me.** The brief says to
+  compare against "the attached references", but no image files came with
+  it, only the brief's text. So the lighting recipe was checked against
+  its written description: warm tungsten against cool neon/screen light,
+  dark and lived-in, not flat. It was also checked against the v2 mood
+  notes in `docs/room-v2/README.md`. **A side-by-side against the actual
+  references is still owed.**
+- **The street's gloss is faked** with additive streak cards, as the brief
+  allows. There are no screen-space reflections.
+- **Rain is textured sheets**, not individual particles. Density near the
+  window comes from opacity and texture density per sheet.
+- **There is no real refraction through the droplets.** The "refracted
+  crescent" is painted into the droplet texture and lit emissively.
+- **The neon sign names on the city blocks ("HOTEL", "NOODLE") are generic
+  inventions**, not real businesses.
+
+### Files changed (Stage 2)
+
+| File | Change |
+| --- | --- |
+| `sites/austin/src/scripts/room-exterior.ts` | **New.** Sky dome, three merged building layers, signs, beacons, wet street with lamps and reflection streaks, tiered rain sheets, the droplet glass and instanced running streaks for every window. |
+| `sites/austin/src/scripts/room.ts` | ACES Filmic at exposure 1.0. Hemisphere down to 0.13. Deeper brick and wood tints and a floor roughness map. Window wall cut around the glazing. Hidden pick proxy for the window hotspot. Exterior wired to both windows with per-tier streak counts. Far plane at 220 m. Window light and pothos moved. Dev `data-tone-mapping`. Header comment holds the new totals. |
+| `sites/austin/src/scripts/room-apartment.ts` | Stage 1 bedroom backdrop removed (the real exterior replaces it). Wall-base AO in every room. Kitchen, bedroom and bathroom lights re-balanced for ACES. Bedroom window wash. Softer tile glaze. |
+| `sites/austin/src/scripts/room-surfaces.ts` | The v2 `city` painter removed. |
+| `sites/austin/src/types/three-webgpu.d.ts` | Adds `ACESFilmicToneMapping`, `BackSide`, `BufferAttribute`, `BufferGeometry`, `InstancedMesh` and `Object3D`. |
+| `docs/room-v3/` | Stage 2 report, screenshots and observations. |

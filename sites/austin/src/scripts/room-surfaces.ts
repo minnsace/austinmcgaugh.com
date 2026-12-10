@@ -129,68 +129,6 @@ export const carpet: Painter = (c, w, h) => {
     c.fillRect(r() * w, r() * h, 2, 1);
   }
 };
-export const city: Painter = (c, w, h) => {
-  const r = random(1924),
-    g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#020815");
-  g.addColorStop(0.6, "#153746");
-  g.addColorStop(1, "#071522");
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  for (let layer = 0; layer < 3; layer++)
-    for (let i = 0; i < 17; i++) {
-      const x = (i * w) / 15 + r() * 25 - 40,
-        bw = 25 + r() * 60,
-        top = 35 + r() * h * 0.55 + layer * 70;
-      c.fillStyle = ["#142b3a", "#0c202d", "#06111f"][layer];
-      c.fillRect(x, top, bw, h - top);
-      c.fillStyle = "#397282";
-      c.fillRect(x, top, 1, h - top);
-      for (let y = top + 10; y < h; y += 11)
-        for (let xx = x + 5; xx < x + bw - 5; xx += 7) {
-          if (r() > 0.52) continue;
-          c.fillStyle = ["#558a9e", "#8bc1cf", "#bca279", "#315965"][
-            Math.floor(r() * 4)
-          ];
-          c.globalAlpha = 0.35 + r() * 0.6;
-          c.fillRect(xx, y, 2 + r() * 2, 4);
-        }
-      c.globalAlpha = 1;
-      if (i % 4 === 1 && layer > 0) {
-        const color = i % 2 ? "#f264b6" : "#40d7ec";
-        c.shadowColor = color;
-        c.shadowBlur = 12;
-        c.fillStyle = color;
-        c.fillRect(x + bw * 0.65, top + 20, 6, 50);
-        c.shadowBlur = 0;
-        c.fillStyle = "#f3dcff";
-        c.font = "8px monospace";
-        ["N", "I", "G", "H", "T"].forEach((s, j) =>
-          c.fillText(s, x + bw * 0.65, top + 29 + j * 9),
-        );
-      }
-    }
-  // Elevated train line, haze and reflected signage near the street.
-  c.fillStyle = "#09121d";
-  c.fillRect(0, h * 0.76, w, 14);
-  c.fillStyle = "#597c87";
-  c.fillRect(0, h * 0.76, w, 2);
-  for (let i = 0; i < 45; i++) {
-    c.fillStyle = i % 3 ? "rgba(72,161,184,.22)" : "rgba(220,78,166,.3)";
-    c.fillRect(r() * w, h * 0.8, r() * 4 + 1, r() * h * 0.2);
-  }
-  // Wet glazing: sparse highlights, droplets and long runnels (no opaque white veil).
-  for (let i = 0; i < 480; i++) {
-    const x = r() * w,
-      y = r() * h;
-    c.strokeStyle = `rgba(163,220,238,${0.05 + r() * 0.18})`;
-    c.lineWidth = r() > 0.95 ? 2 : 0.65;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x - 1 - r() * 3, y + 4 + r() * 25);
-    c.stroke();
-  }
-};
 export const neon: Painter = (c, w, h) => {
   c.clearRect(0, 0, w, h);
   c.textAlign = "center";
