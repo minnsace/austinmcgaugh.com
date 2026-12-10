@@ -1,0 +1,7 @@
+{
+  "furnitureTapRejected": true,
+  "visibleFloorWalk": true,
+  "pointerCancelDoesNotWalk": true,
+  "initial": "0.000,1.700,3.650",
+  "arrived": "-0.254,1.700,0.995"
+}

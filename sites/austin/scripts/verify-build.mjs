@@ -72,7 +72,7 @@ for (const leftover of leftovers) {
 
 check(existsSync(dist), "dist/ was not built");
 const files = existsSync(dist) ? walk(dist) : [];
-const htmlFiles = files.filter((file) => file.endsWith(".html")).map((file) => relative(dist, file));
+const htmlFiles = files.filter((file) => file.endsWith(".html")).map((file) => relative(dist, file).replaceAll("\\", "/"));
 
 const pages = [
   "index.html",
@@ -161,6 +161,13 @@ for (const page of pages) {
 }
 
 const home = htmlFiles.includes("index.html") ? read("index.html") : "";
+const room = htmlFiles.includes("home3d/index.html") ? read("home3d/index.html") : "";
+check(Boolean(room), "Room route exists");
+const roomDocument = parseHTML(room).document;
+check(roomDocument.querySelector('meta[name="robots"]')?.getAttribute("content")?.includes("noindex"), "Room remains noindex");
+check(roomDocument.querySelectorAll(".room-link-list a").length === 12, "Room preserves all twelve fallback doors");
+check(roomDocument.querySelector("#room-canvas")?.getAttribute("tabindex") === "0", "Room canvas is keyboard focusable");
+check(!room.includes('id="forge-stage"'), "Room owns its renderer");
 check(home.includes("I’m Austin McGaugh, founder of Minnsace Inc."), "Home hero copy");
 check(home.includes("The Lethecary"), "Home latest project");
 check(home.includes("Deadlight Tavern is on Steam"), "Home description names Deadlight");
@@ -369,6 +376,7 @@ for (const asset of [
 }
 
 const sitemapFiles = files.filter((file) => file.endsWith(".xml") && file.includes("sitemap"));
+for (const file of sitemapFiles) check(!readFileSync(file, "utf8").includes("/home3d"), "Room stays out of the sitemap");
 const sitemap = sitemapFiles.map((file) => readFileSync(file, "utf8")).join("\n");
 for (const url of [
   "https://austinmcgaugh.com/",

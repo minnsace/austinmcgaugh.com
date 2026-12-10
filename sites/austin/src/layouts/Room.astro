@@ -1,6 +1,4 @@
 ---
-import SiteFooter from "@digital-forge/ui/SiteFooter.astro";
-import SiteHeader from "@digital-forge/ui/SiteHeader.astro";
 import SkipLink from "@digital-forge/ui/SkipLink.astro";
 import { brand } from "../brand/manifest";
 import Seo from "../components/Seo.astro";
@@ -11,7 +9,7 @@ import "../styles/global.css";
  * Layout for the 3D room page. Unlike Base.astro it does NOT render the
  * forge stage, does NOT run the inline shell script (so phones are not
  * redirected to /m/), and does NOT boot the hub world — the room scene
- * owns the page. Header, footer, and SEO match the rest of the site.
+ * owns the viewport. SEO and the keyboard skip link remain shared.
  */
 interface Props {
   title?: string;
@@ -20,21 +18,18 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description = brand.description, current, noindex } = Astro.props;
+const { title, description = brand.description, noindex } = Astro.props;
 const canonical = absoluteUrl(Astro.url.pathname);
-const year = new Date().getUTCFullYear();
 ---
 
 <html lang="en" style={brandStyle()}>
   <head>
     <Seo title={title} description={description} canonical={canonical} noindex={noindex} />
   </head>
-  <body>
+  <body class="room-page">
     <SkipLink />
-    <SiteHeader brand={brand} current={current} />
-    <main id="main" class="shell site-main" tabindex="-1">
+    <main id="main" tabindex="-1">
       <slot />
     </main>
-    <SiteFooter brand={brand} year={year} />
   </body>
 </html>

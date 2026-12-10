@@ -1,0 +1,39 @@
+{
+  "browser": "158.0.8127.108",
+  "samples": [
+    {
+      "fps": "60.0",
+      "p95FrameMs": 16.800000000000182,
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "quality": "high",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6"
+    },
+    {
+      "fps": "60.0",
+      "p95FrameMs": 16.800000000000182,
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "quality": "standard",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6"
+    },
+    {
+      "check": "real touch hotspot pick, glide, and card navigation",
+      "pass": true
+    },
+    {
+      "fps": "60.0",
+      "p95FrameMs": 16.800000000000182,
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "quality": "quest",
+      "renderer": "webgpu",
+      "position": "0.000,1.700,3.650",
+      "yaw": "0.086",
+      "lights": "6"
+    }
+  ]
+}

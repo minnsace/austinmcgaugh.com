@@ -1,4 +1,8 @@
-import { readForgeChoice, resolveQuality, shouldStartForge } from "@digital-forge/runtime";
+import {
+  readForgeChoice,
+  resolveQuality,
+  shouldStartForge,
+} from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
 /**
@@ -13,22 +17,44 @@ import type { QualityTier } from "@digital-forge/runtime";
  */
 export function bootRoom() {
   const host = document.getElementById("room-stage");
-  const canvas = document.getElementById("room-canvas") as HTMLCanvasElement | null;
+  const canvas = document.getElementById(
+    "room-canvas",
+  ) as HTMLCanvasElement | null;
   const cardRoot = document.getElementById("room-card");
   const cardTitle = document.getElementById("room-card-title");
   const cardLine = document.getElementById("room-card-line");
-  const cardLink = document.getElementById("room-card-link") as HTMLAnchorElement | null;
-  const cardClose = document.getElementById("room-card-close") as HTMLButtonElement | null;
-  const backButton = document.getElementById("room-back") as HTMLButtonElement | null;
-  if (!host || !canvas || !cardRoot || !cardTitle || !cardLine || !cardLink || !cardClose || !backButton) return;
+  const cardLink = document.getElementById(
+    "room-card-link",
+  ) as HTMLAnchorElement | null;
+  const cardClose = document.getElementById(
+    "room-card-close",
+  ) as HTMLButtonElement | null;
+  const backButton = document.getElementById(
+    "room-back",
+  ) as HTMLButtonElement | null;
+  if (
+    !host ||
+    !canvas ||
+    !cardRoot ||
+    !cardTitle ||
+    !cardLine ||
+    !cardLink ||
+    !cardClose ||
+    !backButton
+  )
+    return;
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
   const saveData =
-    (navigator as Navigator & { connection?: NetworkInformation }).connection?.saveData === true;
+    (navigator as Navigator & { connection?: NetworkInformation }).connection
+      ?.saveData === true;
   const webgl = probeWebGL2();
   const desktop =
     window.matchMedia("(min-width: 900px) and (pointer: fine)").matches ||
-    (window.matchMedia("(min-width: 1200px)").matches && !window.matchMedia("(pointer: coarse)").matches);
+    (window.matchMedia("(min-width: 1200px)").matches &&
+      !window.matchMedia("(pointer: coarse)").matches);
 
   let choice: "quiet" | "full" | null = null;
   try {
@@ -41,8 +67,23 @@ export function bootRoom() {
     host.dataset.quality = "quiet";
     return;
   }
-  const tier: QualityTier = resolveQuality({ reducedMotion, saveData, webgl, desktop });
-  if (tier === "quiet" || tier === "quest") {
+  let tier: QualityTier = resolveQuality({
+    reducedMotion,
+    saveData,
+    webgl,
+    desktop,
+  });
+  if (import.meta.env.DEV) {
+    const requested = new URLSearchParams(location.search).get("room-tier");
+    if (
+      requested === "standard" ||
+      requested === "high" ||
+      requested === "quest" ||
+      requested === "quiet"
+    )
+      tier = requested;
+  }
+  if (tier === "quiet") {
     host.dataset.quality = "quiet";
     return;
   }
@@ -57,7 +98,13 @@ export function bootRoom() {
         canvas,
         tier,
         reducedMotion,
-        card: { root: cardRoot, title: cardTitle, line: cardLine, link: cardLink, close: cardClose },
+        card: {
+          root: cardRoot,
+          title: cardTitle,
+          line: cardLine,
+          link: cardLink,
+          close: cardClose,
+        },
         backButton,
       });
       host.dataset.quality = tier;
@@ -70,11 +117,19 @@ export function bootRoom() {
 
   const requestIdle = (
     window as Window & {
-      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => void;
+      requestIdleCallback?: (
+        cb: () => void,
+        options?: { timeout: number },
+      ) => void;
     }
   ).requestIdleCallback;
   if (requestIdle) requestIdle(() => void start(), { timeout: 1500 });
-  else window.addEventListener("load", () => window.setTimeout(() => void start(), 200), { once: true });
+  else
+    window.addEventListener(
+      "load",
+      () => window.setTimeout(() => void start(), 200),
+      { once: true },
+    );
 }
 
 interface NetworkInformation {

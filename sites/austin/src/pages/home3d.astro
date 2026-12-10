@@ -74,7 +74,7 @@ const doors = [
   },
   {
     title: "The window",
-    line: "Evening light. Where the journal gets written.",
+    line: "Rain on the glass. The city stays awake while the journal gets written.",
     href: "/journal/",
   },
 ];
@@ -85,16 +85,11 @@ const doors = [
   description="A small 3D studio apartment that doubles as Austin McGaugh's homepage. Every object is a door: the Bible, the gaming setup, the game posters, the cat."
   noindex
 >
-  <div class="room-intro">
-    <h1>Come in.</h1>
-    <p>
-      This is my place — or the greybox of it. Drag to look around, tap a
-      thing to walk up to it, and follow it to the page it stands for.
-    </p>
-  </div>
-
   <section id="room-stage" class="room-stage" data-quality="quiet" aria-label="A 3D model of Austin's studio apartment">
-    <canvas id="room-canvas" class="room-canvas"></canvas>
+    <canvas id="room-canvas" class="room-canvas" tabindex="0" aria-label="Explore the apartment. Click to look with the mouse, WASD or arrow keys to walk. On touch, drag to look and tap objects or the floor to walk."></canvas>
+    <a class="room-title" href="/">Austin McGaugh <span>After hours</span></a>
+    <p class="room-help"><span class="room-desktop-help">Click to look · WASD to walk · Esc to return</span><span class="room-touch-help">Drag to look · Tap an object or floor to walk</span></p>
+    <span class="room-reticle" aria-hidden="true"></span>
 
     <div class="room-fallback" id="room-fallback">
       <h2>Everything in the room is a door</h2>
@@ -124,7 +119,7 @@ const doors = [
       <a id="room-card-link" class="button" href="/projects/">Open</a>
     </aside>
 
-    <button id="room-back" class="room-back" type="button" hidden>&larr; Step back</button>
+    <button id="room-back" class="room-back" type="button" hidden>Doorway</button>
   </section>
 
   <script>

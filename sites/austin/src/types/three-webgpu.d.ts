@@ -8,6 +8,7 @@
  * Do not add typed three imports elsewhere without revisiting this.
  */
 declare module "three/webgpu" {
+  export const AdditiveBlending: number;
   export type AgXToneMapping = any;
   export const AgXToneMapping: any;
   export type AmbientLight = any;
