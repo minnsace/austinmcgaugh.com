@@ -52,6 +52,7 @@ export const ROOM_BOUNDS = ROOMS.living;
 export const FURNITURE: FloorRect[] = [
   // Living room (v2 set, Mia's rug spot replaced by the cat tree)
   { minX: -1.85, maxX: 0.36, minZ: -2.4, maxZ: -1.62 }, // desk / PC
+  { minX: -0.7, maxX: -0.1, minZ: -1.72, maxZ: -1.12 }, // desk chair (v4), turned out from the desk
   { minX: -2.52, maxX: -1.48, minZ: -1.82, maxZ: -0.8 }, // chair
   { minX: -2.6, maxX: -2.04, minZ: -0.78, maxZ: -0.22 }, // Bible table
   { minX: 1.65, maxX: 2.65, minZ: -0.35, maxZ: 2.05 }, // sofa

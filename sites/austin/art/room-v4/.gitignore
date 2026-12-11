@@ -1,0 +1,6 @@
+# Working Blender file and raw exports: the set scripts in blender/ are the source,
+# public/models/room/ holds the shipped GLBs.
+*.blend
+*.blend1
+export/
+__pycache__/

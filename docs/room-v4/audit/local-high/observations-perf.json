@@ -1,0 +1,278 @@
+{
+  "base": "http://127.0.0.1:4400",
+  "mobile": false,
+  "perf": true,
+  "tier": "high",
+  "results": {
+    "01-entry": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "0.000,1.700,3.650",
+        "yaw": "0.086",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "769.0"
+      },
+      "fps": 770.8,
+      "frameMsMedian": 1.1,
+      "frameMsP95": 2.7,
+      "frames": 4627,
+      "drawCalls": 555,
+      "trianglesDrawn": 72115,
+      "gpuTextureMiB": 164.9,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "02-living-brick": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "0.300,1.700,2.300",
+        "yaw": "0.043",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "823.9"
+      },
+      "fps": 821.4,
+      "frameMsMedian": 1,
+      "frameMsP95": 2.5,
+      "frames": 4931,
+      "drawCalls": 427,
+      "trianglesDrawn": 59691,
+      "gpuTextureMiB": 164.9,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "03-desk": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "-0.950,1.700,-0.500",
+        "yaw": "0.000",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "836.3"
+      },
+      "fps": 836.1,
+      "frameMsMedian": 1,
+      "frameMsP95": 2.6,
+      "frames": 5020,
+      "drawCalls": 164,
+      "trianglesDrawn": 8451,
+      "gpuTextureMiB": 156.2,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "04-kitchen": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "3.250,1.700,1.950",
+        "yaw": "-0.571",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "kitchen",
+        "fps": "961.1"
+      },
+      "fps": 958.8,
+      "frameMsMedian": 0.9,
+      "frameMsP95": 2.3,
+      "frames": 5763,
+      "drawCalls": 332,
+      "trianglesDrawn": 29707,
+      "gpuTextureMiB": 161.4,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "05-bedroom": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "6.950,1.700,1.900",
+        "yaw": "-0.611",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "bedroom",
+        "fps": "931.3"
+      },
+      "fps": 921.1,
+      "frameMsMedian": 0.9,
+      "frameMsP95": 2.5,
+      "frames": 5528,
+      "drawCalls": 206,
+      "trianglesDrawn": 14331,
+      "gpuTextureMiB": 157.3,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "06-bath-mirror": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "6.150,1.700,5.250",
+        "yaw": "-3.142",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "bathroom",
+        "walk": "arrived",
+        "fps": "1095.8"
+      },
+      "fps": 1097.9,
+      "frameMsMedian": 0.7,
+      "frameMsP95": 2.6,
+      "frames": 6589,
+      "drawCalls": 71,
+      "trianglesDrawn": 2007,
+      "gpuTextureMiB": 146.5,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "07-mia": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "-1.200,1.700,3.290",
+        "yaw": "1.571",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "791.9"
+      },
+      "fps": 796.5,
+      "frameMsMedian": 1,
+      "frameMsP95": 3.1,
+      "frames": 4780,
+      "drawCalls": 63,
+      "trianglesDrawn": 7539,
+      "gpuTextureMiB": 144.6,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    },
+    "08-bedroom-far": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "position": "7.150,1.700,2.150",
+        "yaw": "-0.383",
+        "lights": "8",
+        "textureMib": "43.4",
+        "toneMapping": "aces-filmic@1",
+        "room": "bedroom",
+        "fps": "861.7"
+      },
+      "fps": 870.9,
+      "frameMsMedian": 0.9,
+      "frameMsP95": 2.9,
+      "frames": 5227,
+      "drawCalls": 218,
+      "trianglesDrawn": 15619,
+      "gpuTextureMiB": 159.6,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ]
+    }
+  }
+}

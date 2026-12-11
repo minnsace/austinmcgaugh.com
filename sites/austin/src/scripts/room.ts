@@ -9,7 +9,9 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -23,10 +25,13 @@ import {
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
+import { color, mix, normalView, positionViewDirection } from "three/tsl";
 import { brick, timber, hide, carpet, neon } from "./room-surfaces";
 import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
 import { buildApartment } from "./room-apartment";
 import { buildExterior } from "./room-exterior";
+import { loadModels } from "./room-models";
+import type { ModelSet } from "./room-models";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
@@ -43,10 +48,11 @@ import type { QualityTier } from "@digital-forge/runtime";
  * tiling wall, tile, stone and floor-roughness canvases 512 / 256 / 128 px;
  * glass droplet maps 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
  *
- * Lights: hard cap 8 for the whole apartment, asserted at start-up — the
+ * Lights: hard cap 9 for the whole apartment, asserted at start-up — the
  * hemisphere fill, four living-room practicals (desk, floor lamp, window,
- * neon), and one each for the kitchen pendant, bedroom lamp and bathroom
- * vanity. No shadow maps, render targets, full-screen bloom or reflection
+ * neon), one each for the kitchen pendant, bedroom lamp and bathroom
+ * vanity, and the bedroom window's cool fill (v4, Stage 2: the far half of
+ * the bedroom reads as dim rather than void). No shadow maps, render targets, full-screen bloom or reflection
  * buffers; glow is baked into emissive cards and additive light-pool decals,
  * contact shadows and wall-base AO are decals, so the WebGL2 fallback has
  * the same grade without a postprocessing pass.
@@ -378,6 +384,14 @@ export async function startRoom(
     ),
   );
 
+  // v4 modeled sets: fetch in parallel with the procedural build below.
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
+  const modelsReady = loadModels(
+    MODEL_SETS,
+    options.tier,
+    options.tier === "high" ? 8 : 4,
+  );
+
   const scene = new Scene();
   scene.background = new Color(0x030711);
 
@@ -385,9 +399,13 @@ export async function startRoom(
   const camera = new PerspectiveCamera(68, 1, 0.05, 220);
 
   // Lighting first: separate warm practical pools and cool window/screen spill.
-  // Apartment light budget, hard cap 8: this hemisphere + four living-room
-  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light
-  // (added in room-apartment.ts). Every other glow is emissive or a decal.
+  // Apartment light budget, hard cap 9: this hemisphere + four living-room
+  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light and
+  // bedroom window fill (added in room-apartment.ts). Every other glow is
+  // emissive or a decal. The v4 reference pass (docs/room-v4/REFERENCE-PASS.md)
+  // sets the balance: warm 2700–3000K practicals are the key wherever a person
+  // sits; each window throws a cool cast that falls off within about 2 m of
+  // the glass, so the hand-off to warm happens mid-room.
   // Ambient pulled down from v2's 0.22: the practicals carry each room.
   scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.13));
   const light = (
@@ -404,10 +422,15 @@ export async function startRoom(
     return lamp;
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
-  light(0xffbc72, 15, 4.1, 1.7, 1.65, 2.35); // floor lamp / leather
-  // Window spill hangs just in from the glass, north of Mia's cat tree, so
-  // it catches her edge and the cushion when the player walks up to her.
-  light(0x59c8ff, 16, 5.2, -2.25, 2.4, 2.35); // window
+  // The floor lamp reaches across the room to Mia's perch, so her coat and
+  // pale bib read warm rather than window-cyan.
+  light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
+  // Window cast: a soft cool-white from the glass, set in between the
+  // bookshelf and Mia's perch so it models her grey coat and pale bib without
+  // dyeing her cyan, with a short range so it hands off to the warm practicals
+  // before mid-room. The banded floor spill decal below carries the cyan cast
+  // along the whole glazing.
+  light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
 
   // ---- Build helpers ----
@@ -627,11 +650,7 @@ export async function startRoom(
     [3.95, 4.2],
   ])
     box(roomGroup, 0.06, 0.12, z1 - z0, woodMat, 2.67, 0.06, (z0 + z1) / 2);
-  // Door and industrial conduit make the reverse view a complete room too.
-  box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
-  box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
-  box(roomGroup, 0.06, 2.4, 0.1, metal, 1.13, 1.2, 4.1);
-  ball(roomGroup, 0.035, std(0xa78958, { metalness: 0.8 }), 0.95, 1.1, 4.08);
+  // Industrial conduit (the front door follows once the models load).
   for (const y of [2.99, 3.06]) {
     const pipe = cyl(roomGroup, 0.018, 0.018, 5.4, metal, 0, y, -2.29);
     pipe.rotation.z = Math.PI / 2;
@@ -675,15 +694,66 @@ export async function startRoom(
   box(windowGroup, 0.23, 0.09, 5.95, woodMat, -2.57, 0.48, 0.8);
   register(windowGroup, HOTSPOTS.window);
 
+  const models = await modelsReady;
+  textureBytes += models.textureBytes;
+  /** Move a loaded set's meshes named `prefix…` into `group` (world transform kept). */
+  const adoptModel = (set: ModelSet, group: Group, prefix: string) => {
+    const model = models.sets[set];
+    if (!model) return false;
+    const found: Mesh[] = [];
+    model.traverse((o: Object3D) => {
+      if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+    });
+    for (const o of found) group.attach(o);
+    return true;
+  };
+  const livingModel = !!models.sets.living;
+
+  // Front door on the south wall, so the reverse view is a complete room: the
+  // modeled v4 door (four panels, steel frame, brass lever), or the v3 slab.
+  if (models.sets.door) roomGroup.add(models.sets.door);
+  else {
+    box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
+    box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
+    box(roomGroup, 0.06, 2.4, 0.1, metal, 1.13, 1.2, 4.1);
+    ball(roomGroup, 0.035, std(0xa78958, { metalness: 0.8 }), 0.95, 1.1, 4.08);
+  }
+
+  // Glowing model parts (v4 Stage 2). The Edison and pendant bulbs get a hot
+  // core that falls off to amber glass at the rim (by facing ratio), rather
+  // than a flat white disc; the PC's lit interior is toned down so it reads
+  // cyan through the side glass instead of clipping to white.
+  const bulbGlow = new MeshBasicNodeMaterial();
+  bulbGlow.colorNode = mix(
+    color(0x5a2608),
+    color(0xffd9a0).mul(1.15),
+    normalView.dot(positionViewDirection).clamp(0, 1).pow(4.5),
+  );
+  disposables.push(bulbGlow);
+  for (const set of Object.values(models.sets))
+    set?.traverse((o: any) => {
+      if (!o.isMesh) return;
+      const name: string = o.material?.name ?? "";
+      if (name.startsWith("bulb_glow")) o.material = bulbGlow;
+      else if (name.startsWith("pc_glow")) o.material.emissiveIntensity = 0.7;
+    });
+
   // ---- Gaming setup on the back wall ----
+  // v4: the modeled desk set (desk, monitors, keyboard, speakers, headset, task
+  // lamp, PC with a lit interior, desk chair). The code-side screen planes and
+  // the v3 primitive build (if the model could not load) are added below.
   const setupGroup = new Group();
   scene.add(setupGroup);
+  const deskModel = models.sets.desk;
+  if (deskModel) setupGroup.add(deskModel);
+  // Primitive pieces only build when the modeled set is absent.
+  const v3Setup = deskModel ? new Group() : setupGroup;
   const deskWood = woodMat;
-  box(setupGroup, 1.7, 0.05, 0.72, deskWood, -0.95, 0.745, -2.0);
-  box(setupGroup, 0.05, 0.72, 0.66, deskWood, -1.76, 0.36, -2.0);
-  box(setupGroup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
+  box(v3Setup, 1.7, 0.05, 0.72, deskWood, -0.95, 0.745, -2.0);
+  box(v3Setup, 0.05, 0.72, 0.66, deskWood, -1.76, 0.36, -2.0);
+  box(v3Setup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
   const darkPlastic = std(0x1d1f26);
-  box(setupGroup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
+  box(v3Setup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
   const screenTexture = canvasTexture(
     (ctx, w, h) => {
       ctx.fillStyle = "#0d1420";
@@ -706,14 +776,14 @@ export async function startRoom(
     200,
   );
   plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
-  box(setupGroup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
-  box(setupGroup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
-  box(setupGroup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
-  box(setupGroup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
+  box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
+  box(v3Setup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
+  box(v3Setup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
+  box(v3Setup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
   // PC tower on the floor, glow strip on its front edge
-  box(setupGroup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
+  box(v3Setup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
   box(
-    setupGroup,
+    v3Setup,
     0.02,
     0.4,
     0.02,
@@ -724,9 +794,9 @@ export async function startRoom(
   );
   // Desk lamp
   const lampMetal = std(0x33302c);
-  cyl(setupGroup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
+  cyl(v3Setup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
   const lampArm = cyl(
-    setupGroup,
+    v3Setup,
     0.012,
     0.012,
     0.42,
@@ -737,7 +807,7 @@ export async function startRoom(
   );
   lampArm.rotation.z = 0.45;
   const lampHead = ball(
-    setupGroup,
+    v3Setup,
     0.055,
     basic({ color: 0xffd9a0 }),
     -1.47,
@@ -746,7 +816,7 @@ export async function startRoom(
   );
   lampHead.scale.set(1, 0.8, 1);
   // Headset on a stand
-  cyl(setupGroup, 0.012, 0.03, 0.24, lampMetal, -1.38, 0.89, -2.14);
+  cyl(v3Setup, 0.012, 0.03, 0.24, lampMetal, -1.38, 0.89, -2.14);
   register(setupGroup, HOTSPOTS.setup);
 
   // ---- Poster wall: six framed titles on the back wall ----
@@ -754,7 +824,8 @@ export async function startRoom(
     const group = new Group();
     scene.add(group);
     const [fx, fy] = [poster.def.focusTarget[0], poster.def.focusTarget[1]];
-    box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
+    // v4 frames set (added once, below); the v3 frame box otherwise.
+    if (!models.sets.frames) box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
     const texture = canvasTexture((ctx, w, h) => {
       ctx.fillStyle = poster.bg;
       ctx.fillRect(0, 0, w, h);
@@ -839,49 +910,68 @@ export async function startRoom(
   });
   leather.userData.upholstery = true;
   const cushion = leather;
-  box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
-  box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
-  const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
-  chairBack.rotation.x = -0.1;
-  box(chairGroup, 0.12, 0.24, 0.55, leather, -0.34, 0.6, 0);
-  box(chairGroup, 0.12, 0.24, 0.55, leather, 0.34, 0.6, 0);
-  for (const [lx, lz] of [
-    [-0.28, -0.24],
-    [0.28, -0.24],
-    [-0.28, 0.24],
-    [0.28, 0.24],
-  ] as const) {
-    box(chairGroup, 0.06, 0.34, 0.06, std(0x4a3520), lx, 0.17, lz);
+  if (!livingModel) {
+  // v3 armchair
+    box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
+    box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
+    const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
+    chairBack.rotation.x = -0.1;
+    box(chairGroup, 0.12, 0.24, 0.55, leather, -0.34, 0.6, 0);
+    box(chairGroup, 0.12, 0.24, 0.55, leather, 0.34, 0.6, 0);
+    for (const [lx, lz] of [
+      [-0.28, -0.24],
+      [0.28, -0.24],
+      [-0.28, 0.24],
+      [0.28, 0.24],
+    ] as const) {
+      box(chairGroup, 0.06, 0.34, 0.06, std(0x4a3520), lx, 0.17, lz);
+    }
   }
+  adoptModel("living", chairGroup, "living_chair");
   register(chairGroup, HOTSPOTS.chair);
 
   const tableGroup = new Group();
   scene.add(tableGroup);
   const tableWood = std(0x5e4128);
-  cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
-  cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
-  cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
-  cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.1, 0.615, -0.64);
+  if (!livingModel) {
+  // v3 side table and cup
+    cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
+    cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
+    cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
+    cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.1, 0.615, -0.64);
+  }
 
   const bibleGroup = new Group();
   bibleGroup.position.set(-2.34, 0.578, -0.46);
   bibleGroup.rotation.y = 0.4;
   scene.add(bibleGroup);
-  box(bibleGroup, 0.17, 0.045, 0.24, std(0x5e2620), 0, 0.022, 0);
-  box(bibleGroup, 0.155, 0.036, 0.225, std(0xe8dcc0), 0.006, 0.024, 0);
-  box(bibleGroup, 0.03, 0.004, 0.1, std(0xb03030), 0, 0.048, 0.15);
+  if (!livingModel) {
+  // v3 Bible
+    box(bibleGroup, 0.17, 0.045, 0.24, std(0x5e2620), 0, 0.022, 0);
+    box(bibleGroup, 0.155, 0.036, 0.225, std(0xe8dcc0), 0.006, 0.024, 0);
+    box(bibleGroup, 0.03, 0.004, 0.1, std(0xb03030), 0, 0.048, 0.15);
+  }
+  adoptModel("living", bibleGroup, "living_bible");
   register(bibleGroup, HOTSPOTS.bible);
 
+  if (models.sets.frames) scene.add(models.sets.frames);
   // ---- Rug and Mia ----
   const rugGroup = new Group();
   scene.add(rugGroup);
+  // v4 rugs: modeled bodies (thickness, bound edge, fringe) under the code-side
+  // pattern planes, which lift to sit on top. All stay walkable for click-to-walk.
+  const rugTop = models.sets.rugs ? 0.0115 : 0.006;
+  if (models.sets.rugs) {
+    models.sets.rugs.traverse((o: Object3D) => (o.userData.walkableFloor = true));
+    rugGroup.add(models.sets.rugs);
+  }
   const rugOuter = plane(
     rugGroup,
     3.2,
     3.1,
     std(0xffffff, { map: rugMap }),
     0.45,
-    0.006,
+    rugTop,
     1.0,
   );
   rugOuter.rotation.x = -Math.PI / 2;
@@ -893,28 +983,32 @@ export async function startRoom(
   const shelfGroup = new Group();
   scene.add(shelfGroup);
   const shelfWood = std(0x5e4128);
-  box(shelfGroup, 0.03, 1.8, 0.94, shelfWood, -2.56, 0.9, 1.35);
   const bookColors = [
     0x7a3b2e, 0x2e4a6e, 0x51683c, 0x8a6d3b, 0x5e3a5e, 0x74522f,
   ];
-  [0.25, 0.75, 1.25, 1.72].forEach((shelfY, shelfIndex) => {
-    box(shelfGroup, 0.26, 0.035, 0.9, shelfWood, -2.42, shelfY, 1.35);
-    if (shelfIndex < 3) {
-      for (let i = 0; i < 10; i++) {
-        const h = 0.22 + ((i * 37 + shelfIndex * 13) % 10) / 100;
-        box(
-          shelfGroup,
-          0.15,
-          h,
-          0.045,
-          std(bookColors[(i + shelfIndex * 2) % bookColors.length]),
-          -2.42,
-          shelfY + 0.018 + h / 2,
-          0.95 + i * 0.08,
-        );
+  // v4: the modeled walnut bookshelf (books, vase, frame, boxes); v3 otherwise.
+  if (models.sets.bookshelf) shelfGroup.add(models.sets.bookshelf);
+  else {
+    box(shelfGroup, 0.03, 1.8, 0.94, shelfWood, -2.56, 0.9, 1.35);
+    [0.25, 0.75, 1.25, 1.72].forEach((shelfY, shelfIndex) => {
+      box(shelfGroup, 0.26, 0.035, 0.9, shelfWood, -2.42, shelfY, 1.35);
+      if (shelfIndex < 3) {
+        for (let i = 0; i < 10; i++) {
+          const h = 0.22 + ((i * 37 + shelfIndex * 13) % 10) / 100;
+          box(
+            shelfGroup,
+            0.15,
+            h,
+            0.045,
+            std(bookColors[(i + shelfIndex * 2) % bookColors.length]),
+            -2.42,
+            shelfY + 0.018 + h / 2,
+            0.95 + i * 0.08,
+          );
+        }
       }
-    }
-  });
+    });
+  }
 
   const plantGroup = new Group();
   scene.add(plantGroup);
@@ -927,40 +1021,43 @@ export async function startRoom(
   const dumbbellGroup = new Group();
   scene.add(dumbbellGroup);
   const iron = std(0x2c2e33);
-  for (const dz of [-0.12, 0.12]) {
-    const handle = cyl(
-      dumbbellGroup,
-      0.016,
-      0.016,
-      0.15,
-      iron,
-      2.42,
-      0.045,
-      2.38 + dz,
-    );
-    handle.rotation.z = Math.PI / 2;
-    const plateA = cyl(
-      dumbbellGroup,
-      0.075,
-      0.075,
-      0.03,
-      iron,
-      2.35,
-      0.045,
-      2.38 + dz,
-    );
-    plateA.rotation.z = Math.PI / 2;
-    const plateB = cyl(
-      dumbbellGroup,
-      0.075,
-      0.075,
-      0.03,
-      iron,
-      2.49,
-      0.045,
-      2.38 + dz,
-    );
-    plateB.rotation.z = Math.PI / 2;
+  if (!livingModel) {
+  // v3 dumbbells
+    for (const dz of [-0.12, 0.12]) {
+      const handle = cyl(
+        dumbbellGroup,
+        0.016,
+        0.016,
+        0.15,
+        iron,
+        2.42,
+        0.045,
+        2.38 + dz,
+      );
+      handle.rotation.z = Math.PI / 2;
+      const plateA = cyl(
+        dumbbellGroup,
+        0.075,
+        0.075,
+        0.03,
+        iron,
+        2.35,
+        0.045,
+        2.38 + dz,
+      );
+      plateA.rotation.z = Math.PI / 2;
+      const plateB = cyl(
+        dumbbellGroup,
+        0.075,
+        0.075,
+        0.03,
+        iron,
+        2.49,
+        0.045,
+        2.38 + dz,
+      );
+      plateB.rotation.z = Math.PI / 2;
+    }
   }
 
   const plaqueGroup = new Group();
@@ -996,83 +1093,97 @@ export async function startRoom(
   // ---- Lived-in lounge: worn leather, a cluttered table, practical lamps ----
   const lounge = new Group();
   scene.add(lounge);
-  // Sofa runs along the right wall, facing the glass.
-  box(lounge, 0.94, 0.23, 2.35, leather, 2.16, 0.31, 0.85);
-  box(lounge, 0.17, 0.64, 2.35, leather, 2.56, 0.68, 0.85);
-  for (const z of [-0.27, 1.97]) {
-    const arm = ball(lounge, 0.18, leather, 2.13, 0.63, z);
-    arm.scale.set(2.7, 1, 1);
-    box(lounge, 0.88, 0.31, 0.17, leather, 2.15, 0.47, z);
-  }
-  for (const z of [0.12, 0.85, 1.58]) {
-    const seat = box(lounge, 0.73, 0.14, 0.69, leather, 2.08, 0.49, z);
-    seat.rotation.z = -0.025;
-    const back = box(lounge, 0.19, 0.46, 0.69, leather, 2.4, 0.77, z);
-    back.rotation.z = 0.13;
-    // Fine piping and button tufts give the silhouette upholstery detail.
-    box(lounge, 0.012, 0.018, 0.64, std(0x936b4e), 1.72, 0.52, z);
-    ball(lounge, 0.018, metal, 2.29, 0.8, z);
-  }
-  const pillow = box(
-    lounge,
-    0.2,
-    0.38,
-    0.38,
-    std(0x294954, { map: leatherMap }),
-    2.24,
-    0.77,
-    1.53,
-  );
-  pillow.rotation.x = 0.22;
-  box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
-  for (const x of [0.3, 1.13])
-    for (const z of [0.97, 1.83])
-      box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
-  box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
-  for (let i = 0; i < 5; i++) {
-    const book = box(
+  // Sofa runs along the right wall, facing the glass: the modeled v4 set, or
+  // the v3 primitive build if the model could not load.
+  if (models.sets.sofa) lounge.add(models.sets.sofa);
+  else {
+    // Sofa runs along the right wall, facing the glass.
+    box(lounge, 0.94, 0.23, 2.35, leather, 2.16, 0.31, 0.85);
+    box(lounge, 0.17, 0.64, 2.35, leather, 2.56, 0.68, 0.85);
+    for (const z of [-0.27, 1.97]) {
+      const arm = ball(lounge, 0.18, leather, 2.13, 0.63, z);
+      arm.scale.set(2.7, 1, 1);
+      box(lounge, 0.88, 0.31, 0.17, leather, 2.15, 0.47, z);
+    }
+    for (const z of [0.12, 0.85, 1.58]) {
+      const seat = box(lounge, 0.73, 0.14, 0.69, leather, 2.08, 0.49, z);
+      seat.rotation.z = -0.025;
+      const back = box(lounge, 0.19, 0.46, 0.69, leather, 2.4, 0.77, z);
+      back.rotation.z = 0.13;
+      // Fine piping and button tufts give the silhouette upholstery detail.
+      box(lounge, 0.012, 0.018, 0.64, std(0x936b4e), 1.72, 0.52, z);
+      ball(lounge, 0.018, metal, 2.29, 0.8, z);
+    }
+    const pillow = box(
       lounge,
-      0.29,
-      0.035,
-      0.21,
-      std(bookColors[i]),
-      0.68,
-      0.16 + i * 0.035,
-      1.35,
+      0.2,
+      0.38,
+      0.38,
+      std(0x294954, { map: leatherMap }),
+      2.24,
+      0.77,
+      1.53,
     );
-    book.rotation.y = i * 0.13;
+    pillow.rotation.x = 0.22;
   }
-  const magazine = box(
-    lounge,
-    0.32,
-    0.012,
-    0.24,
-    std(0xc3ac84),
-    0.85,
-    0.46,
-    1.63,
-  );
-  magazine.rotation.y = 0.25;
-  box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
-  cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
-  cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
-  const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
-  disposables.push(mugHandleGeo);
-  const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
-  mugHandle.position.set(0.97, 0.51, 1.12);
-  lounge.add(mugHandle);
-  box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
+  if (!livingModel) {
+  // v3 coffee table and clutter
+    box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
+    for (const x of [0.3, 1.13])
+      for (const z of [0.97, 1.83])
+        box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
+    box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
+    for (let i = 0; i < 5; i++) {
+      const book = box(
+        lounge,
+        0.29,
+        0.035,
+        0.21,
+        std(bookColors[i]),
+        0.68,
+        0.16 + i * 0.035,
+        1.35,
+      );
+      book.rotation.y = i * 0.13;
+    }
+    const magazine = box(
+      lounge,
+      0.32,
+      0.012,
+      0.24,
+      std(0xc3ac84),
+      0.85,
+      0.46,
+      1.63,
+    );
+    magazine.rotation.y = 0.25;
+    box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
+    cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
+    cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
+    const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
+    disposables.push(mugHandleGeo);
+    const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
+    mugHandle.position.set(0.97, 0.51, 1.12);
+    lounge.add(mugHandle);
+    box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
+  }
+  // v4: side table, cup, coffee table and its clutter, and the dumbbells.
+  adoptModel("living", lounge, "living_main");
   // Floor lamp, desk shade and three suspended Edison bulbs; only two real practical lights.
-  cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
-  cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);
+  const lampsModel = models.sets.lamps;
+  if (lampsModel) lounge.add(lampsModel); // v4: floor lamp, Edison and kitchen pendants
+  if (!lampsModel) {
+    cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
+    cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);
+  }
   const warmGlow = std(0xffd49a, {
     emissive: 0xffae4f,
     emissiveIntensity: 2.3,
     roughness: 0.8,
   });
-  cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
+  if (!lampsModel) cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
   cyl(
-    setupGroup,
+    v3Setup,
     0.08,
     0.14,
     0.13,
@@ -1081,7 +1192,7 @@ export async function startRoom(
     1.23,
     -2.06,
   );
-  for (const [x, z, drop] of [
+  for (const [x, z, drop] of lampsModel ? [] : [
     [-0.7, 1.7, 0.5],
     [0.15, 2.45, 0.75],
     [1.0, 0.5, 0.38],
@@ -1132,8 +1243,9 @@ export async function startRoom(
   };
   pool(-1.35, -1.5, 2.1, 1.6, 0xff953d, 0.15);
   pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
-  pool(-1.9, 0.8, 1.5, 5.2, 0x4ab1ed, 0.11);
   pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
+  // The PC's cyan interior spills onto the floor beside its glass side panel.
+  if (deskModel) pool(0.5, -2.0, 0.75, 0.85, 0x5fd8ea, 0.2);
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
     [0.72, 1.4, 1.3, 1.5],
@@ -1185,7 +1297,7 @@ export async function startRoom(
   );
   display.rotation.y = -Math.PI / 2;
   box(lounge, 0.035, 0.82, 1.36, metal, 2.67, 2.05, 0.7);
-  box(setupGroup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
+  box(v3Setup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
   plane(
     setupGroup,
     0.33,
@@ -1198,7 +1310,7 @@ export async function startRoom(
   for (let row = 0; row < 4; row++)
     for (let k = 0; k < 13; k++)
       box(
-        setupGroup,
+        v3Setup,
         0.026,
         0.008,
         0.024,
@@ -1214,12 +1326,12 @@ export async function startRoom(
   disposables.push(bandGeo);
   const band = new Mesh(bandGeo, metal);
   band.position.set(-1.38, 1.1, -2.1);
-  setupGroup.add(band);
+  v3Setup.add(band);
   for (const x of [-1.46, -1.3])
-    box(setupGroup, 0.035, 0.075, 0.055, leather, x, 1.07, -2.1);
+    box(v3Setup, 0.035, 0.075, 0.055, leather, x, 1.07, -2.1);
   for (const x of [-1.68, -0.03]) {
-    box(setupGroup, 0.1, 0.18, 0.1, metal, x, 0.87, -2.22);
-    const cone = ball(setupGroup, 0.032, std(0x6c7980), x, 0.88, -2.16);
+    box(v3Setup, 0.1, 0.18, 0.1, metal, x, 0.87, -2.22);
+    const cone = ball(v3Setup, 0.032, std(0x6c7980), x, 0.88, -2.16);
     cone.scale.z = 0.2;
   }
   // Pinned papers between the larger project posters: a pencil sketch sheet,
@@ -1478,10 +1590,14 @@ export async function startRoom(
     ball(lounge, 0.011, std(0xa68051), x, y + h / 2 - 0.02, -2.33);
   });
   // Leaf silhouettes, stems and a trailing pothos at the window, rather than green spheres.
+  // v4: the modeled plants set (fig, pothos, snake plant, rubber plant, basil)
+  // replaces every v3 plant; the primitives below build only without it.
+  const plantsModel = models.sets.plants;
   plantGroup.children
-    .slice(1)
+    .slice(plantsModel ? 0 : 1)
     .forEach((child: Group) => plantGroup.remove(child));
-  for (let i = 0; i < 18; i++) {
+  if (plantsModel) plantGroup.add(plantsModel);
+  for (let i = 0; i < (plantsModel ? 0 : 18); i++) {
     const a = i * 2.4,
       y = 0.35 + (i % 6) * 0.095;
     const stem = cyl(
@@ -1509,8 +1625,8 @@ export async function startRoom(
   }
   // Hanging pothos moved north over the Bible table in v3, clearing the
   // window light that now catches Mia on her cat tree.
-  cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
-  for (let vine = 0; vine < 5; vine++)
+  if (!plantsModel) cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
+  for (let vine = 0; vine < (plantsModel ? 0 : 5); vine++)
     for (let i = 0; i < 13; i++) {
       const z = 0.0 + Math.sin(i * 0.6 + vine) * 0.14,
         x = -2.41 + vine * 0.055,
@@ -1520,7 +1636,7 @@ export async function startRoom(
       l.rotation.z = i * 0.7;
       cyl(lounge, 0.003, 0.003, 0.11, leaf, x, y + 0.04, z, 5);
     }
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < (models.sets.bookshelf ? 0 : 4); i++)
     box(
       shelfGroup,
       0.22,
@@ -1555,6 +1671,7 @@ export async function startRoom(
     rugMap,
     masonry,
     woodMap,
+    models: models.sets,
   });
 
   // ---- Stage 2: exterior, rain, and water on the glass ----
@@ -1594,6 +1711,84 @@ export async function startRoom(
       },
     ],
   );
+
+  // ---- Window cyan cast on the floor (v4 Stage 2, REFERENCE-PASS.md) ----
+  // An additive spill laid on the floor in front of each window: brightest at
+  // the glass, gone within ~2 m, broken into bands by the mullion shadows and
+  // faintly streaked by the rain on the glass. One draw per window.
+  const windowSpill = (
+    u0: number,
+    u1: number,
+    mullions: number[],
+    depth: number,
+    opacity: number,
+    place: (mesh: Mesh) => void,
+  ) => {
+    const span = u1 - u0;
+    const map = canvasTexture(
+      (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(0.35, "rgba(255,255,255,.55)");
+        g.addColorStop(0.7, "rgba(255,255,255,.16)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = "destination-out";
+        // Mullion shadows: narrow at the glass, widening and softening into the room.
+        for (const m of mullions) {
+          const y = ((m - u0) / span) * h;
+          for (let i = 0; i < 6; i++) {
+            const half = (0.012 + i * 0.012) * (h / span);
+            c.fillStyle = `rgba(0,0,0,${0.16 - i * 0.02})`;
+            c.beginPath();
+            c.moveTo(0, y - half * 0.4);
+            c.lineTo(w, y - half);
+            c.lineTo(w, y + half);
+            c.lineTo(0, y + half * 0.4);
+            c.fill();
+          }
+        }
+        // Rain-streak shadows: faint lines running away from the glass.
+        let seed = 7;
+        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 70; i++) {
+          c.fillStyle = `rgba(0,0,0,${0.05 + rand() * 0.08})`;
+          c.fillRect(rand() * w * 0.2, rand() * h, w * (0.4 + rand() * 0.6), 1 + rand() * 1.5);
+        }
+      },
+      128,
+      Math.min(1024, Math.round(span * 120)),
+    );
+    const mesh = new Mesh(
+      new PlaneGeometry(depth, span),
+      basic({
+        map,
+        color: 0x5ec2ff,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+    );
+    disposables.push(mesh.geometry);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = 1;
+    place(mesh);
+    scene.add(mesh);
+  };
+  // Living room: glazing along the west wall (z -2.1…3.7), spill toward +x.
+  windowSpill(-2.1, 3.7, [-2.13, -0.66, 0.8, 2.26, 3.73], 2.1, 0.3, (m) =>
+    m.position.set(-2.64 + 1.05, 0.014, 0.8),
+  );
+  // Bedroom: the north window, spill toward +z (the bed and the wardrobe front).
+  {
+    const bw = apartment.bedroomWindow;
+    windowSpill(bw.x0 - 0.15, bw.x1 + 0.15, [(bw.x0 + bw.x1) / 2], 2.2, 0.26, (m) => {
+      m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+      m.position.set((bw.x0 + bw.x1) / 2, 0.014, bw.z + 0.02 + 1.1);
+    });
+  }
 
   // ---- First-person camera and collision-aware stance glides ----
   const roomStance = (name: string) => {
@@ -1956,7 +2151,7 @@ export async function startRoom(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 8) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 9) throw new Error(`Light budget exceeded: ${lightCount}`);
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.min(0.05, (now - last) / 1000);

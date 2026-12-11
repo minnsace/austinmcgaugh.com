@@ -4,6 +4,7 @@ import {
   ConeGeometry,
   Group,
   Mesh,
+  Object3D,
   PointLight,
   RepeatWrapping,
   TorusGeometry,
@@ -17,8 +18,9 @@ import { plaster, tile, stone, rope } from "./room-surfaces";
  * docs/room-v3/DESIGN-RESEARCH.md (command positions, stove/sink apart,
  * one mirror, clear sight lines). Coordinates are metres, x east, z south.
  *
- * Lights added here: three of the apartment's eight (kitchen pendant,
- * bedroom lamp, bathroom vanity). Everything else that glows is emissive.
+ * Lights added here: four of the apartment's nine (kitchen pendant,
+ * bedroom lamp, bathroom vanity, bedroom window fill). Everything else that
+ * glows is emissive.
  */
 
 type Mat = any;
@@ -45,6 +47,8 @@ export interface Kit {
   rugMap: any;
   masonry: any;
   woodMap: any;
+  /** v4 modeled sets that loaded (room-models.ts); a missing set keeps its v3 build. */
+  models: Partial<Record<string, Group>>;
 }
 
 export interface ApartmentHandle {
@@ -55,6 +59,20 @@ export interface ApartmentHandle {
   /** Mia's group, so her hotspot can be raycast and framed. */
   mia: Group;
   update(now: number): void;
+}
+
+/** Move a loaded model's meshes whose names start with `prefix` into `group`
+ *  (world transform kept), so each piece joins the group carrying its hotspot. */
+function adoptFrom(model: Group | undefined, group: Group, prefix: string, noPick = false) {
+  if (!model) return;
+  const found: Mesh[] = [];
+  model.traverse((o: Object3D) => {
+    if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+  });
+  for (const o of found) {
+    if (noPick) o.userData.noPick = true;
+    group.attach(o);
+  }
 }
 
 export function buildApartment(k: Kit): ApartmentHandle {
@@ -325,13 +343,24 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // ---- Kitchen ---------------------------------------------------------------
   const kitchenGroup = new Group();
   root.add(kitchenGroup);
+  // v4: the modeled kitchen arrives as one baked atlas split into kitchen_fridge,
+  // kitchen_counter, kitchen_stove and kitchen_bar, plus small unbaked hooks; each
+  // piece moves into the group that carries its hotspot. Without it, the v3
+  // primitives below build instead. Herbs, pendants, the fridge screen and the
+  // glow decals stay code-side either way.
+  const kitchenModel = k.models.kitchen;
+  const adopt = (group: Group, prefix: string, noPick = false) =>
+    adoptFrom(kitchenModel, group, prefix, noPick);
   // Fridge at the west end of the north run, beside the wide doorway.
   const fridgeGroup = new Group();
   root.add(fridgeGroup);
-  k.box(fridgeGroup, 0.74, 1.95, 0.68, steel, 3.23, 0.975, -2.04);
-  k.box(fridgeGroup, 0.72, 0.012, 0.01, blackGlass, 3.23, 1.24, -1.699);
-  for (const [y, hh] of [[1.6, 0.5], [0.78, 0.6]] as const)
-    k.box(fridgeGroup, 0.025, hh, 0.04, k.metal, 2.93, y, -1.68);
+  if (!kitchenModel) {
+  // v3 fridge body, door line and handles
+    k.box(fridgeGroup, 0.74, 1.95, 0.68, steel, 3.23, 0.975, -2.04);
+    k.box(fridgeGroup, 0.72, 0.012, 0.01, blackGlass, 3.23, 1.24, -1.699);
+    for (const [y, hh] of [[1.6, 0.5], [0.78, 0.6]] as const)
+      k.box(fridgeGroup, 0.025, hh, 0.04, k.metal, 2.93, y, -1.68);
+  }
   const fridgeScreenMap = k.canvasTexture(
     (c, w, h) => {
       c.fillStyle = "#06121a";
@@ -359,60 +388,69 @@ export function buildApartment(k: Kit): ApartmentHandle {
     260,
   );
   k.plane(fridgeGroup, 0.24, 0.31, k.basic({ map: fridgeScreenMap, color: 0xd8f6ff }), 3.28, 1.45, -1.698);
+  adopt(fridgeGroup, "kitchen_fridge");
   k.register(fridgeGroup, "fridge");
 
   const counterGroup = new Group();
   root.add(counterGroup);
-  // North run: base cabinets, stone top, sink, wall cabinets, LED strip.
-  k.box(counterGroup, 2.66, 0.84, 0.6, cabinet, 4.96, 0.47, -2.1);
-  k.box(counterGroup, 2.66, 0.08, 0.56, k.std(0x0c0d10), 4.96, 0.04, -2.13);
-  for (let i = 0; i < 4; i++) {
-    const x = 3.95 + i * 0.66;
-    k.box(counterGroup, 0.006, 0.72, 0.01, k.std(0x0b0c0f), x + 0.33, 0.5, -1.795);
-    k.box(counterGroup, 0.22, 0.018, 0.025, steel, x, 0.8, -1.785);
+  if (!kitchenModel) {
+  // v3 north run, sink, tap, mug, kettle, board
+    // North run: base cabinets, stone top, sink, wall cabinets, LED strip.
+    k.box(counterGroup, 2.66, 0.84, 0.6, cabinet, 4.96, 0.47, -2.1);
+    k.box(counterGroup, 2.66, 0.08, 0.56, k.std(0x0c0d10), 4.96, 0.04, -2.13);
+    for (let i = 0; i < 4; i++) {
+      const x = 3.95 + i * 0.66;
+      k.box(counterGroup, 0.006, 0.72, 0.01, k.std(0x0b0c0f), x + 0.33, 0.5, -1.795);
+      k.box(counterGroup, 0.22, 0.018, 0.025, steel, x, 0.8, -1.785);
+    }
+    k.box(counterGroup, 2.68, 0.04, 0.64, counterStone, 4.96, 0.9, -2.08);
+    // Sink: brushed steel basin set into the stone, tap and a mug beside it.
+    k.box(counterGroup, 0.56, 0.006, 0.4, k.std(0x2a2f35, { metalness: 0.8, roughness: 0.3 }), 4.45, 0.922, -2.06);
+    k.box(counterGroup, 0.5, 0.006, 0.34, k.std(0x0d1013, { metalness: 0.6, roughness: 0.2 }), 4.45, 0.925, -2.06);
+    k.cyl(counterGroup, 0.016, 0.02, 0.32, steel, 4.45, 1.08, -2.3);
+    const spout = k.cyl(counterGroup, 0.012, 0.012, 0.2, steel, 4.45, 1.23, -2.21);
+    spout.rotation.x = Math.PI / 2;
+    const mugMat = k.std(0xc9bda6, { roughness: 0.45 });
+    k.cyl(counterGroup, 0.04, 0.036, 0.09, mugMat, 4.86, 0.965, -1.94);
+    k.cyl(counterGroup, 0.033, 0.033, 0.002, k.std(0x24110b), 4.86, 1.009, -1.94);
+    const mugHandleGeo = new TorusGeometry(0.026, 0.006, 6, 12);
+    k.disposables.push(mugHandleGeo);
+    const mugHandle = new Mesh(mugHandleGeo, mugMat);
+    mugHandle.position.set(4.905, 0.965, -1.94);
+    counterGroup.add(mugHandle);
+    // Kettle in the corner, cutting board and herbs (wood element) at the west end.
+    k.cyl(counterGroup, 0.065, 0.085, 0.19, steel, 5.95, 1.015, -2.12);
+    k.ball(counterGroup, 0.018, k.metal, 5.95, 1.12, -2.12);
+    const kettleSpout = k.cyl(counterGroup, 0.012, 0.022, 0.12, steel, 5.88, 1.05, -2.04);
+    kettleSpout.rotation.x = 0.9;
+    const kettleHandleGeo = new TorusGeometry(0.06, 0.01, 6, 14, Math.PI);
+    k.disposables.push(kettleHandleGeo);
+    const kettleHandle = new Mesh(kettleHandleGeo, k.metal);
+    kettleHandle.position.set(5.95, 1.11, -2.12);
+    counterGroup.add(kettleHandle);
+    const board = k.box(counterGroup, 0.42, 0.022, 0.28, darkWood, 5.15, 0.931, -2.05);
+    board.rotation.y = 0.12;
   }
-  k.box(counterGroup, 2.68, 0.04, 0.64, counterStone, 4.96, 0.9, -2.08);
-  // Sink: brushed steel basin set into the stone, tap and a mug beside it.
-  k.box(counterGroup, 0.56, 0.006, 0.4, k.std(0x2a2f35, { metalness: 0.8, roughness: 0.3 }), 4.45, 0.922, -2.06);
-  k.box(counterGroup, 0.5, 0.006, 0.34, k.std(0x0d1013, { metalness: 0.6, roughness: 0.2 }), 4.45, 0.925, -2.06);
-  k.cyl(counterGroup, 0.016, 0.02, 0.32, steel, 4.45, 1.08, -2.3);
-  const spout = k.cyl(counterGroup, 0.012, 0.012, 0.2, steel, 4.45, 1.23, -2.21);
-  spout.rotation.x = Math.PI / 2;
-  const mugMat = k.std(0xc9bda6, { roughness: 0.45 });
-  k.cyl(counterGroup, 0.04, 0.036, 0.09, mugMat, 4.86, 0.965, -1.94);
-  k.cyl(counterGroup, 0.033, 0.033, 0.002, k.std(0x24110b), 4.86, 1.009, -1.94);
-  const mugHandleGeo = new TorusGeometry(0.026, 0.006, 6, 12);
-  k.disposables.push(mugHandleGeo);
-  const mugHandle = new Mesh(mugHandleGeo, mugMat);
-  mugHandle.position.set(4.905, 0.965, -1.94);
-  counterGroup.add(mugHandle);
-  // Kettle in the corner, cutting board and herbs (wood element) at the west end.
-  k.cyl(counterGroup, 0.065, 0.085, 0.19, steel, 5.95, 1.015, -2.12);
-  k.ball(counterGroup, 0.018, k.metal, 5.95, 1.12, -2.12);
-  const kettleSpout = k.cyl(counterGroup, 0.012, 0.022, 0.12, steel, 5.88, 1.05, -2.04);
-  kettleSpout.rotation.x = 0.9;
-  const kettleHandleGeo = new TorusGeometry(0.06, 0.01, 6, 14, Math.PI);
-  k.disposables.push(kettleHandleGeo);
-  const kettleHandle = new Mesh(kettleHandleGeo, k.metal);
-  kettleHandle.position.set(5.95, 1.11, -2.12);
-  counterGroup.add(kettleHandle);
-  const board = k.box(counterGroup, 0.42, 0.022, 0.28, darkWood, 5.15, 0.931, -2.05);
-  board.rotation.y = 0.12;
   const terracotta = k.std(0x9b5d3b, { roughness: 0.85 });
   const herb = k.std(0x4f7a3c);
-  for (const [i, x] of [3.82, 3.98, 4.12].entries()) {
+  for (const [i, x] of (k.models.plants ? [] : [3.82, 3.98, 4.12]).entries()) {
     k.cyl(counterGroup, 0.05, 0.04, 0.09, terracotta, x, 0.965, -2.22);
     for (let j = 0; j < 4; j++) {
       const leaf = k.ball(counterGroup, 0.03, herb, x + Math.cos(j * 1.7 + i) * 0.03, 1.04 + j * 0.012, -2.22 + Math.sin(j * 1.7 + i) * 0.03);
       leaf.scale.set(0.7, 1.2, 0.7);
     }
   }
-  // Wall cabinets and under-cabinet light strip (emissive task light).
-  k.box(counterGroup, 2.66, 0.72, 0.34, cabinet, 4.96, 1.83, -2.23);
-  for (let i = 0; i < 4; i++)
-    k.box(counterGroup, 0.2, 0.016, 0.02, steel, 3.95 + i * 0.66, 1.52, -2.055);
-  const strip = k.box(counterGroup, 2.6, 0.012, 0.03, k.basic({ color: 0xffd6a0 }), 4.96, 1.462, -2.1);
-  strip.userData.noPick = true;
+  if (!kitchenModel) {
+  // v3 wall cabinets and strip
+    // Wall cabinets and under-cabinet light strip (emissive task light).
+    k.box(counterGroup, 2.66, 0.72, 0.34, cabinet, 4.96, 1.83, -2.23);
+    for (let i = 0; i < 4; i++)
+      k.box(counterGroup, 0.2, 0.016, 0.02, steel, 3.95 + i * 0.66, 1.52, -2.055);
+    const strip = k.box(counterGroup, 2.6, 0.012, 0.03, k.basic({ color: 0xffd6a0 }), 4.96, 1.462, -2.1);
+    strip.userData.noPick = true;
+  }
+  adopt(counterGroup, "kitchen_counter");
+  adopt(counterGroup, "kitchen_strip", true);
   decal(counterGroup, 4.96, 0.922, -2.12, 2.9, 0.9, 0xffb867, 0.32);
   k.register(counterGroup, "counter");
   // Cool cyan toe-kick strips: the sci-fi side against the warm task light.
@@ -421,70 +459,84 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.box(root, 0.012, 0.012, 2.4, kick, 5.69, 0.075, -0.53);
   decal(root, 4.96, 0.011, -1.6, 2.9, 0.6, 0x3fd7e8, 0.18);
   decal(root, 5.5, 0.011, -0.53, 0.6, 2.7, 0x3fd7e8, 0.16);
-  // East run: stove in command position (cook faces both kitchen openings).
-  k.box(kitchenGroup, 0.6, 0.84, 2.46, cabinet, 6.0, 0.47, -0.53);
-  k.box(kitchenGroup, 0.56, 0.08, 2.46, k.std(0x0c0d10), 6.03, 0.04, -0.53);
-  k.box(kitchenGroup, 0.64, 0.04, 2.48, counterStone, 5.98, 0.9, -0.53);
-  k.box(kitchenGroup, 0.6, 0.012, 0.62, blackGlass, 5.98, 0.926, -0.45);
-  const burnerGeo = new TorusGeometry(0.075, 0.006, 6, 24);
-  k.disposables.push(burnerGeo);
-  const burnerOff = k.std(0x2a2d33, { metalness: 0.5, roughness: 0.4 });
-  const burnerOn = k.std(0x3a120c, { emissive: 0xff4a1c, emissiveIntensity: 0.9 });
-  for (const [dx, dz, on] of [[-0.14, -0.17, false], [0.14, -0.17, false], [-0.14, 0.15, true], [0.14, 0.15, false]] as const) {
-    const ring = new Mesh(burnerGeo, on ? burnerOn : burnerOff);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(5.98 + dx, 0.934, -0.45 + dz);
-    kitchenGroup.add(ring);
+  if (!kitchenModel) {
+  // v3 east run, hob, oven, towel, hood
+    // East run: stove in command position (cook faces both kitchen openings).
+    k.box(kitchenGroup, 0.6, 0.84, 2.46, cabinet, 6.0, 0.47, -0.53);
+    k.box(kitchenGroup, 0.56, 0.08, 2.46, k.std(0x0c0d10), 6.03, 0.04, -0.53);
+    k.box(kitchenGroup, 0.64, 0.04, 2.48, counterStone, 5.98, 0.9, -0.53);
+    k.box(kitchenGroup, 0.6, 0.012, 0.62, blackGlass, 5.98, 0.926, -0.45);
+    const burnerGeo = new TorusGeometry(0.075, 0.006, 6, 24);
+    k.disposables.push(burnerGeo);
+    const burnerOff = k.std(0x2a2d33, { metalness: 0.5, roughness: 0.4 });
+    const burnerOn = k.std(0x3a120c, { emissive: 0xff4a1c, emissiveIntensity: 0.9 });
+    for (const [dx, dz, on] of [[-0.14, -0.17, false], [0.14, -0.17, false], [-0.14, 0.15, true], [0.14, 0.15, false]] as const) {
+      const ring = new Mesh(burnerGeo, on ? burnerOn : burnerOff);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(5.98 + dx, 0.934, -0.45 + dz);
+      kitchenGroup.add(ring);
+    }
+    k.box(kitchenGroup, 0.012, 0.5, 0.58, blackGlass, 5.694, 0.46, -0.45);
+    const ovenBar = k.cyl(kitchenGroup, 0.012, 0.012, 0.5, steel, 5.67, 0.74, -0.45);
+    ovenBar.rotation.x = Math.PI / 2;
+    // Dish towel over the oven bar (earth tone, textile contrast).
+    k.box(kitchenGroup, 0.012, 0.26, 0.18, k.std(0x8a5a3a, { roughness: 1 }), 5.662, 0.62, -0.32);
+    // Hood and steel flue over the stove.
+    k.box(kitchenGroup, 0.5, 0.14, 0.7, steel, 6.05, 1.95, -0.45);
+    k.box(kitchenGroup, 0.28, 1.25, 0.3, steel, 6.16, 2.67, -0.45);
+    k.box(kitchenGroup, 0.4, 0.008, 0.6, k.basic({ color: 0xffe1b8 }), 6.04, 1.876, -0.45);
   }
-  k.box(kitchenGroup, 0.012, 0.5, 0.58, blackGlass, 5.694, 0.46, -0.45);
-  const ovenBar = k.cyl(kitchenGroup, 0.012, 0.012, 0.5, steel, 5.67, 0.74, -0.45);
-  ovenBar.rotation.x = Math.PI / 2;
-  // Dish towel over the oven bar (earth tone, textile contrast).
-  k.box(kitchenGroup, 0.012, 0.26, 0.18, k.std(0x8a5a3a, { roughness: 1 }), 5.662, 0.62, -0.32);
-  // Hood and steel flue over the stove.
-  k.box(kitchenGroup, 0.5, 0.14, 0.7, steel, 6.05, 1.95, -0.45);
-  k.box(kitchenGroup, 0.28, 1.25, 0.3, steel, 6.16, 2.67, -0.45);
-  k.box(kitchenGroup, 0.4, 0.008, 0.6, k.basic({ color: 0xffe1b8 }), 6.04, 1.876, -0.45);
   decal(kitchenGroup, 5.98, 0.932, -0.45, 0.9, 0.9, 0xffc07a, 0.2);
   const stoveWash = k.plane(kitchenGroup, 1.4, 1.4, k.basic({
     map: k.glowMap, color: 0xffa95a, transparent: true, opacity: 0.1,
     depthWrite: false, blending: AdditiveBlending,
   }), 6.29, 1.45, -0.45);
-  // Open shelf on the east wall north of the hood: jars and plates.
-  k.box(kitchenGroup, 0.24, 0.03, 0.9, darkWood, 6.18, 1.62, -1.45);
-  for (const [i, z] of [-1.78, -1.62, -1.46].entries()) {
-    k.cyl(kitchenGroup, 0.045, 0.045, 0.14 + i * 0.03, k.std(0x9fb3b0, {
-      transparent: true, opacity: 0.55, roughness: 0.1,
-    }), 6.18, 1.71 + i * 0.015, z);
-    k.cyl(kitchenGroup, 0.047, 0.047, 0.02, darkWood, 6.18, 1.79 + i * 0.03, z);
-  }
-  for (const z of [-1.2, -1.14]) {
-    const plate = k.cyl(kitchenGroup, 0.13, 0.13, 0.015, ceramic, 6.24, 1.76, z, 24);
-    plate.rotation.z = Math.PI / 2 - 0.12;
+  if (!kitchenModel) {
+  // v3 open shelf
+    // Open shelf on the east wall north of the hood: jars and plates.
+    k.box(kitchenGroup, 0.24, 0.03, 0.9, darkWood, 6.18, 1.62, -1.45);
+    for (const [i, z] of [-1.78, -1.62, -1.46].entries()) {
+      k.cyl(kitchenGroup, 0.045, 0.045, 0.14 + i * 0.03, k.std(0x9fb3b0, {
+        transparent: true, opacity: 0.55, roughness: 0.1,
+      }), 6.18, 1.71 + i * 0.015, z);
+      k.cyl(kitchenGroup, 0.047, 0.047, 0.02, darkWood, 6.18, 1.79 + i * 0.03, z);
+    }
+    for (const z of [-1.2, -1.14]) {
+      const plate = k.cyl(kitchenGroup, 0.13, 0.13, 0.015, ceramic, 6.24, 1.76, z, 24);
+      plate.rotation.z = Math.PI / 2 - 0.12;
+    }
   }
   stoveWash.rotation.y = -Math.PI / 2;
+  adopt(kitchenGroup, "kitchen_stove");
+  adopt(kitchenGroup, "hob_ring", true);
+  adopt(kitchenGroup, "hood_light", true);
+  adopt(kitchenGroup, "jar_glass", true);
   // Breakfast counter, two stools, two pendants.
   const barGroup = new Group();
   root.add(barGroup);
-  k.box(barGroup, 1.2, 0.98, 0.3, darkWood, 4.25, 0.49, 0.46);
-  k.box(barGroup, 1.3, 0.05, 0.62, counterStone, 4.25, 1.005, 0.61);
-  for (const x of [3.97, 4.53]) {
-    k.cyl(barGroup, 0.17, 0.17, 0.055, k.leather, x, 0.75, 1.29);
-    k.cyl(barGroup, 0.022, 0.03, 0.72, k.metal, x, 0.37, 1.29);
-    k.cyl(barGroup, 0.15, 0.17, 0.02, k.metal, x, 0.01, 1.29);
-    const footrest = new Mesh(new TorusGeometry(0.13, 0.008, 6, 20), k.metal);
-    k.disposables.push(footrest.geometry);
-    footrest.rotation.x = Math.PI / 2;
-    footrest.position.set(x, 0.3, 1.29);
-    barGroup.add(footrest);
+  if (!kitchenModel) {
+  // v3 counter, stools, fruit bowl
+    k.box(barGroup, 1.2, 0.98, 0.3, darkWood, 4.25, 0.49, 0.46);
+    k.box(barGroup, 1.3, 0.05, 0.62, counterStone, 4.25, 1.005, 0.61);
+    for (const x of [3.97, 4.53]) {
+      k.cyl(barGroup, 0.17, 0.17, 0.055, k.leather, x, 0.75, 1.29);
+      k.cyl(barGroup, 0.022, 0.03, 0.72, k.metal, x, 0.37, 1.29);
+      k.cyl(barGroup, 0.15, 0.17, 0.02, k.metal, x, 0.01, 1.29);
+      const footrest = new Mesh(new TorusGeometry(0.13, 0.008, 6, 20), k.metal);
+      k.disposables.push(footrest.geometry);
+      footrest.rotation.x = Math.PI / 2;
+      footrest.position.set(x, 0.3, 1.29);
+      barGroup.add(footrest);
+    }
+    // Fruit bowl: wood bowl, a few fruits.
+    k.cyl(barGroup, 0.13, 0.075, 0.07, darkWood, 4.62, 1.065, 0.6);
+    for (const [dx, dz, c] of [[-0.04, 0.02, 0xd9822b], [0.05, -0.03, 0x9b2a22], [0.0, -0.05, 0x7a9a3a], [0.03, 0.06, 0xd9822b]] as const)
+      k.ball(barGroup, 0.042, k.std(c, { roughness: 0.5 }), 4.62 + dx, 1.12, 0.6 + dz);
   }
-  // Fruit bowl: wood bowl, a few fruits.
-  k.cyl(barGroup, 0.13, 0.075, 0.07, darkWood, 4.62, 1.065, 0.6);
-  for (const [dx, dz, c] of [[-0.04, 0.02, 0xd9822b], [0.05, -0.03, 0x9b2a22], [0.0, -0.05, 0x7a9a3a], [0.03, 0.06, 0xd9822b]] as const)
-    k.ball(barGroup, 0.042, k.std(c, { roughness: 0.5 }), 4.62 + dx, 1.12, 0.6 + dz);
   const shade = new ConeGeometry(0.16, 0.2, 20, 1, true);
   k.disposables.push(shade);
-  for (const x of [3.97, 4.53]) {
+  // Pendants: the v4 lamps set (room.ts) when it loaded, else v3.
+  for (const x of k.models.lamps ? [] : [3.97, 4.53]) {
     k.cyl(barGroup, 0.006, 0.006, 1.2, k.metal, x, 2.7, 0.61);
     const s = new Mesh(shade, k.std(0x14171b, { metalness: 0.7, roughness: 0.35, side: 2 }));
     s.position.set(x, 2.02, 0.61);
@@ -492,23 +544,25 @@ export function buildApartment(k: Kit): ApartmentHandle {
     const bulb = k.ball(barGroup, 0.055, k.warmGlow, x, 1.92, 0.61);
     bulb.scale.y = 1.3;
   }
+  adopt(barGroup, "kitchen_bar");
   decal(barGroup, 4.25, 1.032, 0.61, 1.5, 0.9, 0xffb867, 0.3);
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
-  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 8)
+  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 9)
   // A runner in front of the sink run.
-  const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, 0.006, -1.3);
+  const rugTop = k.models.rugs ? 0.0115 : 0.006; // v4 rug bodies lift the pattern planes
+  const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, rugTop, -1.3);
   runner.rotation.x = -Math.PI / 2;
   runner.userData.walkableFloor = true;
   floors.push(runner);
 
   // ---- Hall -----------------------------------------------------------------
-  const hallRunner = k.plane(root, 4.4, 0.78, k.std(0x7a5a4a, { map: k.rugMap }), 5.25, 0.006, 3.36);
+  const hallRunner = k.plane(root, 4.4, 0.78, k.std(0x7a5a4a, { map: k.rugMap }), 5.25, rugTop, 3.36);
   hallRunner.rotation.x = -Math.PI / 2;
   hallRunner.userData.walkableFloor = true;
   floors.push(hallRunner);
   // Focal print and sconce on the hall end wall.
   const hallPrintMap = k.canvasTexture(printPainter(3), 256, 320);
-  k.box(root, 0.03, 0.74, 0.58, k.std(0x2a2018), 7.785, 1.55, 3.36);
+  if (!k.models.frames) k.box(root, 0.03, 0.74, 0.58, k.std(0x2a2018), 7.785, 1.55, 3.36);
   const hallPrint = k.plane(root, 0.5, 0.66, k.std(0xffffff, { map: hallPrintMap }), 7.768, 1.55, 3.36);
   hallPrint.rotation.y = -Math.PI / 2;
   k.box(root, 0.06, 0.05, 0.22, k.metal, 7.77, 2.12, 3.36);
@@ -524,58 +578,72 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // ---- Bedroom: lamplight only ----------------------------------------------
   const bedGroup = new Group();
   root.add(bedGroup);
-  const bedFrame = darkWood;
-  // Headboard on the solid east wall: command position, door seen diagonally.
-  const headboard = k.box(bedGroup, 0.08, 1.05, 1.86, k.std(0x2f2522, { map: k.woodMap, roughness: 0.6 }), 9.25, 0.62, -0.29);
-  headboard.userData.headboard = true;
-  k.box(bedGroup, 2.02, 0.2, 1.76, bedFrame, 8.2, 0.2, -0.29);
-  for (const [x, z] of [[7.24, -1.1], [7.24, 0.52], [9.16, -1.1], [9.16, 0.52]] as const)
-    k.box(bedGroup, 0.07, 0.1, 0.07, bedFrame, x, 0.05, z);
-  const bedding = k.std(0x1d2531, { roughness: 1 });
-  bedding.userData.upholstery = true;
-  k.box(bedGroup, 1.96, 0.2, 1.62, k.std(0x2c3138, { roughness: 1 }), 8.2, 0.4, -0.29);
-  k.box(bedGroup, 1.46, 0.09, 1.7, bedding, 7.95, 0.52, -0.29);
-  const pillowMat = k.std(0x565c66, { roughness: 1 });
-  pillowMat.userData.upholstery = true;
-  for (const z of [-0.66, 0.08]) {
-    const pillow = k.box(bedGroup, 0.36, 0.13, 0.62, pillowMat, 8.92, 0.58, z);
-    pillow.rotation.z = 0.16;
+  // v4: the modeled bed set (frame, bedding, nightstands, lamp); v3 build otherwise.
+  if (k.models.bed) bedGroup.add(k.models.bed);
+  else {
+    const bedFrame = darkWood;
+    // Headboard on the solid east wall: command position, door seen diagonally.
+    const headboard = k.box(bedGroup, 0.08, 1.05, 1.86, k.std(0x2f2522, { map: k.woodMap, roughness: 0.6 }), 9.25, 0.62, -0.29);
+    headboard.userData.headboard = true;
+    k.box(bedGroup, 2.02, 0.2, 1.76, bedFrame, 8.2, 0.2, -0.29);
+    for (const [x, z] of [[7.24, -1.1], [7.24, 0.52], [9.16, -1.1], [9.16, 0.52]] as const)
+      k.box(bedGroup, 0.07, 0.1, 0.07, bedFrame, x, 0.05, z);
+    const bedding = k.std(0x1d2531, { roughness: 1 });
+    bedding.userData.upholstery = true;
+    k.box(bedGroup, 1.96, 0.2, 1.62, k.std(0x2c3138, { roughness: 1 }), 8.2, 0.4, -0.29);
+    k.box(bedGroup, 1.46, 0.09, 1.7, bedding, 7.95, 0.52, -0.29);
+    const pillowMat = k.std(0x565c66, { roughness: 1 });
+    pillowMat.userData.upholstery = true;
+    for (const z of [-0.66, 0.08]) {
+      const pillow = k.box(bedGroup, 0.36, 0.13, 0.62, pillowMat, 8.92, 0.58, z);
+      pillow.rotation.z = 0.16;
+    }
+    // Folded throw across the foot (warm earth tone against the dark bedding).
+    const throwMat = k.std(0x5e2e1c, { roughness: 1 });
+    throwMat.userData.upholstery = true;
+    k.box(bedGroup, 0.42, 0.06, 1.72, throwMat, 7.55, 0.6, -0.29);
+    // Nightstands; one warm lamp on the door side.
+    for (const z of [-1.43, 0.85]) {
+      k.box(root, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
+      k.box(root, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
+      k.box(root, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
+    }
+    k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
+    k.cyl(root, 0.06, 0.08, 0.2, k.std(0xb07a4f, { roughness: 0.4 }), 9.05, 0.62, 0.85);
+    k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
   }
-  // Folded throw across the foot (warm earth tone against the dark bedding).
-  const throwMat = k.std(0x5e2e1c, { roughness: 1 });
-  throwMat.userData.upholstery = true;
-  k.box(bedGroup, 0.42, 0.06, 1.72, throwMat, 7.55, 0.6, -0.29);
   k.register(bedGroup, "bed");
-  // Nightstands; one warm lamp on the door side.
-  for (const z of [-1.43, 0.85]) {
-    k.box(root, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
-    k.box(root, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
-    k.box(root, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
-  }
-  k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
-  k.cyl(root, 0.06, 0.08, 0.2, k.std(0xb07a4f, { roughness: 0.4 }), 9.05, 0.62, 0.85);
-  k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
-  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
+  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 9)
+  // Window fill (v4 Stage 2): the faintest cool light, as if moon- and
+  // streetlight came through the north glass. No fixture: it sits a metre in
+  // from the window so it reaches the wardrobe front, the bed's far edge and
+  // the west wall, and the far half of the room reads as dim, not void. The
+  // lamp stays the key; the floor spill decal under the window carries the cast.
+  k.light(0x7ea6ff, 3.2, 3.0, 7.85, 1.9, -1.25); // bedroom window fill (light 9 of 9)
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
-  const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
-  k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.1);
-  k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -1.805);
-  for (const x of [6.82, 6.92]) k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
+  // v4: the modeled walnut wardrobe (plinth, shadow-gap doors, pulls); v3 otherwise.
+  if (k.models.wardrobe) root.add(k.models.wardrobe);
+  else {
+    const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
+    k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.1);
+    k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -1.805);
+    for (const x of [6.82, 6.92]) k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
+  }
   // Rug under the foot of the bed.
-  const bedRug = k.plane(root, 2.6, 1.9, k.std(0x5d5868, { map: k.rugMap }), 7.75, 0.006, -0.29);
+  const bedRug = k.plane(root, 2.6, 1.9, k.std(0x5d5868, { map: k.rugMap }), 7.75, rugTop, -0.29);
   bedRug.rotation.x = -Math.PI / 2;
   bedRug.userData.walkableFloor = true;
   floors.push(bedRug);
   // Framed print above the bed.
   const bedPrintMap = k.canvasTexture(printPainter(1), 384, 256);
-  k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 9.285, 1.72, -0.29);
+  if (!k.models.frames) k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 9.285, 1.72, -0.29);
   const bedPrint = k.plane(root, 0.84, 0.54, k.std(0xffffff, { map: bedPrintMap }), 9.268, 1.72, -0.29);
   bedPrint.rotation.y = -Math.PI / 2;
   // Plant in the window corner.
-  k.cyl(root, 0.15, 0.12, 0.32, terracotta, 9.07, 0.16, -2.17);
+  if (!k.models.plants) k.cyl(root, 0.15, 0.12, 0.32, terracotta, 9.07, 0.16, -2.17);
   const leaf = k.std(0x41663a);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < (k.models.plants ? 0 : 16); i++) {
     const a = i * 2.39,
       y = 0.45 + (i % 6) * 0.1;
     const l = k.ball(root, 0.085, leaf, 9.07 + Math.cos(a) * 0.17, y, -2.17 + Math.sin(a) * 0.17);
@@ -598,48 +666,62 @@ export function buildApartment(k: Kit): ApartmentHandle {
 
 
   // ---- Bathroom --------------------------------------------------------------
+  // v4: the modeled bath set (vanity, tub with tiled apron, screen, toilet, towel
+  // rail, mat) as bath_main, the mirror frame as bath_mirror, and the screen glass
+  // hook. The water plane, mirror glass and UI overlay, LED strips and the plant
+  // stay code-side; the v3 primitives build only if the model could not load.
+  const bathModel = k.models.bath;
   // Tub along the south wall's east end, glass screen at the shower end.
   const tubX = 8.33,
     tubZ = 6.21;
-  k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 5.86);
-  k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 6.56);
-  k.box(root, 0.06, 0.54, 0.76, ceramic, 7.43, 0.27, tubZ);
-  k.box(root, 0.06, 0.54, 0.76, ceramic, 9.23, 0.27, tubZ);
-  k.box(root, 1.74, 0.36, 0.64, ceramic, tubX, 0.18, tubZ);
+  if (!bathModel) {
+  // v3 tub shell
+    k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 5.86);
+    k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 6.56);
+    k.box(root, 0.06, 0.54, 0.76, ceramic, 7.43, 0.27, tubZ);
+    k.box(root, 0.06, 0.54, 0.76, ceramic, 9.23, 0.27, tubZ);
+    k.box(root, 1.74, 0.36, 0.64, ceramic, tubX, 0.18, tubZ);
+  }
   const water = k.plane(root, 1.74, 0.64, k.std(0x2a4a58, { roughness: 0.05, metalness: 0.2, emissive: 0x06161c }), tubX, 0.43, tubZ);
   water.rotation.x = -Math.PI / 2;
-  const screen = k.plane(root, 0.86, 1.42, k.std(0xbfe8ff, {
-    transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.1, depthWrite: false,
-  }), 8.8, 1.25, 5.85);
-  screen.userData.noPick = true;
-  k.box(root, 0.88, 0.02, 0.02, steel, 8.8, 1.96, 5.85);
-  k.box(root, 0.02, 1.42, 0.02, steel, 8.37, 1.25, 5.85);
-  k.cyl(root, 0.012, 0.012, 0.36, steel, 9.24, 1.9, 6.2).rotation.x = Math.PI / 2;
-  k.cyl(root, 0.07, 0.05, 0.03, steel, 9.24, 2.05, 6.05);
-  // Wood bath mat (wood balancing water) and a towel rail on the hall wall.
-  for (let i = 0; i < 6; i++)
-    k.box(root, 0.6, 0.02, 0.05, darkWood, 7.95, 0.012, 5.48 + i * 0.075);
-  const rail = k.cyl(root, 0.012, 0.012, 0.66, steel, 8.0, 1.15, 4.37);
-  rail.rotation.z = Math.PI / 2;
-  const towel = k.std(0x9a7458, { roughness: 1 });
-  k.box(root, 0.5, 0.56, 0.03, towel, 8.0, 0.88, 4.4);
-  k.box(root, 0.5, 0.18, 0.03, towel, 8.0, 1.07, 4.36);
-  // Toilet on the far east wall, out of the door's line of sight.
-  k.box(root, 0.2, 0.38, 0.46, ceramic, 9.19, 0.6, 4.76);
-  k.cyl(root, 0.2, 0.16, 0.4, ceramic, 8.92, 0.2, 4.76);
-  k.cyl(root, 0.21, 0.21, 0.025, ceramic, 8.92, 0.415, 4.76);
-  // Vanity: wood cabinet, stone top, ceramic basin.
-  k.box(root, 0.86, 0.7, 0.48, darkWood, 6.15, 0.47, 6.34);
-  k.box(root, 0.9, 0.035, 0.52, counterStone, 6.15, 0.84, 6.33);
-  k.cyl(root, 0.2, 0.15, 0.1, ceramic, 6.15, 0.9, 6.3);
-  k.cyl(root, 0.17, 0.17, 0.004, k.std(0x0d1013, { roughness: 0.2 }), 6.15, 0.952, 6.3);
-  k.cyl(root, 0.012, 0.016, 0.22, steel, 6.15, 0.97, 6.52);
-  // Two items on the vanity, kept clear otherwise.
-  k.cyl(root, 0.03, 0.03, 0.16, k.std(0x2f5a52, { roughness: 0.3 }), 6.48, 0.94, 6.45);
-  k.cyl(root, 0.035, 0.035, 0.08, k.std(0xcfc7b8), 5.84, 0.9, 6.46);
+  if (!bathModel) {
+  // v3 screen and shower
+    const screen = k.plane(root, 0.86, 1.42, k.std(0xbfe8ff, {
+      transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.1, depthWrite: false,
+    }), 8.8, 1.25, 5.85);
+    screen.userData.noPick = true;
+    k.box(root, 0.88, 0.02, 0.02, steel, 8.8, 1.96, 5.85);
+    k.box(root, 0.02, 1.42, 0.02, steel, 8.37, 1.25, 5.85);
+    k.cyl(root, 0.012, 0.012, 0.36, steel, 9.24, 1.9, 6.2).rotation.x = Math.PI / 2;
+    k.cyl(root, 0.07, 0.05, 0.03, steel, 9.24, 2.05, 6.05);
+  }
+  if (!bathModel) {
+  // v3 mat, towel, toilet, vanity
+    // Wood bath mat (wood balancing water) and a towel rail on the hall wall.
+    for (let i = 0; i < 6; i++)
+      k.box(root, 0.6, 0.02, 0.05, darkWood, 7.95, 0.012, 5.48 + i * 0.075);
+    const rail = k.cyl(root, 0.012, 0.012, 0.66, steel, 8.0, 1.15, 4.37);
+    rail.rotation.z = Math.PI / 2;
+    const towel = k.std(0x9a7458, { roughness: 1 });
+    k.box(root, 0.5, 0.56, 0.03, towel, 8.0, 0.88, 4.4);
+    k.box(root, 0.5, 0.18, 0.03, towel, 8.0, 1.07, 4.36);
+    // Toilet on the far east wall, out of the door's line of sight.
+    k.box(root, 0.2, 0.38, 0.46, ceramic, 9.19, 0.6, 4.76);
+    k.cyl(root, 0.2, 0.16, 0.4, ceramic, 8.92, 0.2, 4.76);
+    k.cyl(root, 0.21, 0.21, 0.025, ceramic, 8.92, 0.415, 4.76);
+    // Vanity: wood cabinet, stone top, ceramic basin.
+    k.box(root, 0.86, 0.7, 0.48, darkWood, 6.15, 0.47, 6.34);
+    k.box(root, 0.9, 0.035, 0.52, counterStone, 6.15, 0.84, 6.33);
+    k.cyl(root, 0.2, 0.15, 0.1, ceramic, 6.15, 0.9, 6.3);
+    k.cyl(root, 0.17, 0.17, 0.004, k.std(0x0d1013, { roughness: 0.2 }), 6.15, 0.952, 6.3);
+    k.cyl(root, 0.012, 0.016, 0.22, steel, 6.15, 0.97, 6.52);
+    // Two items on the vanity, kept clear otherwise.
+    k.cyl(root, 0.03, 0.03, 0.16, k.std(0x2f5a52, { roughness: 0.3 }), 6.48, 0.94, 6.45);
+    k.cyl(root, 0.035, 0.035, 0.08, k.std(0xcfc7b8), 5.84, 0.9, 6.46);
+  }
   // Plant on the floor by the vanity.
-  k.cyl(root, 0.11, 0.09, 0.24, terracotta, 5.58, 0.12, 6.42);
-  for (let i = 0; i < 10; i++) {
+  if (!k.models.plants) k.cyl(root, 0.11, 0.09, 0.24, terracotta, 5.58, 0.12, 6.42);
+  for (let i = 0; i < (k.models.plants ? 0 : 10); i++) {
     const a = i * 2.39;
     const l = k.ball(root, 0.06, leaf, 5.58 + Math.cos(a) * 0.1, 0.34 + (i % 4) * 0.07, 6.42 + Math.sin(a) * 0.1);
     l.scale.set(0.35, 1.6, 0.6);
@@ -648,7 +730,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // The mirror: the apartment's one mirror, with a glowing UI overlay.
   const mirrorGroup = new Group();
   root.add(mirrorGroup);
-  k.box(mirrorGroup, 0.78, 0.96, 0.025, k.metal, 6.15, 1.62, 6.588);
+  if (!bathModel) k.box(mirrorGroup, 0.78, 0.96, 0.025, k.metal, 6.15, 1.62, 6.588);
+  adoptFrom(bathModel, mirrorGroup, "bath_mirror");
   k.plane(mirrorGroup, 0.72, 0.9, k.std(0x0b1116, { metalness: 0.9, roughness: 0.06 }), 6.15, 1.62, 6.574).rotation.y = Math.PI;
   const mirrorUi = k.canvasTexture(mirrorPainter, 512, 640); // capped per tier
   const ui = k.plane(mirrorGroup, 0.72, 0.9, k.basic({
@@ -657,84 +740,98 @@ export function buildApartment(k: Kit): ApartmentHandle {
   ui.rotation.y = Math.PI;
   ui.userData.noPick = true;
   k.register(mirrorGroup, "mirror");
+  adoptFrom(bathModel, root, "bath_main");
+  adoptFrom(bathModel, root, "bath_glass", true);
   // Cyan LED strips: under the mirror and along the ceiling cove.
   const cyan = k.basic({ color: 0x46e6ff });
   k.box(root, 0.7, 0.01, 0.015, cyan, 6.15, 1.155, 6.585);
   k.box(root, 3.85, 0.02, 0.02, cyan, 7.35, 3.22, 6.585);
-  k.box(root, 0.86, 0.012, 0.012, cyan, 6.15, 0.11, 6.1);
+  // Under-vanity strip: below the wall-hung v4 cabinet, or at the v3 plinth.
+  k.box(root, 0.86, 0.012, 0.012, cyan, 6.15, bathModel ? 0.41 : 0.11, 6.1);
   const cove = k.plane(root, 3.9, 0.7, k.basic({
     map: k.glowMap, color: 0x46e6ff, transparent: true, opacity: 0.28,
     depthWrite: false, blending: AdditiveBlending,
   }), 7.35, 3.0, 6.59);
   cove.rotation.y = Math.PI;
   decal(root, 6.15, 0.012, 5.9, 1.4, 0.8, 0x46e6ff, 0.12);
-  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 8)
+  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 9)
 
   // ---- Mia's cat tree (living room, by the window wall) ----------------------
   const tree = new Group();
   tree.position.set(-2.32, 0, 3.29);
   root.add(tree);
-  const sisalMap = k.canvasTexture(rope, 128, 256);
-  sisalMap.wrapS = sisalMap.wrapT = RepeatWrapping;
-  sisalMap.repeat.set(1, 6);
-  const sisal = k.std(0xc7a978, { map: sisalMap, roughness: 1 });
-  const treeCarpet = k.std(0x4b4a52, { roughness: 1 });
-  k.box(tree, 0.66, 0.04, 0.66, treeCarpet, 0, 0.02, 0);
-  k.cyl(tree, 0.055, 0.055, 1.34, sisal, -0.12, 0.71, -0.04, 16); // main post to the perch
-  k.cyl(tree, 0.045, 0.045, 0.5, sisal, 0.15, 0.29, 0.17, 14);
-  // Enclosed cubby with a dark round entrance facing the room.
-  k.box(tree, 0.42, 0.34, 0.38, treeCarpet, 0.08, 0.21, -0.12);
-  const hole = k.cyl(tree, 0.1, 0.1, 0.01, k.std(0x050507), 0.293, 0.22, -0.12, 20);
-  hole.rotation.z = Math.PI / 2;
-  // Two lower platforms.
-  k.box(tree, 0.42, 0.035, 0.38, treeCarpet, 0.1, 0.56, 0.16);
-  k.box(tree, 0.4, 0.035, 0.4, treeCarpet, -0.06, 0.98, -0.12);
-  k.cyl(tree, 0.04, 0.04, 0.42, sisal, 0.05, 0.77, -0.16, 12);
-  // Top perch with a pale cushion, so Mia reads against the dark.
-  k.cyl(tree, 0.24, 0.24, 0.035, treeCarpet, -0.05, 1.395, 0, 28);
-  const cushionMat = k.std(0xd9ccb2, { roughness: 1 });
-  k.cyl(tree, 0.205, 0.215, 0.06, cushionMat, -0.05, 1.44, 0, 28);
-  // Mia: sitting upright, facing the room, head at ~1.65 m — eye level.
+  // v4: the modeled tree (sisal posts, cubby, platforms, fleece bed on a perch
+  // raised to 1.50 m); the v3 build if it could not load.
+  if (k.models.cattree) root.add(k.models.cattree);
+  else {
+    const sisalMap = k.canvasTexture(rope, 128, 256);
+    sisalMap.wrapS = sisalMap.wrapT = RepeatWrapping;
+    sisalMap.repeat.set(1, 6);
+    const sisal = k.std(0xc7a978, { map: sisalMap, roughness: 1 });
+    const treeCarpet = k.std(0x4b4a52, { roughness: 1 });
+    k.box(tree, 0.66, 0.04, 0.66, treeCarpet, 0, 0.02, 0);
+    k.cyl(tree, 0.055, 0.055, 1.34, sisal, -0.12, 0.71, -0.04, 16); // main post to the perch
+    k.cyl(tree, 0.045, 0.045, 0.5, sisal, 0.15, 0.29, 0.17, 14);
+    // Enclosed cubby with a dark round entrance facing the room.
+    k.box(tree, 0.42, 0.34, 0.38, treeCarpet, 0.08, 0.21, -0.12);
+    const hole = k.cyl(tree, 0.1, 0.1, 0.01, k.std(0x050507), 0.293, 0.22, -0.12, 20);
+    hole.rotation.z = Math.PI / 2;
+    // Two lower platforms.
+    k.box(tree, 0.42, 0.035, 0.38, treeCarpet, 0.1, 0.56, 0.16);
+    k.box(tree, 0.4, 0.035, 0.4, treeCarpet, -0.06, 0.98, -0.12);
+    k.cyl(tree, 0.04, 0.04, 0.42, sisal, 0.05, 0.77, -0.16, 12);
+    // Top perch with a pale cushion, so Mia reads against the dark.
+    k.cyl(tree, 0.24, 0.24, 0.035, treeCarpet, -0.05, 1.395, 0, 28);
+    const cushionMat = k.std(0xd9ccb2, { roughness: 1 });
+    k.cyl(tree, 0.205, 0.215, 0.06, cushionMat, -0.05, 1.44, 0, 28);
+  }
+  // Mia. v4: curled asleep in the perch bed, body top ~1.68 m (modeled, world
+  // coordinates); v3 fallback: sitting upright, head at ~1.65 m — eye level.
   const mia = new Group();
   mia.position.set(-2.34, 1.47, 3.29);
   root.add(mia);
-  // Dark grey fur, lifted a touch so her front never sinks into the dark.
-  const fur = k.std(0x5d5a64, { roughness: 0.9, emissive: 0x1a222c, emissiveIntensity: 1 });
-  const haunch = k.ball(mia, 0.09, fur, -0.035, 0.065, 0);
-  haunch.scale.set(1.1, 0.78, 1.05);
-  const chest = k.ball(mia, 0.06, fur, 0.035, 0.125, 0);
-  chest.scale.set(0.85, 1.45, 0.9);
-  const bib = k.ball(mia, 0.04, k.std(0x9d958c, { roughness: 1, emissive: 0x26221e }), 0.062, 0.12, 0);
-  bib.scale.set(0.45, 1.25, 0.85);
-  k.ball(mia, 0.062, fur, 0.06, 0.19, 0).scale.set(0.95, 0.92, 1.05); // head centre at 1.47 + 0.19 = 1.66 m
-  const muzzle = k.ball(mia, 0.025, k.std(0x77727a, { roughness: 1, emissive: 0x1a1a1e }), 0.112, 0.174, 0);
-  muzzle.scale.set(0.7, 0.7, 1.25);
-  k.ball(mia, 0.006, k.std(0x2a1a1c), 0.13, 0.182, 0); // nose
-  const ear = new ConeGeometry(0.026, 0.055, 4);
-  k.disposables.push(ear);
-  for (const z of [-0.033, 0.033]) {
-    const e = new Mesh(ear, fur);
-    e.position.set(0.052, 0.252, z);
-    e.rotation.set(z * 7, Math.PI / 4, 0);
-    mia.add(e);
+  if (k.models.mia) {
+    mia.position.set(0, 0, 0);
+    mia.add(k.models.mia);
+  } else {
+    // Dark grey fur, lifted a touch so her front never sinks into the dark.
+    const fur = k.std(0x5d5a64, { roughness: 0.9, emissive: 0x1a222c, emissiveIntensity: 1 });
+    const haunch = k.ball(mia, 0.09, fur, -0.035, 0.065, 0);
+    haunch.scale.set(1.1, 0.78, 1.05);
+    const chest = k.ball(mia, 0.06, fur, 0.035, 0.125, 0);
+    chest.scale.set(0.85, 1.45, 0.9);
+    const bib = k.ball(mia, 0.04, k.std(0x9d958c, { roughness: 1, emissive: 0x26221e }), 0.062, 0.12, 0);
+    bib.scale.set(0.45, 1.25, 0.85);
+    k.ball(mia, 0.062, fur, 0.06, 0.19, 0).scale.set(0.95, 0.92, 1.05); // head centre at 1.47 + 0.19 = 1.66 m
+    const muzzle = k.ball(mia, 0.025, k.std(0x77727a, { roughness: 1, emissive: 0x1a1a1e }), 0.112, 0.174, 0);
+    muzzle.scale.set(0.7, 0.7, 1.25);
+    k.ball(mia, 0.006, k.std(0x2a1a1c), 0.13, 0.182, 0); // nose
+    const ear = new ConeGeometry(0.026, 0.055, 4);
+    k.disposables.push(ear);
+    for (const z of [-0.033, 0.033]) {
+      const e = new Mesh(ear, fur);
+      e.position.set(0.052, 0.252, z);
+      e.rotation.set(z * 7, Math.PI / 4, 0);
+      mia.add(e);
+    }
+    // Eyes: faint emissive gold, so she meets the player's gaze in the dark.
+    const eye = k.std(0x2a2410, { emissive: 0xd9b23a, emissiveIntensity: 1.3 });
+    for (const z of [-0.02, 0.02]) {
+      const e = k.ball(mia, 0.01, eye, 0.113, 0.198, z * 1.15);
+      e.scale.set(0.5, 1, 1);
+    }
+    for (const [dz, s] of [[-0.035, 1], [0.035, 1]] as const) {
+      const paw = k.ball(mia, 0.02, fur, 0.1, 0.01, dz);
+      paw.scale.set(1.5 * s, 0.7, 1);
+    }
+    const tailGeo = new TorusGeometry(0.1, 0.014, 8, 20, Math.PI * 1.1);
+    k.disposables.push(tailGeo);
+    const tail = new Mesh(tailGeo, fur);
+    tail.rotation.x = -Math.PI / 2;
+    tail.rotation.z = 0.4;
+    tail.position.set(-0.02, 0.012, 0);
+    mia.add(tail);
   }
-  // Eyes: faint emissive gold, so she meets the player's gaze in the dark.
-  const eye = k.std(0x2a2410, { emissive: 0xd9b23a, emissiveIntensity: 1.3 });
-  for (const z of [-0.02, 0.02]) {
-    const e = k.ball(mia, 0.01, eye, 0.113, 0.198, z * 1.15);
-    e.scale.set(0.5, 1, 1);
-  }
-  for (const [dz, s] of [[-0.035, 1], [0.035, 1]] as const) {
-    const paw = k.ball(mia, 0.02, fur, 0.1, 0.01, dz);
-    paw.scale.set(1.5 * s, 0.7, 1);
-  }
-  const tailGeo = new TorusGeometry(0.1, 0.014, 8, 20, Math.PI * 1.1);
-  k.disposables.push(tailGeo);
-  const tail = new Mesh(tailGeo, fur);
-  tail.rotation.x = -Math.PI / 2;
-  tail.rotation.z = 0.4;
-  tail.position.set(-0.02, 0.012, 0);
-  mia.add(tail);
   k.register(mia, "cat");
   decal(root, -2.3, 0.012, 3.29, 0.95, 0.95, 0x000000, 0.55, false);
 
