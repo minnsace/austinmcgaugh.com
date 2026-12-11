@@ -28,6 +28,8 @@ export const VIEWS = {
   "06-bath-mirror": { s: stance(6.15, 5.25, 6.15, 1.6, 6.57), focus: "mirror" },
   "07-mia": { s: stance(-1.2, 3.29, -2.27, 1.655, 3.29) },
   "08-bedroom-far": { s: stance(7.15, 2.15, 8.9, 1.0, -2.2) },
+  "09-bookshelf": { s: stance(-0.95, 1.75, -2.42, 1.0, 1.3) },
+  "10-bath-wide": { s: stance(5.75, 4.6, 8.3, 0.7, 6.2) },
 };
 
 const init = () => {

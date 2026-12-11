@@ -381,7 +381,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -913,28 +913,32 @@ export async function startRoom(
   const shelfGroup = new Group();
   scene.add(shelfGroup);
   const shelfWood = std(0x5e4128);
-  box(shelfGroup, 0.03, 1.8, 0.94, shelfWood, -2.56, 0.9, 1.35);
   const bookColors = [
     0x7a3b2e, 0x2e4a6e, 0x51683c, 0x8a6d3b, 0x5e3a5e, 0x74522f,
   ];
-  [0.25, 0.75, 1.25, 1.72].forEach((shelfY, shelfIndex) => {
-    box(shelfGroup, 0.26, 0.035, 0.9, shelfWood, -2.42, shelfY, 1.35);
-    if (shelfIndex < 3) {
-      for (let i = 0; i < 10; i++) {
-        const h = 0.22 + ((i * 37 + shelfIndex * 13) % 10) / 100;
-        box(
-          shelfGroup,
-          0.15,
-          h,
-          0.045,
-          std(bookColors[(i + shelfIndex * 2) % bookColors.length]),
-          -2.42,
-          shelfY + 0.018 + h / 2,
-          0.95 + i * 0.08,
-        );
+  // v4: the modeled walnut bookshelf (books, vase, frame, boxes); v3 otherwise.
+  if (models.sets.bookshelf) shelfGroup.add(models.sets.bookshelf);
+  else {
+    box(shelfGroup, 0.03, 1.8, 0.94, shelfWood, -2.56, 0.9, 1.35);
+    [0.25, 0.75, 1.25, 1.72].forEach((shelfY, shelfIndex) => {
+      box(shelfGroup, 0.26, 0.035, 0.9, shelfWood, -2.42, shelfY, 1.35);
+      if (shelfIndex < 3) {
+        for (let i = 0; i < 10; i++) {
+          const h = 0.22 + ((i * 37 + shelfIndex * 13) % 10) / 100;
+          box(
+            shelfGroup,
+            0.15,
+            h,
+            0.045,
+            std(bookColors[(i + shelfIndex * 2) % bookColors.length]),
+            -2.42,
+            shelfY + 0.018 + h / 2,
+            0.95 + i * 0.08,
+          );
+        }
       }
-    }
-  });
+    });
+  }
 
   const plantGroup = new Group();
   scene.add(plantGroup);
@@ -1545,7 +1549,7 @@ export async function startRoom(
       l.rotation.z = i * 0.7;
       cyl(lounge, 0.003, 0.003, 0.11, leaf, x, y + 0.04, z, 5);
     }
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < (models.sets.bookshelf ? 0 : 4); i++)
     box(
       shelfGroup,
       0.22,
