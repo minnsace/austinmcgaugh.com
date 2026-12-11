@@ -7,6 +7,7 @@ import path from "node:path";
 const [base, outDir, ...flags] = process.argv.slice(2);
 const perf = flags.includes("--perf");
 const mobile = flags.includes("--mobile");
+const webgl = flags.includes("--webgl"); // hide navigator.gpu: exercises the WebGL2 fallback
 const live = flags.includes("--live");
 const only = (flags.find((f) => f.startsWith("--only=")) ?? "").slice(7).split(",").filter(Boolean);
 const tierFlag = (flags.find((f) => f.startsWith("--tier=")) ?? "").slice(7);
@@ -82,6 +83,7 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  if (webgl) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
   if (mobile) { const cdp = await ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); }
   const q = new URLSearchParams();
   if (!live) {
@@ -131,5 +133,5 @@ for (const [name, v] of Object.entries(VIEWS)) {
   console.log(name, JSON.stringify(data));
   await page.close();
 }
-fs.writeFileSync(path.join(outDir, mobile ? "observations-mobile.json" : perf ? "observations-perf.json" : "observations.json"), JSON.stringify({ base, mobile, perf, tier: tierFlag || "auto", results }, null, 2));
+fs.writeFileSync(path.join(outDir, webgl ? "observations-webgl.json" : mobile ? "observations-mobile.json" : perf ? "observations-perf.json" : "observations.json"), JSON.stringify({ base, mobile, perf, tier: tierFlag || "auto", results }, null, 2));
 await browser.close();

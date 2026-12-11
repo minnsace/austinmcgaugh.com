@@ -108,21 +108,39 @@ size is W × D × H in metres.
 
 ## Status and measurements
 
-Filled in per set as it ships.
+Measured with `gltf-transform inspect` on the shipped files in `public/models/room/`. Render checks are
+Blender (EEVEE) renders of the baked asset in a reference shell of its room, in [`renders/`](renders/).
 
-| # | Set | Status | Measured tris | Textures shipped | Raw export | Shipped GLB | Render-check |
+| # | Set | Status | Measured tris | Textures shipped (colour + normal, ORM) | Raw export (bytes) | Shipped GLB (bytes) | Render-check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Sofa | planned | | | | | |
-| 2 | Bed | planned | | | | | |
-| 3 | Desk and gaming | planned | | | | | |
-| 4 | Kitchen | planned | | | | | |
-| 5 | Cat tree | planned | | | | | |
-| 6 | Mia | planned | | | | | |
-| 8 | Bookshelf | planned | | | | | |
-| 9 | Bathroom | planned | | | | | |
-| 10 | Lamps | planned | | | | | |
-| 11 | Plants | planned | | | | | |
-| 12 | Rugs | planned | | | | | |
-| 13 | Frames | planned | | | | | |
-| 14 | Living smalls | planned | | | | | |
-| 15 | Wardrobe | planned | | | | | |
+| 1 | Sofa | shipped | 50,152 (target 40k) | 1024² colour + normal, 512² ORM | 4,810,444 | 801,684 | sofa_baked_close.jpg, sofa_baked_visitor.jpg |
+| 2 | Bed | shipped | 54,986 (target 50k) | 1024² + 1024², 512² | 4,399,404 | 714,416 | bed_baked_visitor.jpg |
+| 3 | Desk and gaming | shipped | 35,800 | 1024² + 1024², 512² | 3,661,160 | 584,632 | desk_baked.jpg, desk_baked_close.jpg, desk_lamp_check.jpg |
+| 4 | Kitchen | shipped | 73,812 | 2048² + 2048², 1024² | 7,985,908 | 1,381,524 | kitchen_baked_v1.jpg, kitchen_baked_sink.jpg |
+| 5 | Cat tree | shipped | 12,568 | 1024² + 1024², 512² | 3,493,280 | 525,140 | cattree_baked.jpg |
+| 6 | Mia | shipped | 10,400 | 1024² + 1024², 512² | 2,817,424 | 429,712 | mia_check_A_visitor.jpg, mia_check_B_front_left.jpg, mia_check_C_top_right.jpg |
+| 8 | Bookshelf | shipped | 32,508 | 1024² + 1024², 512² | 3,543,348 | 703,324 | bookshelf_baked.jpg |
+| 9 | Bathroom | shipped | 49,400 (target 45k) | 1024² + 1024², 512² | 3,770,796 | 690,292 | bath_baked.jpg |
+| 10 | Lamps | shipped | 24,852 (target 20k) | 512² + 512², 256² | 1,294,120 | 253,528 | lamps_lounge.jpg, lamps_kitchen.jpg |
+| 11 | Plants | shipped | 42,752 | 1024² + 1024², 256² | 4,131,544 | 785,592 | plants_fig.jpg, plants_pothos.jpg, plants_snake.jpg, plants_basil.jpg |
+| 12 | Rugs | shipped | 15,320 (target 4k) | 1024² + 1024², 256² | 3,643,816 | 500,588 | rug_bed_baked.jpg |
+| 13 | Frames | shipped | 7,520 (target 6k) | 512² + 512², 256² | 748,728 | 116,456 | frames_baked.jpg |
+| 14 | Living smalls | shipped, without the front door | 26,296 | 1024² + 1024², 512² | 3,832,696 | 534,892 | living_baked_bible.jpg, living_baked_table.jpg |
+| 15 | Wardrobe | shipped | 2,068 | 512² + 512², 256² | 606,152 | 50,772 | wardrobe_baked.jpg |
+| | **Whole room** | | **438,434** (ceiling 1,500,000; design target ≈ 550k) | largest 2048² (kitchen) | 48,738,820 | **8,072,552** (budget 25 MB) | |
+
+### Where the shipped sets differ from the plan above
+
+- **Per-set triangle targets.** Six sets came in over their own targets: sofa, bed, bathroom, lamps,
+  rugs (the bedroom rug's fringe is most of its count) and frames. The whole room stays under the
+  design target and well under the ceiling, so they shipped as modeled.
+- **Front door (set 14).** Not modeled. v3 has no front-door geometry to replace, so a door would be a
+  new object rather than a swap; it is left for the owner to decide.
+- **Floor lamp (set 10).** Upright with a drum shade rather than an arc, so the shade stays on the v3
+  practical light, one of the eight the renderer allows.
+- **Frames (set 13).** Black-ash mouldings with a back board; no cover glass or mat board. Without
+  environment reflections glass shows nothing and only adds draw calls. The MINNSACE plaque stays v3.
+- **Plants (set 11).** The bathroom plant is a small rubber plant, and the pothos hangs on three jute
+  cords rather than a macramé hanger.
+- **Rugs (set 12).** The modeled bodies carry thickness, the bound edge and the fringe; the woven
+  pattern stays as the v3 canvas texture, lifted onto each body.
