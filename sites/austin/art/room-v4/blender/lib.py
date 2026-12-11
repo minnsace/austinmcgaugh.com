@@ -109,7 +109,7 @@ def cyl(col, name, r_top, r_bot, h, at, segs=32, bevel=0.002, mat=None, axis="Y"
     return ob
 
 
-def lathe(col, name, profile, at, segs=32, mat=None, levels=1):
+def lathe(col, name, profile, at, segs=32, mat=None, levels=1, caps=True, closed=False):
     """Surface of revolution about the vertical axis. profile: [(radius, height)] bottom to top."""
     bm = bmesh.new()
     rings = []
@@ -117,11 +117,13 @@ def lathe(col, name, profile, at, segs=32, mat=None, levels=1):
         ring = [bm.verts.new((r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs), h))
                 for i in range(segs)]
         rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
+    pairs = list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else [])
+    for a, b in pairs:
         for i in range(segs):
             bm.faces.new((a[i], a[(i + 1) % segs], b[(i + 1) % segs], b[i]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
+    if caps and not closed:
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
     bm.normal_update()
     ob = _mesh_obj(name, bm, col)
     ob.location = T(*at)
@@ -147,6 +149,16 @@ def subsurf(ob, levels=2):
     m.levels = levels
     m.render_levels = levels
     return m
+
+
+def rotate_about(objs, cx, cz, yaw):
+    """Rotate objects about the vertical axis through three.js (cx, cz) by yaw radians."""
+    from mathutils import Matrix
+    bpy.context.view_layer.update()  # new objects' matrix_world is stale until an update
+    piv = T(cx, 0, cz)
+    R = Matrix.Rotation(yaw, 4, "Z")
+    for o in objs:
+        o.matrix_world = Matrix.Translation(piv) @ R @ Matrix.Translation(-piv) @ o.matrix_world
 
 
 def decimate(ob, ratio):
@@ -263,17 +275,28 @@ def material(name, kind, base, base2=None, rough=(0.5, 0.7), metal=0.0, bump=0.3
     if kind == "wood":
         w = _new(nt, "ShaderNodeTexWave", -800, 200)
         w.wave_type = "BANDS"
-        w.bands_direction = "X"
-        w.inputs["Scale"].default_value = 3.0
-        w.inputs["Distortion"].default_value = 6.0
+        # Bands must vary ACROSS the grain so the stripes run along it.
+        w.bands_direction = {"X": "Y", "Y": "X", "Z": "X"}[grain_axis]
+        w.inputs["Scale"].default_value = 1.6
+        w.inputs["Distortion"].default_value = 7.0
         w.inputs["Detail"].default_value = 3.0
-        w.inputs["Detail Scale"].default_value = 1.5
+        w.inputs["Detail Scale"].default_value = 1.4
+        w.inputs["Detail Roughness"].default_value = 0.6
         nt.links.new(vec, w.inputs["Vector"])
         n2 = noise(40, 6, 0.6, -800, -100)
         mx = _new(nt, "ShaderNodeMath", -600, 100, operation="MULTIPLY")
         nt.links.new(w.outputs["Fac"], mx.inputs[0])
         nt.links.new(n2.outputs["Fac"], mx.inputs[1])
-        pattern = w.outputs["Fac"]
+        # Broad tonal drift between boards / along a board, blended with the grain.
+        n3 = noise(1.2 * scale, 3, 0.5, -800, -300)
+        a_ = _new(nt, "ShaderNodeMath", -600, 250, operation="MULTIPLY")
+        a_.inputs[1].default_value = 0.6
+        nt.links.new(w.outputs["Fac"], a_.inputs[0])
+        b_ = _new(nt, "ShaderNodeMath", -600, 350, operation="MULTIPLY_ADD")
+        nt.links.new(n3.outputs["Fac"], b_.inputs[0])
+        b_.inputs[1].default_value = 0.4
+        nt.links.new(a_.outputs[0], b_.inputs[2])
+        pattern = b_.outputs[0]
         fine = mx.outputs[0]
     elif kind in ("leather",):
         n1 = noise(6, 3, 0.5, -800, 200)

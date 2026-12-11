@@ -381,7 +381,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -685,15 +685,25 @@ export async function startRoom(
   box(windowGroup, 0.23, 0.09, 5.95, woodMat, -2.57, 0.48, 0.8);
   register(windowGroup, HOTSPOTS.window);
 
+  const models = await modelsReady;
+  textureBytes += models.textureBytes;
+
   // ---- Gaming setup on the back wall ----
+  // v4: the modeled desk set (desk, monitors, keyboard, speakers, headset, task
+  // lamp, PC with a lit interior, desk chair). The code-side screen planes and
+  // the v3 primitive build (if the model could not load) are added below.
   const setupGroup = new Group();
   scene.add(setupGroup);
+  const deskModel = models.sets.desk;
+  if (deskModel) setupGroup.add(deskModel);
+  // Primitive pieces only build when the modeled set is absent.
+  const v3Setup = deskModel ? new Group() : setupGroup;
   const deskWood = woodMat;
-  box(setupGroup, 1.7, 0.05, 0.72, deskWood, -0.95, 0.745, -2.0);
-  box(setupGroup, 0.05, 0.72, 0.66, deskWood, -1.76, 0.36, -2.0);
-  box(setupGroup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
+  box(v3Setup, 1.7, 0.05, 0.72, deskWood, -0.95, 0.745, -2.0);
+  box(v3Setup, 0.05, 0.72, 0.66, deskWood, -1.76, 0.36, -2.0);
+  box(v3Setup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
   const darkPlastic = std(0x1d1f26);
-  box(setupGroup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
+  box(v3Setup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
   const screenTexture = canvasTexture(
     (ctx, w, h) => {
       ctx.fillStyle = "#0d1420";
@@ -716,14 +726,14 @@ export async function startRoom(
     200,
   );
   plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
-  box(setupGroup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
-  box(setupGroup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
-  box(setupGroup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
-  box(setupGroup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
+  box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
+  box(v3Setup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
+  box(v3Setup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
+  box(v3Setup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
   // PC tower on the floor, glow strip on its front edge
-  box(setupGroup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
+  box(v3Setup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
   box(
-    setupGroup,
+    v3Setup,
     0.02,
     0.4,
     0.02,
@@ -734,9 +744,9 @@ export async function startRoom(
   );
   // Desk lamp
   const lampMetal = std(0x33302c);
-  cyl(setupGroup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
+  cyl(v3Setup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
   const lampArm = cyl(
-    setupGroup,
+    v3Setup,
     0.012,
     0.012,
     0.42,
@@ -747,7 +757,7 @@ export async function startRoom(
   );
   lampArm.rotation.z = 0.45;
   const lampHead = ball(
-    setupGroup,
+    v3Setup,
     0.055,
     basic({ color: 0xffd9a0 }),
     -1.47,
@@ -756,7 +766,7 @@ export async function startRoom(
   );
   lampHead.scale.set(1, 0.8, 1);
   // Headset on a stand
-  cyl(setupGroup, 0.012, 0.03, 0.24, lampMetal, -1.38, 0.89, -2.14);
+  cyl(v3Setup, 0.012, 0.03, 0.24, lampMetal, -1.38, 0.89, -2.14);
   register(setupGroup, HOTSPOTS.setup);
 
   // ---- Poster wall: six framed titles on the back wall ----
@@ -1006,8 +1016,6 @@ export async function startRoom(
   // ---- Lived-in lounge: worn leather, a cluttered table, practical lamps ----
   const lounge = new Group();
   scene.add(lounge);
-  const models = await modelsReady;
-  textureBytes += models.textureBytes;
   // Sofa runs along the right wall, facing the glass: the modeled v4 set, or
   // the v3 primitive build if the model could not load.
   if (models.sets.sofa) lounge.add(models.sets.sofa);
@@ -1089,7 +1097,7 @@ export async function startRoom(
   });
   cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
   cyl(
-    setupGroup,
+    v3Setup,
     0.08,
     0.14,
     0.13,
@@ -1202,7 +1210,7 @@ export async function startRoom(
   );
   display.rotation.y = -Math.PI / 2;
   box(lounge, 0.035, 0.82, 1.36, metal, 2.67, 2.05, 0.7);
-  box(setupGroup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
+  box(v3Setup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
   plane(
     setupGroup,
     0.33,
@@ -1215,7 +1223,7 @@ export async function startRoom(
   for (let row = 0; row < 4; row++)
     for (let k = 0; k < 13; k++)
       box(
-        setupGroup,
+        v3Setup,
         0.026,
         0.008,
         0.024,
@@ -1231,12 +1239,12 @@ export async function startRoom(
   disposables.push(bandGeo);
   const band = new Mesh(bandGeo, metal);
   band.position.set(-1.38, 1.1, -2.1);
-  setupGroup.add(band);
+  v3Setup.add(band);
   for (const x of [-1.46, -1.3])
-    box(setupGroup, 0.035, 0.075, 0.055, leather, x, 1.07, -2.1);
+    box(v3Setup, 0.035, 0.075, 0.055, leather, x, 1.07, -2.1);
   for (const x of [-1.68, -0.03]) {
-    box(setupGroup, 0.1, 0.18, 0.1, metal, x, 0.87, -2.22);
-    const cone = ball(setupGroup, 0.032, std(0x6c7980), x, 0.88, -2.16);
+    box(v3Setup, 0.1, 0.18, 0.1, metal, x, 0.87, -2.22);
+    const cone = ball(v3Setup, 0.032, std(0x6c7980), x, 0.88, -2.16);
     cone.scale.z = 0.2;
   }
   // Pinned papers between the larger project posters: a pencil sketch sheet,
