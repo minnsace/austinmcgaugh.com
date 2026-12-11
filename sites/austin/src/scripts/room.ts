@@ -382,7 +382,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -787,7 +787,8 @@ export async function startRoom(
     const group = new Group();
     scene.add(group);
     const [fx, fy] = [poster.def.focusTarget[0], poster.def.focusTarget[1]];
-    box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
+    // v4 frames set (added once, below); the v3 frame box otherwise.
+    if (!models.sets.frames) box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
     const texture = canvasTexture((ctx, w, h) => {
       ctx.fillStyle = poster.bg;
       ctx.fillRect(0, 0, w, h);
@@ -916,16 +917,24 @@ export async function startRoom(
   adoptModel("living", bibleGroup, "living_bible");
   register(bibleGroup, HOTSPOTS.bible);
 
+  if (models.sets.frames) scene.add(models.sets.frames);
   // ---- Rug and Mia ----
   const rugGroup = new Group();
   scene.add(rugGroup);
+  // v4 rugs: modeled bodies (thickness, bound edge, fringe) under the code-side
+  // pattern planes, which lift to sit on top. All stay walkable for click-to-walk.
+  const rugTop = models.sets.rugs ? 0.0115 : 0.006;
+  if (models.sets.rugs) {
+    models.sets.rugs.traverse((o: Object3D) => (o.userData.walkableFloor = true));
+    rugGroup.add(models.sets.rugs);
+  }
   const rugOuter = plane(
     rugGroup,
     3.2,
     3.1,
     std(0xffffff, { map: rugMap }),
     0.45,
-    0.006,
+    rugTop,
     1.0,
   );
   rugOuter.rotation.x = -Math.PI / 2;

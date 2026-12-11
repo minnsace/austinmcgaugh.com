@@ -548,19 +548,20 @@ export function buildApartment(k: Kit): ApartmentHandle {
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
   k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 8)
   // A runner in front of the sink run.
-  const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, 0.006, -1.3);
+  const rugTop = k.models.rugs ? 0.0115 : 0.006; // v4 rug bodies lift the pattern planes
+  const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, rugTop, -1.3);
   runner.rotation.x = -Math.PI / 2;
   runner.userData.walkableFloor = true;
   floors.push(runner);
 
   // ---- Hall -----------------------------------------------------------------
-  const hallRunner = k.plane(root, 4.4, 0.78, k.std(0x7a5a4a, { map: k.rugMap }), 5.25, 0.006, 3.36);
+  const hallRunner = k.plane(root, 4.4, 0.78, k.std(0x7a5a4a, { map: k.rugMap }), 5.25, rugTop, 3.36);
   hallRunner.rotation.x = -Math.PI / 2;
   hallRunner.userData.walkableFloor = true;
   floors.push(hallRunner);
   // Focal print and sconce on the hall end wall.
   const hallPrintMap = k.canvasTexture(printPainter(3), 256, 320);
-  k.box(root, 0.03, 0.74, 0.58, k.std(0x2a2018), 7.785, 1.55, 3.36);
+  if (!k.models.frames) k.box(root, 0.03, 0.74, 0.58, k.std(0x2a2018), 7.785, 1.55, 3.36);
   const hallPrint = k.plane(root, 0.5, 0.66, k.std(0xffffff, { map: hallPrintMap }), 7.768, 1.55, 3.36);
   hallPrint.rotation.y = -Math.PI / 2;
   k.box(root, 0.06, 0.05, 0.22, k.metal, 7.77, 2.12, 3.36);
@@ -623,13 +624,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
     for (const x of [6.82, 6.92]) k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
   }
   // Rug under the foot of the bed.
-  const bedRug = k.plane(root, 2.6, 1.9, k.std(0x5d5868, { map: k.rugMap }), 7.75, 0.006, -0.29);
+  const bedRug = k.plane(root, 2.6, 1.9, k.std(0x5d5868, { map: k.rugMap }), 7.75, rugTop, -0.29);
   bedRug.rotation.x = -Math.PI / 2;
   bedRug.userData.walkableFloor = true;
   floors.push(bedRug);
   // Framed print above the bed.
   const bedPrintMap = k.canvasTexture(printPainter(1), 384, 256);
-  k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 9.285, 1.72, -0.29);
+  if (!k.models.frames) k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 9.285, 1.72, -0.29);
   const bedPrint = k.plane(root, 0.84, 0.54, k.std(0xffffff, { map: bedPrintMap }), 9.268, 1.72, -0.29);
   bedPrint.rotation.y = -Math.PI / 2;
   // Plant in the window corner.
