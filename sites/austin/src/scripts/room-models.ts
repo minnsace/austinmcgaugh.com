@@ -1,0 +1,116 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import type { Group } from "three/webgpu";
+
+/**
+ * Modeled furniture (v4): Blender-built sets shipped as meshopt + WebP GLBs
+ * in /models/room/. Each set is modeled in apartment coordinates, so its
+ * scene drops in at the origin. Sources and the build pipeline live in
+ * sites/austin/art/room-v4/; budgets are in docs/room-v4/ASSET-MANIFEST.md.
+ *
+ * Textures ship at the high-tier size and are resized here, before the
+ * first upload: standard halves them, quest quarters them and drops normal
+ * maps. The returned byte count joins the room's measured texture total.
+ *
+ * GLTFLoader imports from "three"; at the pinned 0.181 both "three" and
+ * "three/webgpu" re-export the same three.core.js classes, so the loaded
+ * meshes and materials are the WebGPU renderer's own types.
+ */
+
+export type ModelSet =
+  | "sofa"
+  | "bed"
+  | "desk"
+  | "kitchen"
+  | "cattree"
+  | "mia"
+  | "bookshelf"
+  | "bath"
+  | "lamps"
+  | "plants"
+  | "rugs"
+  | "frames"
+  | "living"
+  | "wardrobe";
+
+export interface LoadedModels {
+  sets: Partial<Record<ModelSet, Group>>;
+  textureBytes: number;
+  triangles: number;
+}
+
+const TEXTURE_SLOTS = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "aoMap",
+] as const;
+
+export async function loadModels(
+  names: ModelSet[],
+  tier: string,
+  anisotropy: number,
+): Promise<LoadedModels> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const scale = tier === "high" ? 1 : tier === "quest" ? 0.25 : 0.5;
+  const result: LoadedModels = { sets: {}, textureBytes: 0, triangles: 0 };
+  const seen = new Set<unknown>();
+
+  const shrink = async (texture: any) => {
+    const image = texture.image as { width: number; height: number } | undefined;
+    if (!image || scale === 1) return;
+    const w = Math.max(64, Math.round(image.width * scale));
+    const h = Math.max(64, Math.round(image.height * scale));
+    texture.image = await createImageBitmap(image as ImageBitmapSource, {
+      resizeWidth: w,
+      resizeHeight: h,
+      resizeQuality: "high",
+      premultiplyAlpha: "none",
+      colorSpaceConversion: "none",
+    });
+    texture.needsUpdate = true;
+  };
+
+  await Promise.all(
+    names.map(async (name) => {
+      try {
+        const gltf = await loader.loadAsync(`/models/room/${name}.glb`);
+        const jobs: Promise<void>[] = [];
+        gltf.scene.traverse((child: any) => {
+          if (!child.isMesh) return;
+          const index = child.geometry.index;
+          result.triangles +=
+            (index ? index.count : child.geometry.attributes.position.count) / 3;
+          const material = child.material;
+          if (tier === "quest" && material.normalMap) {
+            material.normalMap.dispose();
+            material.normalMap = null;
+            material.needsUpdate = true;
+          }
+          for (const slot of TEXTURE_SLOTS) {
+            const texture = material[slot];
+            if (!texture || seen.has(texture)) continue;
+            seen.add(texture);
+            texture.anisotropy = anisotropy;
+            jobs.push(
+              shrink(texture).then(() => {
+                const img = texture.image as { width: number; height: number };
+                result.textureBytes += (img.width * img.height * 4 * 4) / 3;
+              }),
+            );
+          }
+        });
+        await Promise.all(jobs);
+        gltf.scene.name = `model:${name}`;
+        result.sets[name] = gltf.scene;
+      } catch (error) {
+        // The v3 primitive version of the piece stays in place.
+        console.warn(`room model ${name} failed to load`, error);
+      }
+    }),
+  );
+  return result;
+}

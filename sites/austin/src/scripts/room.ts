@@ -27,6 +27,8 @@ import { brick, timber, hide, carpet, neon } from "./room-surfaces";
 import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
 import { buildApartment } from "./room-apartment";
 import { buildExterior } from "./room-exterior";
+import { loadModels } from "./room-models";
+import type { ModelSet } from "./room-models";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
@@ -376,6 +378,14 @@ export async function startRoom(
       window.devicePixelRatio || 1,
       options.tier === "high" ? 1.75 : options.tier === "quest" ? 1 : 1.25,
     ),
+  );
+
+  // v4 modeled sets: fetch in parallel with the procedural build below.
+  const MODEL_SETS: ModelSet[] = ["sofa"];
+  const modelsReady = loadModels(
+    MODEL_SETS,
+    options.tier,
+    options.tier === "high" ? 8 : 4,
   );
 
   const scene = new Scene();
@@ -996,34 +1006,41 @@ export async function startRoom(
   // ---- Lived-in lounge: worn leather, a cluttered table, practical lamps ----
   const lounge = new Group();
   scene.add(lounge);
-  // Sofa runs along the right wall, facing the glass.
-  box(lounge, 0.94, 0.23, 2.35, leather, 2.16, 0.31, 0.85);
-  box(lounge, 0.17, 0.64, 2.35, leather, 2.56, 0.68, 0.85);
-  for (const z of [-0.27, 1.97]) {
-    const arm = ball(lounge, 0.18, leather, 2.13, 0.63, z);
-    arm.scale.set(2.7, 1, 1);
-    box(lounge, 0.88, 0.31, 0.17, leather, 2.15, 0.47, z);
+  const models = await modelsReady;
+  textureBytes += models.textureBytes;
+  // Sofa runs along the right wall, facing the glass: the modeled v4 set, or
+  // the v3 primitive build if the model could not load.
+  if (models.sets.sofa) lounge.add(models.sets.sofa);
+  else {
+    // Sofa runs along the right wall, facing the glass.
+    box(lounge, 0.94, 0.23, 2.35, leather, 2.16, 0.31, 0.85);
+    box(lounge, 0.17, 0.64, 2.35, leather, 2.56, 0.68, 0.85);
+    for (const z of [-0.27, 1.97]) {
+      const arm = ball(lounge, 0.18, leather, 2.13, 0.63, z);
+      arm.scale.set(2.7, 1, 1);
+      box(lounge, 0.88, 0.31, 0.17, leather, 2.15, 0.47, z);
+    }
+    for (const z of [0.12, 0.85, 1.58]) {
+      const seat = box(lounge, 0.73, 0.14, 0.69, leather, 2.08, 0.49, z);
+      seat.rotation.z = -0.025;
+      const back = box(lounge, 0.19, 0.46, 0.69, leather, 2.4, 0.77, z);
+      back.rotation.z = 0.13;
+      // Fine piping and button tufts give the silhouette upholstery detail.
+      box(lounge, 0.012, 0.018, 0.64, std(0x936b4e), 1.72, 0.52, z);
+      ball(lounge, 0.018, metal, 2.29, 0.8, z);
+    }
+    const pillow = box(
+      lounge,
+      0.2,
+      0.38,
+      0.38,
+      std(0x294954, { map: leatherMap }),
+      2.24,
+      0.77,
+      1.53,
+    );
+    pillow.rotation.x = 0.22;
   }
-  for (const z of [0.12, 0.85, 1.58]) {
-    const seat = box(lounge, 0.73, 0.14, 0.69, leather, 2.08, 0.49, z);
-    seat.rotation.z = -0.025;
-    const back = box(lounge, 0.19, 0.46, 0.69, leather, 2.4, 0.77, z);
-    back.rotation.z = 0.13;
-    // Fine piping and button tufts give the silhouette upholstery detail.
-    box(lounge, 0.012, 0.018, 0.64, std(0x936b4e), 1.72, 0.52, z);
-    ball(lounge, 0.018, metal, 2.29, 0.8, z);
-  }
-  const pillow = box(
-    lounge,
-    0.2,
-    0.38,
-    0.38,
-    std(0x294954, { map: leatherMap }),
-    2.24,
-    0.77,
-    1.53,
-  );
-  pillow.rotation.x = 0.22;
   box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
   for (const x of [0.3, 1.13])
     for (const z of [0.97, 1.83])

@@ -72,3 +72,11 @@ declare module "three/webgpu" {
   export type WebGPURenderer = any;
   export const WebGPURenderer: any;
 }
+
+/** v4 modeled furniture: untyped, as above. See src/scripts/room-models.ts. */
+declare module "three/addons/loaders/GLTFLoader.js" {
+  export const GLTFLoader: any;
+}
+declare module "three/addons/libs/meshopt_decoder.module.js" {
+  export const MeshoptDecoder: any;
+}
