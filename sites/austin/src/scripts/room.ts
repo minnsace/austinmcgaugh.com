@@ -381,7 +381,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,

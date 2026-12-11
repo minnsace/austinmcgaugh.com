@@ -60,6 +60,20 @@ export interface ApartmentHandle {
   update(now: number): void;
 }
 
+/** Move a loaded model's meshes whose names start with `prefix` into `group`
+ *  (world transform kept), so each piece joins the group carrying its hotspot. */
+function adoptFrom(model: Group | undefined, group: Group, prefix: string, noPick = false) {
+  if (!model) return;
+  const found: Mesh[] = [];
+  model.traverse((o: Object3D) => {
+    if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+  });
+  for (const o of found) {
+    if (noPick) o.userData.noPick = true;
+    group.attach(o);
+  }
+}
+
 export function buildApartment(k: Kit): ApartmentHandle {
   const { scene } = k;
   const root = new Group();
@@ -334,17 +348,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // primitives below build instead. Herbs, pendants, the fridge screen and the
   // glow decals stay code-side either way.
   const kitchenModel = k.models.kitchen;
-  const adopt = (group: Group, prefix: string, noPick = false) => {
-    if (!kitchenModel) return;
-    const found: Mesh[] = [];
-    kitchenModel.traverse((o: Object3D) => {
-      if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
-    });
-    for (const o of found) {
-      if (noPick) o.userData.noPick = true;
-      group.attach(o);
-    }
-  };
+  const adopt = (group: Group, prefix: string, noPick = false) =>
+    adoptFrom(kitchenModel, group, prefix, noPick);
   // Fridge at the west end of the north run, beside the wide doorway.
   const fridgeGroup = new Group();
   root.add(fridgeGroup);
@@ -648,45 +653,59 @@ export function buildApartment(k: Kit): ApartmentHandle {
 
 
   // ---- Bathroom --------------------------------------------------------------
+  // v4: the modeled bath set (vanity, tub with tiled apron, screen, toilet, towel
+  // rail, mat) as bath_main, the mirror frame as bath_mirror, and the screen glass
+  // hook. The water plane, mirror glass and UI overlay, LED strips and the plant
+  // stay code-side; the v3 primitives build only if the model could not load.
+  const bathModel = k.models.bath;
   // Tub along the south wall's east end, glass screen at the shower end.
   const tubX = 8.33,
     tubZ = 6.21;
-  k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 5.86);
-  k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 6.56);
-  k.box(root, 0.06, 0.54, 0.76, ceramic, 7.43, 0.27, tubZ);
-  k.box(root, 0.06, 0.54, 0.76, ceramic, 9.23, 0.27, tubZ);
-  k.box(root, 1.74, 0.36, 0.64, ceramic, tubX, 0.18, tubZ);
+  if (!bathModel) {
+  // v3 tub shell
+    k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 5.86);
+    k.box(root, 1.86, 0.54, 0.06, ceramic, tubX, 0.27, 6.56);
+    k.box(root, 0.06, 0.54, 0.76, ceramic, 7.43, 0.27, tubZ);
+    k.box(root, 0.06, 0.54, 0.76, ceramic, 9.23, 0.27, tubZ);
+    k.box(root, 1.74, 0.36, 0.64, ceramic, tubX, 0.18, tubZ);
+  }
   const water = k.plane(root, 1.74, 0.64, k.std(0x2a4a58, { roughness: 0.05, metalness: 0.2, emissive: 0x06161c }), tubX, 0.43, tubZ);
   water.rotation.x = -Math.PI / 2;
-  const screen = k.plane(root, 0.86, 1.42, k.std(0xbfe8ff, {
-    transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.1, depthWrite: false,
-  }), 8.8, 1.25, 5.85);
-  screen.userData.noPick = true;
-  k.box(root, 0.88, 0.02, 0.02, steel, 8.8, 1.96, 5.85);
-  k.box(root, 0.02, 1.42, 0.02, steel, 8.37, 1.25, 5.85);
-  k.cyl(root, 0.012, 0.012, 0.36, steel, 9.24, 1.9, 6.2).rotation.x = Math.PI / 2;
-  k.cyl(root, 0.07, 0.05, 0.03, steel, 9.24, 2.05, 6.05);
-  // Wood bath mat (wood balancing water) and a towel rail on the hall wall.
-  for (let i = 0; i < 6; i++)
-    k.box(root, 0.6, 0.02, 0.05, darkWood, 7.95, 0.012, 5.48 + i * 0.075);
-  const rail = k.cyl(root, 0.012, 0.012, 0.66, steel, 8.0, 1.15, 4.37);
-  rail.rotation.z = Math.PI / 2;
-  const towel = k.std(0x9a7458, { roughness: 1 });
-  k.box(root, 0.5, 0.56, 0.03, towel, 8.0, 0.88, 4.4);
-  k.box(root, 0.5, 0.18, 0.03, towel, 8.0, 1.07, 4.36);
-  // Toilet on the far east wall, out of the door's line of sight.
-  k.box(root, 0.2, 0.38, 0.46, ceramic, 9.19, 0.6, 4.76);
-  k.cyl(root, 0.2, 0.16, 0.4, ceramic, 8.92, 0.2, 4.76);
-  k.cyl(root, 0.21, 0.21, 0.025, ceramic, 8.92, 0.415, 4.76);
-  // Vanity: wood cabinet, stone top, ceramic basin.
-  k.box(root, 0.86, 0.7, 0.48, darkWood, 6.15, 0.47, 6.34);
-  k.box(root, 0.9, 0.035, 0.52, counterStone, 6.15, 0.84, 6.33);
-  k.cyl(root, 0.2, 0.15, 0.1, ceramic, 6.15, 0.9, 6.3);
-  k.cyl(root, 0.17, 0.17, 0.004, k.std(0x0d1013, { roughness: 0.2 }), 6.15, 0.952, 6.3);
-  k.cyl(root, 0.012, 0.016, 0.22, steel, 6.15, 0.97, 6.52);
-  // Two items on the vanity, kept clear otherwise.
-  k.cyl(root, 0.03, 0.03, 0.16, k.std(0x2f5a52, { roughness: 0.3 }), 6.48, 0.94, 6.45);
-  k.cyl(root, 0.035, 0.035, 0.08, k.std(0xcfc7b8), 5.84, 0.9, 6.46);
+  if (!bathModel) {
+  // v3 screen and shower
+    const screen = k.plane(root, 0.86, 1.42, k.std(0xbfe8ff, {
+      transparent: true, opacity: 0.16, roughness: 0.04, metalness: 0.1, depthWrite: false,
+    }), 8.8, 1.25, 5.85);
+    screen.userData.noPick = true;
+    k.box(root, 0.88, 0.02, 0.02, steel, 8.8, 1.96, 5.85);
+    k.box(root, 0.02, 1.42, 0.02, steel, 8.37, 1.25, 5.85);
+    k.cyl(root, 0.012, 0.012, 0.36, steel, 9.24, 1.9, 6.2).rotation.x = Math.PI / 2;
+    k.cyl(root, 0.07, 0.05, 0.03, steel, 9.24, 2.05, 6.05);
+  }
+  if (!bathModel) {
+  // v3 mat, towel, toilet, vanity
+    // Wood bath mat (wood balancing water) and a towel rail on the hall wall.
+    for (let i = 0; i < 6; i++)
+      k.box(root, 0.6, 0.02, 0.05, darkWood, 7.95, 0.012, 5.48 + i * 0.075);
+    const rail = k.cyl(root, 0.012, 0.012, 0.66, steel, 8.0, 1.15, 4.37);
+    rail.rotation.z = Math.PI / 2;
+    const towel = k.std(0x9a7458, { roughness: 1 });
+    k.box(root, 0.5, 0.56, 0.03, towel, 8.0, 0.88, 4.4);
+    k.box(root, 0.5, 0.18, 0.03, towel, 8.0, 1.07, 4.36);
+    // Toilet on the far east wall, out of the door's line of sight.
+    k.box(root, 0.2, 0.38, 0.46, ceramic, 9.19, 0.6, 4.76);
+    k.cyl(root, 0.2, 0.16, 0.4, ceramic, 8.92, 0.2, 4.76);
+    k.cyl(root, 0.21, 0.21, 0.025, ceramic, 8.92, 0.415, 4.76);
+    // Vanity: wood cabinet, stone top, ceramic basin.
+    k.box(root, 0.86, 0.7, 0.48, darkWood, 6.15, 0.47, 6.34);
+    k.box(root, 0.9, 0.035, 0.52, counterStone, 6.15, 0.84, 6.33);
+    k.cyl(root, 0.2, 0.15, 0.1, ceramic, 6.15, 0.9, 6.3);
+    k.cyl(root, 0.17, 0.17, 0.004, k.std(0x0d1013, { roughness: 0.2 }), 6.15, 0.952, 6.3);
+    k.cyl(root, 0.012, 0.016, 0.22, steel, 6.15, 0.97, 6.52);
+    // Two items on the vanity, kept clear otherwise.
+    k.cyl(root, 0.03, 0.03, 0.16, k.std(0x2f5a52, { roughness: 0.3 }), 6.48, 0.94, 6.45);
+    k.cyl(root, 0.035, 0.035, 0.08, k.std(0xcfc7b8), 5.84, 0.9, 6.46);
+  }
   // Plant on the floor by the vanity.
   k.cyl(root, 0.11, 0.09, 0.24, terracotta, 5.58, 0.12, 6.42);
   for (let i = 0; i < 10; i++) {
@@ -698,7 +717,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // The mirror: the apartment's one mirror, with a glowing UI overlay.
   const mirrorGroup = new Group();
   root.add(mirrorGroup);
-  k.box(mirrorGroup, 0.78, 0.96, 0.025, k.metal, 6.15, 1.62, 6.588);
+  if (!bathModel) k.box(mirrorGroup, 0.78, 0.96, 0.025, k.metal, 6.15, 1.62, 6.588);
+  adoptFrom(bathModel, mirrorGroup, "bath_mirror");
   k.plane(mirrorGroup, 0.72, 0.9, k.std(0x0b1116, { metalness: 0.9, roughness: 0.06 }), 6.15, 1.62, 6.574).rotation.y = Math.PI;
   const mirrorUi = k.canvasTexture(mirrorPainter, 512, 640); // capped per tier
   const ui = k.plane(mirrorGroup, 0.72, 0.9, k.basic({
@@ -707,11 +727,14 @@ export function buildApartment(k: Kit): ApartmentHandle {
   ui.rotation.y = Math.PI;
   ui.userData.noPick = true;
   k.register(mirrorGroup, "mirror");
+  adoptFrom(bathModel, root, "bath_main");
+  adoptFrom(bathModel, root, "bath_glass", true);
   // Cyan LED strips: under the mirror and along the ceiling cove.
   const cyan = k.basic({ color: 0x46e6ff });
   k.box(root, 0.7, 0.01, 0.015, cyan, 6.15, 1.155, 6.585);
   k.box(root, 3.85, 0.02, 0.02, cyan, 7.35, 3.22, 6.585);
-  k.box(root, 0.86, 0.012, 0.012, cyan, 6.15, 0.11, 6.1);
+  // Under-vanity strip: below the wall-hung v4 cabinet, or at the v3 plinth.
+  k.box(root, 0.86, 0.012, 0.012, cyan, 6.15, bathModel ? 0.41 : 0.11, 6.1);
   const cove = k.plane(root, 3.9, 0.7, k.basic({
     map: k.glowMap, color: 0x46e6ff, transparent: true, opacity: 0.28,
     depthWrite: false, blending: AdditiveBlending,
