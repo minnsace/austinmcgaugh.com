@@ -534,7 +534,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }
   const shade = new ConeGeometry(0.16, 0.2, 20, 1, true);
   k.disposables.push(shade);
-  for (const x of [3.97, 4.53]) {
+  // Pendants: the v4 lamps set (room.ts) when it loaded, else v3.
+  for (const x of k.models.lamps ? [] : [3.97, 4.53]) {
     k.cyl(barGroup, 0.006, 0.006, 1.2, k.metal, x, 2.7, 0.61);
     const s = new Mesh(shade, k.std(0x14171b, { metalness: 0.7, roughness: 0.35, side: 2 }));
     s.position.set(x, 2.02, 0.61);
@@ -613,10 +614,14 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
-  const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
-  k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.1);
-  k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -1.805);
-  for (const x of [6.82, 6.92]) k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
+  // v4: the modeled walnut wardrobe (plinth, shadow-gap doors, pulls); v3 otherwise.
+  if (k.models.wardrobe) root.add(k.models.wardrobe);
+  else {
+    const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
+    k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.1);
+    k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -1.805);
+    for (const x of [6.82, 6.92]) k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
+  }
   // Rug under the foot of the bed.
   const bedRug = k.plane(root, 2.6, 1.9, k.std(0x5d5868, { map: k.rugMap }), 7.75, 0.006, -0.29);
   bedRug.rotation.x = -Math.PI / 2;

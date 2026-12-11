@@ -382,7 +382,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -1124,14 +1124,18 @@ export async function startRoom(
   // v4: side table, cup, coffee table and its clutter, and the dumbbells.
   adoptModel("living", lounge, "living_main");
   // Floor lamp, desk shade and three suspended Edison bulbs; only two real practical lights.
-  cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
-  cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);
+  const lampsModel = models.sets.lamps;
+  if (lampsModel) lounge.add(lampsModel); // v4: floor lamp, Edison and kitchen pendants
+  if (!lampsModel) {
+    cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
+    cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);
+  }
   const warmGlow = std(0xffd49a, {
     emissive: 0xffae4f,
     emissiveIntensity: 2.3,
     roughness: 0.8,
   });
-  cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
+  if (!lampsModel) cyl(lounge, 0.14, 0.29, 0.32, warmGlow, 1.7, 1.77, 2.35);
   cyl(
     v3Setup,
     0.08,
@@ -1142,7 +1146,7 @@ export async function startRoom(
     1.23,
     -2.06,
   );
-  for (const [x, z, drop] of [
+  for (const [x, z, drop] of lampsModel ? [] : [
     [-0.7, 1.7, 0.5],
     [0.15, 2.45, 0.75],
     [1.0, 0.5, 0.38],
