@@ -91,11 +91,18 @@ def pillow(col, name, w, h, t, at, rot=(0.0, 0.0, 0.0), cuts=10, mat=None, seed=
 
 
 def drape(col, name, w, d, at, colliders, frames=45, segs=(36, 36), thickness=0.006, mat=None,
-          rot_y=0.0, mass=0.25, bend=0.6, pin_ground=None):
+          rot_y=0.0, mass=0.25, bend=0.6, pin_ground=None, rumple=0.0, seed=7):
     """Cloth-simulated drape: a w (x) by d (z) sheet released at three.js `at` onto colliders."""
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=segs[0], y_segments=segs[1], size=0.5)
     bmesh.ops.scale(bm, vec=(w, d, 1), verts=bm.verts)
+    if rumple:
+        # Pre-crumple the sheet so it lands in folds, as real bedding does.
+        from mathutils import Vector, noise
+        off = Vector((seed * 3.1, seed * 1.7, 0))
+        for v in bm.verts:
+            v.co.z += rumple * noise.noise(v.co * 6.0 + off)
+            v.co.x += 0.3 * rumple * noise.noise(v.co * 4.0 + off + Vector((5, 0, 0)))
     ob = _mesh_obj(name, bm, col)
     ob.location = T(*at)
     ob.rotation_euler = (0, 0, rot_y)

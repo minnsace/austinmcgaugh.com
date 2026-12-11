@@ -96,6 +96,8 @@ for (const [name, v] of Object.entries(VIEWS)) {
     await page.evaluate((id) => document.getElementById("room-stage").dispatchEvent(new CustomEvent("room-test-focus", { detail: id })), v.focus);
     await page.waitForTimeout(2500);
   }
+  // Clear any hover a stray OS cursor over the headed window may have caused.
+  await page.evaluate(() => document.getElementById("room-canvas").dispatchEvent(new PointerEvent("pointerleave")));
   await page.waitForTimeout(perf ? 6000 : 3500);
   const shot = path.join(outDir, `${name}.png`);
   await page.screenshot({ path: shot });

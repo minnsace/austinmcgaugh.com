@@ -42,6 +42,7 @@ def clear_collection(name: str) -> bpy.types.Collection:
         col = bpy.data.collections.new(name)
     if col.name not in sc.collection.children:
         sc.collection.children.link(col)
+    col.hide_render = False
     return col
 
 
@@ -108,6 +109,30 @@ def cyl(col, name, r_top, r_bot, h, at, segs=32, bevel=0.002, mat=None, axis="Y"
     return ob
 
 
+def lathe(col, name, profile, at, segs=32, mat=None, levels=1):
+    """Surface of revolution about the vertical axis. profile: [(radius, height)] bottom to top."""
+    bm = bmesh.new()
+    rings = []
+    for r, h in profile:
+        ring = [bm.verts.new((r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs), h))
+                for i in range(segs)]
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(segs):
+            bm.faces.new((a[i], a[(i + 1) % segs], b[(i + 1) % segs], b[i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bm.normal_update()
+    ob = _mesh_obj(name, bm, col)
+    ob.location = T(*at)
+    if levels:
+        subsurf(ob, levels)
+    shade_smooth(ob, 60)
+    if mat:
+        ob.data.materials.append(mat)
+    return ob
+
+
 def shade_smooth(ob, angle_deg=35):
     for p in ob.data.polygons:
         p.use_smooth = True
@@ -122,6 +147,12 @@ def subsurf(ob, levels=2):
     m.levels = levels
     m.render_levels = levels
     return m
+
+
+def decimate(ob, ratio):
+    d = ob.modifiers.new("decimate", "DECIMATE")
+    d.ratio = ratio
+    return ob
 
 
 def apply_all(ob):
@@ -306,7 +337,7 @@ def material(name, kind, base, base2=None, rough=(0.5, 0.7), metal=0.0, bump=0.3
     return mat
 
 
-def flat(name, color, rough=0.5, metal=0.0, emit=None, emit_strength=0.0, alpha=1.0):
+def flat(name, color, rough=0.5, metal=0.0, emit=None, emit_strength=0.0, alpha=1.0, double_sided=False):
     """Factor-only material for named hook meshes (screens, shades, glass)."""
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -317,6 +348,8 @@ def flat(name, color, rough=0.5, metal=0.0, emit=None, emit_strength=0.0, alpha=
     if emit:
         _inp(b, "Emission Color").default_value = hexcol(emit)
         _inp(b, "Emission Strength").default_value = emit_strength
+    if double_sided:
+        mat["double_sided"] = True
     if alpha < 1:
         _inp(b, "Alpha").default_value = alpha
         try:
@@ -463,11 +496,15 @@ def bake_set(ob, name, size=1024, orm_size=None, ao_strength=0.7, ao_samples=48,
     rough.pixels.foreach_get(r)
     metal.pixels.foreach_get(m)
     k0, k1 = 1 - ao_strength, ao_strength
+    # The EMIT bake writes scene-linear values into the byte image unconverted;
+    # encode to sRGB (the image's colour space) after applying AO in linear.
+    def enc(c):
+        return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
     for i in range(0, n, 4):
         f = k0 + k1 * a[i]
-        px[i] *= f
-        px[i + 1] *= f
-        px[i + 2] *= f
+        px[i] = enc(px[i] * f)
+        px[i + 1] = enc(px[i + 1] * f)
+        px[i + 2] = enc(px[i + 2] * f)
     base.pixels.foreach_set(px)
     base.pack()
     o = array("f", [1.0]) * n
@@ -606,3 +643,17 @@ def hide_others(keep_collections):
     """Exclude every top-level collection not named in keep_collections from render."""
     for c in bpy.context.scene.collection.children:
         c.hide_render = c.name not in keep_collections
+
+
+def finish(name, parts, hooks=(), size=1024, orm_size=None, ao_strength=0.7, margin=0.004, sheen=0.0):
+    """Join `parts` into one baked atlas mesh, then export it plus the `hooks` (named,
+    unbaked meshes the room code drives: screens, glowing shades, glass)."""
+    ob = join(list(parts), name)
+    unwrap(ob, margin=margin)
+    bake_set(ob, name, size=size, orm_size=orm_size, ao_strength=ao_strength, sheen=sheen)
+    for h in hooks:
+        apply_all(h)
+    tris = tri_count([ob, *hooks])
+    path, nbytes = export_glb([ob, *hooks], f"{name}.glb")
+    print(f"{name}: {tris} tris, raw {nbytes} bytes -> {path}")
+    return ob, tris, nbytes

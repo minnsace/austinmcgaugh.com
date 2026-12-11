@@ -45,6 +45,8 @@ export interface Kit {
   rugMap: any;
   masonry: any;
   woodMap: any;
+  /** v4 modeled sets that loaded (room-models.ts); a missing set keeps its v3 build. */
+  models: Partial<Record<string, Group>>;
 }
 
 export interface ApartmentHandle {
@@ -524,37 +526,41 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // ---- Bedroom: lamplight only ----------------------------------------------
   const bedGroup = new Group();
   root.add(bedGroup);
-  const bedFrame = darkWood;
-  // Headboard on the solid east wall: command position, door seen diagonally.
-  const headboard = k.box(bedGroup, 0.08, 1.05, 1.86, k.std(0x2f2522, { map: k.woodMap, roughness: 0.6 }), 9.25, 0.62, -0.29);
-  headboard.userData.headboard = true;
-  k.box(bedGroup, 2.02, 0.2, 1.76, bedFrame, 8.2, 0.2, -0.29);
-  for (const [x, z] of [[7.24, -1.1], [7.24, 0.52], [9.16, -1.1], [9.16, 0.52]] as const)
-    k.box(bedGroup, 0.07, 0.1, 0.07, bedFrame, x, 0.05, z);
-  const bedding = k.std(0x1d2531, { roughness: 1 });
-  bedding.userData.upholstery = true;
-  k.box(bedGroup, 1.96, 0.2, 1.62, k.std(0x2c3138, { roughness: 1 }), 8.2, 0.4, -0.29);
-  k.box(bedGroup, 1.46, 0.09, 1.7, bedding, 7.95, 0.52, -0.29);
-  const pillowMat = k.std(0x565c66, { roughness: 1 });
-  pillowMat.userData.upholstery = true;
-  for (const z of [-0.66, 0.08]) {
-    const pillow = k.box(bedGroup, 0.36, 0.13, 0.62, pillowMat, 8.92, 0.58, z);
-    pillow.rotation.z = 0.16;
+  // v4: the modeled bed set (frame, bedding, nightstands, lamp); v3 build otherwise.
+  if (k.models.bed) bedGroup.add(k.models.bed);
+  else {
+    const bedFrame = darkWood;
+    // Headboard on the solid east wall: command position, door seen diagonally.
+    const headboard = k.box(bedGroup, 0.08, 1.05, 1.86, k.std(0x2f2522, { map: k.woodMap, roughness: 0.6 }), 9.25, 0.62, -0.29);
+    headboard.userData.headboard = true;
+    k.box(bedGroup, 2.02, 0.2, 1.76, bedFrame, 8.2, 0.2, -0.29);
+    for (const [x, z] of [[7.24, -1.1], [7.24, 0.52], [9.16, -1.1], [9.16, 0.52]] as const)
+      k.box(bedGroup, 0.07, 0.1, 0.07, bedFrame, x, 0.05, z);
+    const bedding = k.std(0x1d2531, { roughness: 1 });
+    bedding.userData.upholstery = true;
+    k.box(bedGroup, 1.96, 0.2, 1.62, k.std(0x2c3138, { roughness: 1 }), 8.2, 0.4, -0.29);
+    k.box(bedGroup, 1.46, 0.09, 1.7, bedding, 7.95, 0.52, -0.29);
+    const pillowMat = k.std(0x565c66, { roughness: 1 });
+    pillowMat.userData.upholstery = true;
+    for (const z of [-0.66, 0.08]) {
+      const pillow = k.box(bedGroup, 0.36, 0.13, 0.62, pillowMat, 8.92, 0.58, z);
+      pillow.rotation.z = 0.16;
+    }
+    // Folded throw across the foot (warm earth tone against the dark bedding).
+    const throwMat = k.std(0x5e2e1c, { roughness: 1 });
+    throwMat.userData.upholstery = true;
+    k.box(bedGroup, 0.42, 0.06, 1.72, throwMat, 7.55, 0.6, -0.29);
+    // Nightstands; one warm lamp on the door side.
+    for (const z of [-1.43, 0.85]) {
+      k.box(root, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
+      k.box(root, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
+      k.box(root, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
+    }
+    k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
+    k.cyl(root, 0.06, 0.08, 0.2, k.std(0xb07a4f, { roughness: 0.4 }), 9.05, 0.62, 0.85);
+    k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
   }
-  // Folded throw across the foot (warm earth tone against the dark bedding).
-  const throwMat = k.std(0x5e2e1c, { roughness: 1 });
-  throwMat.userData.upholstery = true;
-  k.box(bedGroup, 0.42, 0.06, 1.72, throwMat, 7.55, 0.6, -0.29);
   k.register(bedGroup, "bed");
-  // Nightstands; one warm lamp on the door side.
-  for (const z of [-1.43, 0.85]) {
-    k.box(root, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
-    k.box(root, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
-    k.box(root, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
-  }
-  k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
-  k.cyl(root, 0.06, 0.08, 0.2, k.std(0xb07a4f, { roughness: 0.4 }), 9.05, 0.62, 0.85);
-  k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
   k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.

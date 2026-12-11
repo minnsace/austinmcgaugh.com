@@ -93,6 +93,8 @@ class _Writer:
         if key in self.mat_index:
             return self.mat_index[key]
         m = {"name": key, "pbrMetallicRoughness": {}}
+        if mat is not None and mat.get("double_sided"):
+            m["doubleSided"] = True
         b = _principled(mat)
         pbr = m["pbrMetallicRoughness"]
         if b is not None:

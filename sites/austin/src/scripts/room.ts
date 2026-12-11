@@ -381,7 +381,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -1572,6 +1572,7 @@ export async function startRoom(
     rugMap,
     masonry,
     woodMap,
+    models: models.sets,
   });
 
   // ---- Stage 2: exterior, rain, and water on the glass ----
