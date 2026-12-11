@@ -668,15 +668,87 @@ def hide_others(keep_collections):
         c.hide_render = c.name not in keep_collections
 
 
-def finish(name, parts, hooks=(), size=1024, orm_size=None, ao_strength=0.7, margin=0.004, sheen=0.0):
+def _split_groups(ob, name, groups):
+    """Separate a baked atlas mesh into one object per group tag (vertex groups
+    'grp_<g>'), named '<name>_<g>'. All pieces keep the shared atlas material."""
+    out = []
+    for g in groups:
+        vg = ob.vertex_groups.get("grp_" + g)
+        if vg is None:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="DESELECT")
+        ob.vertex_groups.active_index = vg.index
+        bpy.ops.object.vertex_group_select()
+        bpy.ops.mesh.separate(type="SELECTED")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        piece = next(o for o in bpy.context.selected_objects if o is not ob)
+        piece.name = piece.data.name = f"{name}_{g}"
+        piece.vertex_groups.clear()
+        out.append(piece)
+    if len(ob.data.polygons):
+        ob.vertex_groups.clear()
+        out.append(ob)
+    else:
+        bpy.data.objects.remove(ob, do_unlink=True)
+    return out
+
+
+def tube(col, name, points, radius, mat=None, segs=12, smooth=True):
+    """A round tube along three.js `points` (a poly-bezier through them), as a mesh."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    cu.bevel_resolution = max(1, segs // 4 - 1)
+    cu.use_fill_caps = True
+    cu.resolution_u = 8
+    sp = cu.splines.new("BEZIER" if smooth else "POLY")
+    if smooth:
+        sp.bezier_points.add(len(points) - 1)
+        for bp, p in zip(sp.bezier_points, points):
+            bp.co = T(*p)
+            bp.handle_left_type = bp.handle_right_type = "AUTO"
+    else:
+        sp.points.add(len(points) - 1)
+        for pt, p in zip(sp.points, points):
+            pt.co = (*T(*p), 1.0)
+    cob = bpy.data.objects.new(name + "_crv", cu)
+    col.objects.link(cob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(cob.evaluated_get(dg), depsgraph=dg)
+    bpy.data.objects.remove(cob, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    ob = bpy.data.objects.new(name, me)
+    col.objects.link(ob)
+    shade_smooth(ob, 50)
+    if mat:
+        ob.data.materials.append(mat)
+    return ob
+
+
+def finish(name, parts, hooks=(), size=1024, orm_size=None, ao_strength=0.7, margin=0.004, sheen=0.0,
+           groups=None):
     """Join `parts` into one baked atlas mesh, then export it plus the `hooks` (named,
-    unbaked meshes the room code drives: screens, glowing shades, glass)."""
-    ob = join(list(parts), name)
+    unbaked meshes the room code drives: screens, glowing shades, glass).
+
+    groups: optional {part object name: tag}. The baked mesh is split back into one
+    object per tag ('<name>_<tag>') so the room can hand each to its own hotspot."""
+    parts = list(parts)
+    if groups:
+        for o in parts:
+            apply_all(o)
+            vg = o.vertex_groups.new(name="grp_" + groups.get(o.name, "misc"))
+            vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+    ob = join(parts, name)
     unwrap(ob, margin=margin)
     bake_set(ob, name, size=size, orm_size=orm_size, ao_strength=ao_strength, sheen=sheen)
+    pieces = _split_groups(ob, name, sorted(set(groups.values()) | {"misc"})) if groups else [ob]
     for h in hooks:
         apply_all(h)
-    tris = tri_count([ob, *hooks])
-    path, nbytes = export_glb([ob, *hooks], f"{name}.glb")
+    tris = tri_count([*pieces, *hooks])
+    path, nbytes = export_glb([*pieces, *hooks], f"{name}.glb")
     print(f"{name}: {tris} tris, raw {nbytes} bytes -> {path}")
-    return ob, tris, nbytes
+    return pieces, tris, nbytes

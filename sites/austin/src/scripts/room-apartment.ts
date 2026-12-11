@@ -4,6 +4,7 @@ import {
   ConeGeometry,
   Group,
   Mesh,
+  Object3D,
   PointLight,
   RepeatWrapping,
   TorusGeometry,
@@ -327,13 +328,33 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // ---- Kitchen ---------------------------------------------------------------
   const kitchenGroup = new Group();
   root.add(kitchenGroup);
+  // v4: the modeled kitchen arrives as one baked atlas split into kitchen_fridge,
+  // kitchen_counter, kitchen_stove and kitchen_bar, plus small unbaked hooks; each
+  // piece moves into the group that carries its hotspot. Without it, the v3
+  // primitives below build instead. Herbs, pendants, the fridge screen and the
+  // glow decals stay code-side either way.
+  const kitchenModel = k.models.kitchen;
+  const adopt = (group: Group, prefix: string, noPick = false) => {
+    if (!kitchenModel) return;
+    const found: Mesh[] = [];
+    kitchenModel.traverse((o: Object3D) => {
+      if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+    });
+    for (const o of found) {
+      if (noPick) o.userData.noPick = true;
+      group.attach(o);
+    }
+  };
   // Fridge at the west end of the north run, beside the wide doorway.
   const fridgeGroup = new Group();
   root.add(fridgeGroup);
-  k.box(fridgeGroup, 0.74, 1.95, 0.68, steel, 3.23, 0.975, -2.04);
-  k.box(fridgeGroup, 0.72, 0.012, 0.01, blackGlass, 3.23, 1.24, -1.699);
-  for (const [y, hh] of [[1.6, 0.5], [0.78, 0.6]] as const)
-    k.box(fridgeGroup, 0.025, hh, 0.04, k.metal, 2.93, y, -1.68);
+  if (!kitchenModel) {
+  // v3 fridge body, door line and handles
+    k.box(fridgeGroup, 0.74, 1.95, 0.68, steel, 3.23, 0.975, -2.04);
+    k.box(fridgeGroup, 0.72, 0.012, 0.01, blackGlass, 3.23, 1.24, -1.699);
+    for (const [y, hh] of [[1.6, 0.5], [0.78, 0.6]] as const)
+      k.box(fridgeGroup, 0.025, hh, 0.04, k.metal, 2.93, y, -1.68);
+  }
   const fridgeScreenMap = k.canvasTexture(
     (c, w, h) => {
       c.fillStyle = "#06121a";
@@ -361,45 +382,49 @@ export function buildApartment(k: Kit): ApartmentHandle {
     260,
   );
   k.plane(fridgeGroup, 0.24, 0.31, k.basic({ map: fridgeScreenMap, color: 0xd8f6ff }), 3.28, 1.45, -1.698);
+  adopt(fridgeGroup, "kitchen_fridge");
   k.register(fridgeGroup, "fridge");
 
   const counterGroup = new Group();
   root.add(counterGroup);
-  // North run: base cabinets, stone top, sink, wall cabinets, LED strip.
-  k.box(counterGroup, 2.66, 0.84, 0.6, cabinet, 4.96, 0.47, -2.1);
-  k.box(counterGroup, 2.66, 0.08, 0.56, k.std(0x0c0d10), 4.96, 0.04, -2.13);
-  for (let i = 0; i < 4; i++) {
-    const x = 3.95 + i * 0.66;
-    k.box(counterGroup, 0.006, 0.72, 0.01, k.std(0x0b0c0f), x + 0.33, 0.5, -1.795);
-    k.box(counterGroup, 0.22, 0.018, 0.025, steel, x, 0.8, -1.785);
+  if (!kitchenModel) {
+  // v3 north run, sink, tap, mug, kettle, board
+    // North run: base cabinets, stone top, sink, wall cabinets, LED strip.
+    k.box(counterGroup, 2.66, 0.84, 0.6, cabinet, 4.96, 0.47, -2.1);
+    k.box(counterGroup, 2.66, 0.08, 0.56, k.std(0x0c0d10), 4.96, 0.04, -2.13);
+    for (let i = 0; i < 4; i++) {
+      const x = 3.95 + i * 0.66;
+      k.box(counterGroup, 0.006, 0.72, 0.01, k.std(0x0b0c0f), x + 0.33, 0.5, -1.795);
+      k.box(counterGroup, 0.22, 0.018, 0.025, steel, x, 0.8, -1.785);
+    }
+    k.box(counterGroup, 2.68, 0.04, 0.64, counterStone, 4.96, 0.9, -2.08);
+    // Sink: brushed steel basin set into the stone, tap and a mug beside it.
+    k.box(counterGroup, 0.56, 0.006, 0.4, k.std(0x2a2f35, { metalness: 0.8, roughness: 0.3 }), 4.45, 0.922, -2.06);
+    k.box(counterGroup, 0.5, 0.006, 0.34, k.std(0x0d1013, { metalness: 0.6, roughness: 0.2 }), 4.45, 0.925, -2.06);
+    k.cyl(counterGroup, 0.016, 0.02, 0.32, steel, 4.45, 1.08, -2.3);
+    const spout = k.cyl(counterGroup, 0.012, 0.012, 0.2, steel, 4.45, 1.23, -2.21);
+    spout.rotation.x = Math.PI / 2;
+    const mugMat = k.std(0xc9bda6, { roughness: 0.45 });
+    k.cyl(counterGroup, 0.04, 0.036, 0.09, mugMat, 4.86, 0.965, -1.94);
+    k.cyl(counterGroup, 0.033, 0.033, 0.002, k.std(0x24110b), 4.86, 1.009, -1.94);
+    const mugHandleGeo = new TorusGeometry(0.026, 0.006, 6, 12);
+    k.disposables.push(mugHandleGeo);
+    const mugHandle = new Mesh(mugHandleGeo, mugMat);
+    mugHandle.position.set(4.905, 0.965, -1.94);
+    counterGroup.add(mugHandle);
+    // Kettle in the corner, cutting board and herbs (wood element) at the west end.
+    k.cyl(counterGroup, 0.065, 0.085, 0.19, steel, 5.95, 1.015, -2.12);
+    k.ball(counterGroup, 0.018, k.metal, 5.95, 1.12, -2.12);
+    const kettleSpout = k.cyl(counterGroup, 0.012, 0.022, 0.12, steel, 5.88, 1.05, -2.04);
+    kettleSpout.rotation.x = 0.9;
+    const kettleHandleGeo = new TorusGeometry(0.06, 0.01, 6, 14, Math.PI);
+    k.disposables.push(kettleHandleGeo);
+    const kettleHandle = new Mesh(kettleHandleGeo, k.metal);
+    kettleHandle.position.set(5.95, 1.11, -2.12);
+    counterGroup.add(kettleHandle);
+    const board = k.box(counterGroup, 0.42, 0.022, 0.28, darkWood, 5.15, 0.931, -2.05);
+    board.rotation.y = 0.12;
   }
-  k.box(counterGroup, 2.68, 0.04, 0.64, counterStone, 4.96, 0.9, -2.08);
-  // Sink: brushed steel basin set into the stone, tap and a mug beside it.
-  k.box(counterGroup, 0.56, 0.006, 0.4, k.std(0x2a2f35, { metalness: 0.8, roughness: 0.3 }), 4.45, 0.922, -2.06);
-  k.box(counterGroup, 0.5, 0.006, 0.34, k.std(0x0d1013, { metalness: 0.6, roughness: 0.2 }), 4.45, 0.925, -2.06);
-  k.cyl(counterGroup, 0.016, 0.02, 0.32, steel, 4.45, 1.08, -2.3);
-  const spout = k.cyl(counterGroup, 0.012, 0.012, 0.2, steel, 4.45, 1.23, -2.21);
-  spout.rotation.x = Math.PI / 2;
-  const mugMat = k.std(0xc9bda6, { roughness: 0.45 });
-  k.cyl(counterGroup, 0.04, 0.036, 0.09, mugMat, 4.86, 0.965, -1.94);
-  k.cyl(counterGroup, 0.033, 0.033, 0.002, k.std(0x24110b), 4.86, 1.009, -1.94);
-  const mugHandleGeo = new TorusGeometry(0.026, 0.006, 6, 12);
-  k.disposables.push(mugHandleGeo);
-  const mugHandle = new Mesh(mugHandleGeo, mugMat);
-  mugHandle.position.set(4.905, 0.965, -1.94);
-  counterGroup.add(mugHandle);
-  // Kettle in the corner, cutting board and herbs (wood element) at the west end.
-  k.cyl(counterGroup, 0.065, 0.085, 0.19, steel, 5.95, 1.015, -2.12);
-  k.ball(counterGroup, 0.018, k.metal, 5.95, 1.12, -2.12);
-  const kettleSpout = k.cyl(counterGroup, 0.012, 0.022, 0.12, steel, 5.88, 1.05, -2.04);
-  kettleSpout.rotation.x = 0.9;
-  const kettleHandleGeo = new TorusGeometry(0.06, 0.01, 6, 14, Math.PI);
-  k.disposables.push(kettleHandleGeo);
-  const kettleHandle = new Mesh(kettleHandleGeo, k.metal);
-  kettleHandle.position.set(5.95, 1.11, -2.12);
-  counterGroup.add(kettleHandle);
-  const board = k.box(counterGroup, 0.42, 0.022, 0.28, darkWood, 5.15, 0.931, -2.05);
-  board.rotation.y = 0.12;
   const terracotta = k.std(0x9b5d3b, { roughness: 0.85 });
   const herb = k.std(0x4f7a3c);
   for (const [i, x] of [3.82, 3.98, 4.12].entries()) {
@@ -409,12 +434,17 @@ export function buildApartment(k: Kit): ApartmentHandle {
       leaf.scale.set(0.7, 1.2, 0.7);
     }
   }
-  // Wall cabinets and under-cabinet light strip (emissive task light).
-  k.box(counterGroup, 2.66, 0.72, 0.34, cabinet, 4.96, 1.83, -2.23);
-  for (let i = 0; i < 4; i++)
-    k.box(counterGroup, 0.2, 0.016, 0.02, steel, 3.95 + i * 0.66, 1.52, -2.055);
-  const strip = k.box(counterGroup, 2.6, 0.012, 0.03, k.basic({ color: 0xffd6a0 }), 4.96, 1.462, -2.1);
-  strip.userData.noPick = true;
+  if (!kitchenModel) {
+  // v3 wall cabinets and strip
+    // Wall cabinets and under-cabinet light strip (emissive task light).
+    k.box(counterGroup, 2.66, 0.72, 0.34, cabinet, 4.96, 1.83, -2.23);
+    for (let i = 0; i < 4; i++)
+      k.box(counterGroup, 0.2, 0.016, 0.02, steel, 3.95 + i * 0.66, 1.52, -2.055);
+    const strip = k.box(counterGroup, 2.6, 0.012, 0.03, k.basic({ color: 0xffd6a0 }), 4.96, 1.462, -2.1);
+    strip.userData.noPick = true;
+  }
+  adopt(counterGroup, "kitchen_counter");
+  adopt(counterGroup, "kitchen_strip", true);
   decal(counterGroup, 4.96, 0.922, -2.12, 2.9, 0.9, 0xffb867, 0.32);
   k.register(counterGroup, "counter");
   // Cool cyan toe-kick strips: the sci-fi side against the warm task light.
@@ -423,67 +453,80 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.box(root, 0.012, 0.012, 2.4, kick, 5.69, 0.075, -0.53);
   decal(root, 4.96, 0.011, -1.6, 2.9, 0.6, 0x3fd7e8, 0.18);
   decal(root, 5.5, 0.011, -0.53, 0.6, 2.7, 0x3fd7e8, 0.16);
-  // East run: stove in command position (cook faces both kitchen openings).
-  k.box(kitchenGroup, 0.6, 0.84, 2.46, cabinet, 6.0, 0.47, -0.53);
-  k.box(kitchenGroup, 0.56, 0.08, 2.46, k.std(0x0c0d10), 6.03, 0.04, -0.53);
-  k.box(kitchenGroup, 0.64, 0.04, 2.48, counterStone, 5.98, 0.9, -0.53);
-  k.box(kitchenGroup, 0.6, 0.012, 0.62, blackGlass, 5.98, 0.926, -0.45);
-  const burnerGeo = new TorusGeometry(0.075, 0.006, 6, 24);
-  k.disposables.push(burnerGeo);
-  const burnerOff = k.std(0x2a2d33, { metalness: 0.5, roughness: 0.4 });
-  const burnerOn = k.std(0x3a120c, { emissive: 0xff4a1c, emissiveIntensity: 0.9 });
-  for (const [dx, dz, on] of [[-0.14, -0.17, false], [0.14, -0.17, false], [-0.14, 0.15, true], [0.14, 0.15, false]] as const) {
-    const ring = new Mesh(burnerGeo, on ? burnerOn : burnerOff);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(5.98 + dx, 0.934, -0.45 + dz);
-    kitchenGroup.add(ring);
+  if (!kitchenModel) {
+  // v3 east run, hob, oven, towel, hood
+    // East run: stove in command position (cook faces both kitchen openings).
+    k.box(kitchenGroup, 0.6, 0.84, 2.46, cabinet, 6.0, 0.47, -0.53);
+    k.box(kitchenGroup, 0.56, 0.08, 2.46, k.std(0x0c0d10), 6.03, 0.04, -0.53);
+    k.box(kitchenGroup, 0.64, 0.04, 2.48, counterStone, 5.98, 0.9, -0.53);
+    k.box(kitchenGroup, 0.6, 0.012, 0.62, blackGlass, 5.98, 0.926, -0.45);
+    const burnerGeo = new TorusGeometry(0.075, 0.006, 6, 24);
+    k.disposables.push(burnerGeo);
+    const burnerOff = k.std(0x2a2d33, { metalness: 0.5, roughness: 0.4 });
+    const burnerOn = k.std(0x3a120c, { emissive: 0xff4a1c, emissiveIntensity: 0.9 });
+    for (const [dx, dz, on] of [[-0.14, -0.17, false], [0.14, -0.17, false], [-0.14, 0.15, true], [0.14, 0.15, false]] as const) {
+      const ring = new Mesh(burnerGeo, on ? burnerOn : burnerOff);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(5.98 + dx, 0.934, -0.45 + dz);
+      kitchenGroup.add(ring);
+    }
+    k.box(kitchenGroup, 0.012, 0.5, 0.58, blackGlass, 5.694, 0.46, -0.45);
+    const ovenBar = k.cyl(kitchenGroup, 0.012, 0.012, 0.5, steel, 5.67, 0.74, -0.45);
+    ovenBar.rotation.x = Math.PI / 2;
+    // Dish towel over the oven bar (earth tone, textile contrast).
+    k.box(kitchenGroup, 0.012, 0.26, 0.18, k.std(0x8a5a3a, { roughness: 1 }), 5.662, 0.62, -0.32);
+    // Hood and steel flue over the stove.
+    k.box(kitchenGroup, 0.5, 0.14, 0.7, steel, 6.05, 1.95, -0.45);
+    k.box(kitchenGroup, 0.28, 1.25, 0.3, steel, 6.16, 2.67, -0.45);
+    k.box(kitchenGroup, 0.4, 0.008, 0.6, k.basic({ color: 0xffe1b8 }), 6.04, 1.876, -0.45);
   }
-  k.box(kitchenGroup, 0.012, 0.5, 0.58, blackGlass, 5.694, 0.46, -0.45);
-  const ovenBar = k.cyl(kitchenGroup, 0.012, 0.012, 0.5, steel, 5.67, 0.74, -0.45);
-  ovenBar.rotation.x = Math.PI / 2;
-  // Dish towel over the oven bar (earth tone, textile contrast).
-  k.box(kitchenGroup, 0.012, 0.26, 0.18, k.std(0x8a5a3a, { roughness: 1 }), 5.662, 0.62, -0.32);
-  // Hood and steel flue over the stove.
-  k.box(kitchenGroup, 0.5, 0.14, 0.7, steel, 6.05, 1.95, -0.45);
-  k.box(kitchenGroup, 0.28, 1.25, 0.3, steel, 6.16, 2.67, -0.45);
-  k.box(kitchenGroup, 0.4, 0.008, 0.6, k.basic({ color: 0xffe1b8 }), 6.04, 1.876, -0.45);
   decal(kitchenGroup, 5.98, 0.932, -0.45, 0.9, 0.9, 0xffc07a, 0.2);
   const stoveWash = k.plane(kitchenGroup, 1.4, 1.4, k.basic({
     map: k.glowMap, color: 0xffa95a, transparent: true, opacity: 0.1,
     depthWrite: false, blending: AdditiveBlending,
   }), 6.29, 1.45, -0.45);
-  // Open shelf on the east wall north of the hood: jars and plates.
-  k.box(kitchenGroup, 0.24, 0.03, 0.9, darkWood, 6.18, 1.62, -1.45);
-  for (const [i, z] of [-1.78, -1.62, -1.46].entries()) {
-    k.cyl(kitchenGroup, 0.045, 0.045, 0.14 + i * 0.03, k.std(0x9fb3b0, {
-      transparent: true, opacity: 0.55, roughness: 0.1,
-    }), 6.18, 1.71 + i * 0.015, z);
-    k.cyl(kitchenGroup, 0.047, 0.047, 0.02, darkWood, 6.18, 1.79 + i * 0.03, z);
-  }
-  for (const z of [-1.2, -1.14]) {
-    const plate = k.cyl(kitchenGroup, 0.13, 0.13, 0.015, ceramic, 6.24, 1.76, z, 24);
-    plate.rotation.z = Math.PI / 2 - 0.12;
+  if (!kitchenModel) {
+  // v3 open shelf
+    // Open shelf on the east wall north of the hood: jars and plates.
+    k.box(kitchenGroup, 0.24, 0.03, 0.9, darkWood, 6.18, 1.62, -1.45);
+    for (const [i, z] of [-1.78, -1.62, -1.46].entries()) {
+      k.cyl(kitchenGroup, 0.045, 0.045, 0.14 + i * 0.03, k.std(0x9fb3b0, {
+        transparent: true, opacity: 0.55, roughness: 0.1,
+      }), 6.18, 1.71 + i * 0.015, z);
+      k.cyl(kitchenGroup, 0.047, 0.047, 0.02, darkWood, 6.18, 1.79 + i * 0.03, z);
+    }
+    for (const z of [-1.2, -1.14]) {
+      const plate = k.cyl(kitchenGroup, 0.13, 0.13, 0.015, ceramic, 6.24, 1.76, z, 24);
+      plate.rotation.z = Math.PI / 2 - 0.12;
+    }
   }
   stoveWash.rotation.y = -Math.PI / 2;
+  adopt(kitchenGroup, "kitchen_stove");
+  adopt(kitchenGroup, "hob_ring", true);
+  adopt(kitchenGroup, "hood_light", true);
+  adopt(kitchenGroup, "jar_glass", true);
   // Breakfast counter, two stools, two pendants.
   const barGroup = new Group();
   root.add(barGroup);
-  k.box(barGroup, 1.2, 0.98, 0.3, darkWood, 4.25, 0.49, 0.46);
-  k.box(barGroup, 1.3, 0.05, 0.62, counterStone, 4.25, 1.005, 0.61);
-  for (const x of [3.97, 4.53]) {
-    k.cyl(barGroup, 0.17, 0.17, 0.055, k.leather, x, 0.75, 1.29);
-    k.cyl(barGroup, 0.022, 0.03, 0.72, k.metal, x, 0.37, 1.29);
-    k.cyl(barGroup, 0.15, 0.17, 0.02, k.metal, x, 0.01, 1.29);
-    const footrest = new Mesh(new TorusGeometry(0.13, 0.008, 6, 20), k.metal);
-    k.disposables.push(footrest.geometry);
-    footrest.rotation.x = Math.PI / 2;
-    footrest.position.set(x, 0.3, 1.29);
-    barGroup.add(footrest);
+  if (!kitchenModel) {
+  // v3 counter, stools, fruit bowl
+    k.box(barGroup, 1.2, 0.98, 0.3, darkWood, 4.25, 0.49, 0.46);
+    k.box(barGroup, 1.3, 0.05, 0.62, counterStone, 4.25, 1.005, 0.61);
+    for (const x of [3.97, 4.53]) {
+      k.cyl(barGroup, 0.17, 0.17, 0.055, k.leather, x, 0.75, 1.29);
+      k.cyl(barGroup, 0.022, 0.03, 0.72, k.metal, x, 0.37, 1.29);
+      k.cyl(barGroup, 0.15, 0.17, 0.02, k.metal, x, 0.01, 1.29);
+      const footrest = new Mesh(new TorusGeometry(0.13, 0.008, 6, 20), k.metal);
+      k.disposables.push(footrest.geometry);
+      footrest.rotation.x = Math.PI / 2;
+      footrest.position.set(x, 0.3, 1.29);
+      barGroup.add(footrest);
+    }
+    // Fruit bowl: wood bowl, a few fruits.
+    k.cyl(barGroup, 0.13, 0.075, 0.07, darkWood, 4.62, 1.065, 0.6);
+    for (const [dx, dz, c] of [[-0.04, 0.02, 0xd9822b], [0.05, -0.03, 0x9b2a22], [0.0, -0.05, 0x7a9a3a], [0.03, 0.06, 0xd9822b]] as const)
+      k.ball(barGroup, 0.042, k.std(c, { roughness: 0.5 }), 4.62 + dx, 1.12, 0.6 + dz);
   }
-  // Fruit bowl: wood bowl, a few fruits.
-  k.cyl(barGroup, 0.13, 0.075, 0.07, darkWood, 4.62, 1.065, 0.6);
-  for (const [dx, dz, c] of [[-0.04, 0.02, 0xd9822b], [0.05, -0.03, 0x9b2a22], [0.0, -0.05, 0x7a9a3a], [0.03, 0.06, 0xd9822b]] as const)
-    k.ball(barGroup, 0.042, k.std(c, { roughness: 0.5 }), 4.62 + dx, 1.12, 0.6 + dz);
   const shade = new ConeGeometry(0.16, 0.2, 20, 1, true);
   k.disposables.push(shade);
   for (const x of [3.97, 4.53]) {
@@ -494,6 +537,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     const bulb = k.ball(barGroup, 0.055, k.warmGlow, x, 1.92, 0.61);
     bulb.scale.y = 1.3;
   }
+  adopt(barGroup, "kitchen_bar");
   decal(barGroup, 4.25, 1.032, 0.61, 1.5, 0.9, 0xffb867, 0.3);
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
   k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 8)
