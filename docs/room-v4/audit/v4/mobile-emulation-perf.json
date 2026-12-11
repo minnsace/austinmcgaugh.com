@@ -1,0 +1,259 @@
+{
+  "base": "http://127.0.0.1:4321",
+  "mobile": true,
+  "perf": true,
+  "tier": "auto",
+  "results": {
+    "01-entry": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "0.000,1.700,3.650",
+        "yaw": "0.086",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "264.9"
+      },
+      "fps": 410.2,
+      "frameMsMedian": 2.2,
+      "frameMsP95": 3.8,
+      "frames": 2464,
+      "drawCalls": 110,
+      "trianglesDrawn": 208601,
+      "gpuTextureMiB": 60.8,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "02-living-brick": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "0.300,1.700,2.300",
+        "yaw": "0.043",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "399.3"
+      },
+      "fps": 370.2,
+      "frameMsMedian": 2.1,
+      "frameMsP95": 6.5,
+      "frames": 2224,
+      "drawCalls": 97,
+      "trianglesDrawn": 196757,
+      "gpuTextureMiB": 57.2,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "03-desk": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "-0.950,1.700,-0.500",
+        "yaw": "0.000",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "371.9"
+      },
+      "fps": 486.6,
+      "frameMsMedian": 1.9,
+      "frameMsP95": 3.2,
+      "frames": 2923,
+      "drawCalls": 64,
+      "trianglesDrawn": 120599,
+      "gpuTextureMiB": 49.4,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "04-kitchen": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "3.250,1.700,1.950",
+        "yaw": "-0.571",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "kitchen",
+        "fps": "387.2"
+      },
+      "fps": 319,
+      "frameMsMedian": 2.6,
+      "frameMsP95": 6.8,
+      "frames": 1916,
+      "drawCalls": 158,
+      "trianglesDrawn": 268163,
+      "gpuTextureMiB": 64.5,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "05-bedroom": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "6.950,1.700,1.900",
+        "yaw": "-0.611",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "bedroom",
+        "fps": "384.8"
+      },
+      "fps": 343.1,
+      "frameMsMedian": 2.7,
+      "frameMsP95": 6.3,
+      "frames": 2061,
+      "drawCalls": 123,
+      "trianglesDrawn": 150215,
+      "gpuTextureMiB": 58.3,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "06-bath-mirror": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "6.150,1.700,5.250",
+        "yaw": "-3.142",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "bathroom",
+        "walk": "arrived",
+        "fps": "423.0"
+      },
+      "fps": 407,
+      "frameMsMedian": 2,
+      "frameMsP95": 5.6,
+      "frames": 2446,
+      "drawCalls": 51,
+      "trianglesDrawn": 116437,
+      "gpuTextureMiB": 45.3,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "07-mia": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "-1.200,1.700,3.290",
+        "yaw": "1.571",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "345.6"
+      },
+      "fps": 443.2,
+      "frameMsMedian": 2.1,
+      "frameMsP95": 4,
+      "frames": 2661,
+      "drawCalls": 39,
+      "trianglesDrawn": 109499,
+      "gpuTextureMiB": 51.1,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "08-bedroom-far": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "7.150,1.700,2.150",
+        "yaw": "-0.383",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "bedroom",
+        "fps": "189.5"
+      },
+      "fps": 291.1,
+      "frameMsMedian": 3.2,
+      "frameMsP95": 6,
+      "frames": 1750,
+      "drawCalls": 124,
+      "trianglesDrawn": 150177,
+      "gpuTextureMiB": 58.9,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "09-bookshelf": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "-0.950,1.700,1.750",
+        "yaw": "1.274",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "living",
+        "fps": "286.7"
+      },
+      "fps": 332,
+      "frameMsMedian": 2.8,
+      "frameMsP95": 5.3,
+      "frames": 1995,
+      "drawCalls": 47,
+      "trianglesDrawn": 125833,
+      "gpuTextureMiB": 50.2,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    },
+    "10-bath-wide": {
+      "dataset": {
+        "quality": "standard",
+        "renderer": "webgpu",
+        "position": "5.750,1.700,4.600",
+        "yaw": "-2.131",
+        "lights": "9",
+        "textureMib": "64.0",
+        "toneMapping": "aces-filmic@1",
+        "room": "bathroom",
+        "fps": "264.9"
+      },
+      "fps": 295.5,
+      "frameMsMedian": 3,
+      "frameMsP95": 6.5,
+      "frames": 1776,
+      "drawCalls": 76,
+      "trianglesDrawn": 115549,
+      "gpuTextureMiB": 45.2,
+      "canvas": [
+        487,
+        1055
+      ],
+      "errors": []
+    }
+  }
+}

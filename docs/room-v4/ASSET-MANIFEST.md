@@ -118,28 +118,47 @@ Blender (EEVEE) renders of the baked asset in a reference shell of its room, in 
 | 3 | Desk and gaming | shipped | 35,800 | 1024² + 1024², 512² | 3,661,160 | 584,632 | desk_baked.jpg, desk_baked_close.jpg, desk_lamp_check.jpg |
 | 4 | Kitchen | shipped | 73,812 | 2048² + 2048², 1024² | 7,985,908 | 1,381,524 | kitchen_baked_v1.jpg, kitchen_baked_sink.jpg |
 | 5 | Cat tree | shipped | 12,568 | 1024² + 1024², 512² | 3,493,280 | 525,140 | cattree_baked.jpg |
-| 6 | Mia | shipped | 10,400 | 1024² + 1024², 512² | 2,817,424 | 429,712 | mia_check_A_visitor.jpg, mia_check_B_front_left.jpg, mia_check_C_top_right.jpg |
-| 8 | Bookshelf | shipped | 32,508 | 1024² + 1024², 512² | 3,543,348 | 703,324 | bookshelf_baked.jpg |
+| 6 | Mia | shipped (re-sculpted in Stage 2) | 11,794 | 1024² + 1024², 512² | 3,179,676 | 487,508 | mia_v4_A_visitor.jpg, mia_v4_B_front_left.jpg, mia_v4_C_top_right.jpg, mia_v4_beauty.jpg |
+| 8 | Bookshelf | shipped (linen bins in Stage 2) | 33,100 | 1024² + 1024², 512² | 3,593,284 | 703,232 | bookshelf_baked.jpg, bookshelf_v4_bins.jpg |
 | 9 | Bathroom | shipped | 49,400 (target 45k) | 1024² + 1024², 512² | 3,770,796 | 690,292 | bath_baked.jpg |
 | 10 | Lamps | shipped | 24,852 (target 20k) | 512² + 512², 256² | 1,294,120 | 253,528 | lamps_lounge.jpg, lamps_kitchen.jpg |
 | 11 | Plants | shipped | 42,752 | 1024² + 1024², 256² | 4,131,544 | 785,592 | plants_fig.jpg, plants_pothos.jpg, plants_snake.jpg, plants_basil.jpg |
 | 12 | Rugs | shipped | 15,320 (target 4k) | 1024² + 1024², 256² | 3,643,816 | 500,588 | rug_bed_baked.jpg |
 | 13 | Frames | shipped | 7,520 (target 6k) | 512² + 512², 256² | 748,728 | 116,456 | frames_baked.jpg |
-| 14 | Living smalls | shipped, without the front door | 26,296 | 1024² + 1024², 512² | 3,832,696 | 534,892 | living_baked_bible.jpg, living_baked_table.jpg |
+| 14 | Living smalls | shipped; the front door became set 16 | 26,296 | 1024² + 1024², 512² | 3,832,696 | 534,892 | living_baked_bible.jpg, living_baked_table.jpg |
 | 15 | Wardrobe | shipped | 2,068 | 512² + 512², 256² | 606,152 | 50,772 | wardrobe_baked.jpg |
-| | **Whole room** | | **438,434** (ceiling 1,500,000; design target ≈ 550k) | largest 2048² (kitchen) | 48,738,820 | **8,072,552** (budget 25 MB) | |
+| 16 | Front door (`door.glb`) | shipped (Stage 2) | 8,264 | 1024² + 1024², 512² | 1,904,236 | 152,536 | door_v4_visitor.jpg, door_v4_hardware.jpg |
+| | **Whole room** | | **448,684** (ceiling 1,500,000; design target ≈ 550k) | largest 2048² (kitchen) | 51,055,244 | **8,282,792** (budget 25 MB) | |
 
 ### Where the shipped sets differ from the plan above
 
 - **Per-set triangle targets.** Six sets came in over their own targets: sofa, bed, bathroom, lamps,
   rugs (the bedroom rug's fringe is most of its count) and frames. The whole room stays under the
   design target and well under the ceiling, so they shipped as modeled.
-- **Front door (set 14).** Not modeled. v3 has no front-door geometry to replace, so a door would be a
-  new object rather than a swap; it is left for the owner to decide.
-- **Floor lamp (set 10).** Upright with a drum shade rather than an arc, so the shade stays on the v3
-  practical light, one of the eight the renderer allows.
-- **Frames (set 13).** Black-ash mouldings with a back board; no cover glass or mat board. Without
-  environment reflections glass shows nothing and only adds draw calls. The MINNSACE plaque stays v3.
+- **Front door: fixed in Stage 2, now set 16.** Stage 1 read v3 as having no front door, but v3 has a
+  plain slab with jambs and a knob at the hall's end, the first thing seen from the doorway view. It
+  is now modeled: a painted four-panel door in a black steel frame, with a brass lever, deadbolt
+  thumb-turn, peephole, three hinges, kick plate and an oak threshold. v3's slab remains only as the
+  fallback if the GLB fails to load.
+- **Floor lamp (set 10): kept.** Upright with a drum shade rather than an arc, so the shade stays on
+  the v3 practical light. A visitor sees a lamp with a lit shade beside the sofa. Nothing in the room
+  reads as missing an arc, and the reach of its light was raised to carry warmth to Mia's perch.
+- **Frames (set 13): kept.** Black-ash mouldings with a back board, no cover glass or mat board. The
+  room has no environment reflections, so glass would show nothing and only add draw calls. The
+  MINNSACE plaque stays v3.
+- **Mia (set 6), re-sculpted in Stage 2.** Stage 1's coil hid her face and the paler bib in the curl,
+  so from the room she read as a flat grey loaf. She is now a C-curl, with her head raised on her
+  forepaws above the bed's rim, real-sized ears and the tail tucked low. The muzzle, chin, bib and
+  front paws are pale (`#c4bcb0`) against a `#66636c` coat, visible from the visitor's eye line.
+  Render checks cover three angles plus a close beauty shot.
+- **Bookshelf (set 8): linen bins.** The two woven boxes on top aliased at the set's atlas density at
+  any strand width that read as woven. They are now linen storage bins with a bound rim and leather
+  pulls, which hold up at arm's length.
+- **Bake encoding.** In Blender 5.3.1, the EMIT bake into a byte sRGB image already encodes on write.
+  `lib.bake_set` now bakes base colour into a float target, applies AO in linear and encodes once, so
+  a bake is exact whichever way Blender converts. The shipped Stage 1 atlases were checked against
+  their authored colours (for example the kitchen cabinets) and were not affected. Only the sets
+  rebaked in Stage 2 went through the new path.
 - **Plants (set 11).** The bathroom plant is a small rubber plant, and the pothos hangs on three jute
   cords rather than a macramé hanger.
 - **Rugs (set 12).** The modeled bodies carry thickness, the bound edge and the fringe; the woven

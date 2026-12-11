@@ -1,0 +1,68 @@
+{
+  "base": "https://austinmcgaugh.com",
+  "mobile": false,
+  "perf": false,
+  "tier": "auto",
+  "results": {
+    "01-entry": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "walk": "arrived"
+      },
+      "drawCalls": 555,
+      "trianglesDrawn": 72115,
+      "gpuTextureMiB": 164.9,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": []
+    },
+    "04-kitchen": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "walk": "arrived"
+      },
+      "drawCalls": 332,
+      "trianglesDrawn": 29707,
+      "gpuTextureMiB": 171.1,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": []
+    },
+    "05-bedroom": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "walk": "arrived"
+      },
+      "drawCalls": 206,
+      "trianglesDrawn": 14331,
+      "gpuTextureMiB": 171.1,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": []
+    },
+    "06-bath-mirror": {
+      "dataset": {
+        "quality": "high",
+        "renderer": "webgpu",
+        "walk": "arrived"
+      },
+      "drawCalls": 108,
+      "trianglesDrawn": 7605,
+      "gpuTextureMiB": 175.9,
+      "canvas": [
+        1920,
+        1080
+      ],
+      "errors": []
+    }
+  }
+}

@@ -260,3 +260,130 @@ on an unmerged branch), and v4 does not invent routes. The fallback link list in
 6. **The baseline worktree's dev server 403s the UI font** (`@fontsource` through a
    junction). This is a measurement artefact only, and it does not occur on the branch
    or live.
+
+---
+
+# v4 re-audit (Stages 3 and 4)
+
+The finished v4 room on `feature/digital-home-v4`, measured on 2026-12-11 with the same
+machine and harness as Stage 0:
+
+- RTX 4060, Chrome 158, Playwright, the uncapped rAF method
+- [tools/capture.mjs](tools/capture.mjs)
+- raw observations in [audit/v4/](audit/v4/)
+
+Node was v22.24 for every build and test. ChatGPT worked on this PC at the same time on
+another repo, so some GPU and CPU contention is in these numbers. They are conservative,
+not best-case.
+
+## Hotspots: 16 of 16
+
+**Reconciliation.** v3 has **16** hotspots, and this audit is the record: 10 room
+hotspots plus 6 game posters, as in the table above. Stage 1's PR summary said "all 11
+hotspots" because its probe sampled 11 of the 16: the ten room hotspots and one poster,
+Daily Verse. The other five posters were never hovered. The count of hotspots did not
+change; the probe's coverage did. The probe ([tools/hotspots.mjs](tools/hotspots.mjs))
+now covers all 16. Each one is driven to its focus stance, its target is hovered, and the
+card's title and link are checked against the expected route.
+
+| # | Hotspot | Card | Link | Result |
+| --- | --- | --- | --- | --- |
+| 1 | My Bible | My Bible | `/projects/` | pass |
+| 2 | The gaming setup | The gaming setup | `/projects/` | pass |
+| 3 | The cross | The cross | `/about/` | pass |
+| 4 | The reading chair | The reading chair | `/about/` | pass |
+| 5 | Mia | Mia | `/about/` | pass |
+| 6 | The window | The window | `/journal/` | pass |
+| 7 | Kitchen counter | The kitchen counter | `/workshop/` | pass |
+| 8 | Fridge screen | The fridge screen | `/contact/` | pass |
+| 9 | The bed | The bed | `/journal/` | pass |
+| 10 | Daily Verse, on the mirror | Daily Verse, on the mirror | `/projects/` | pass |
+| 11 | Poster: Deadlight Tavern | Deadlight Tavern | `/projects/deadlight-tavern/` | pass |
+| 12 | Poster: Daily Verse | Daily Verse | `/projects/` | pass |
+| 13 | Poster: After Vespers | After Vespers | `/projects/` | pass |
+| 14 | Poster: ABSOLUTION | ABSOLUTION | `/projects/` | pass |
+| 15 | Poster: NARROWGATE | NARROWGATE | `/projects/` | pass |
+| 16 | Poster: Mossback | Mossback | `/projects/` | pass |
+
+`/projects/daily-verse/` is still not on `main` (checked at `origin/main` 2f6b4f1), so
+the mirror and the Daily Verse poster keep their v3 target, `/projects/`. No route was
+invented.
+
+## Performance
+
+### High tier, 1920×1080, DPR 1 — real GPU (RTX 4060, WebGPU)
+
+| View | fps v3 → v4 | median ms | p95 ms | draw calls v3 → v4 | triangles drawn | GPU textures (MiB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01 Entry | 771 → 605 | 1.6 | 2.8 | 555 → 190 | 318,001 | 300.4 |
+| 02 Living → brick | 821 → 779 | 1.2 | 2.0 | 427 → 171 | 287,057 | 288.4 |
+| 03 Desk | 836 → 754 | 1.2 | 2.4 | 164 → 98 | 146,689 | 207.4 |
+| 04 Kitchen | 959 → 744 | 1.3 | 2.1 | 332 → 216 | 276,875 | 272.6 |
+| 05 Bedroom | 921 → 721 | 1.3 | 2.4 | 206 → 146 | 175,895 | 242.8 |
+| 06 Mirror | 1,098 → 996 | 0.9 | 1.9 | 71 → 65 | 116,515 | 180.8 |
+| 07 Mia | 797 → 923 | 1.0 | 2.0 | 63 → 41 | 125,293 | 214.8 |
+| 08 Bedroom far | 871 → 756 | 1.2 | 2.5 | 218 → 150 | 177,019 | 245.1 |
+| 09 Bookshelf | — → 653 | 1.5 | 3.2 | — → 62 | 191,131 | 225.3 |
+| 10 Bath wide | — → 941 | 0.9 | 2.2 | — → 99 | 116,613 | 184.5 |
+
+**Floor:** 605 fps uncapped (1.6 ms median, 3.2 ms worst p95), about 10× the 60 fps
+target. The bedroom, v3's worst case, holds 721 fps.
+
+**Cost and saving:**
+- Draw calls fell by up to 66% at the entry, because the modeled sets draw one mesh per
+  material.
+- Triangles drawn rose to 116k–318k: modeled furniture replaces primitives.
+- GPU texture memory on high rose from 145–165 MiB to 181–300 MiB. These are the model
+  atlases: the scene's own texture count, canvas plus model atlases, went from 43 to
+  231 MiB. Desktop absorbs it easily.
+
+**Lights:** 9, asserted at start-up. v3 had 8; the ninth is the bedroom's window fill.
+
+### Quest tier on the same GPU (1920×1080) — real GPU
+
+605–1,085 fps across the ten views, with 37–212 draw calls. GPU textures come to
+123–133 MiB: normal maps are dropped and atlases are quartered.
+
+### Mobile tier — emulation, not a phone measurement
+
+Settings: 390×844 at DPR 3, touch, a mobile UA, the auto tier (resolves to `standard`,
+487×1055 canvas) and a 4× CDP CPU throttle. **The GPU is still the RTX 4060.** These
+numbers show the CPU and draw-call side of a phone, not a phone GPU's fill rate.
+
+| View | fps | median ms | p95 ms | draw calls | GPU textures (MiB) |
+| --- | --- | --- | --- | --- | --- |
+| 01 Entry | 410 | 2.2 | 3.8 | 110 | 60.8 |
+| 02 Living → brick | 370 | 2.1 | 6.5 | 97 | 57.2 |
+| 03 Desk | 487 | 1.9 | 3.2 | 64 | 49.4 |
+| 04 Kitchen | 319 | 2.6 | 6.8 | 158 | 64.5 |
+| 05 Bedroom | 343 | 2.7 | 6.3 | 123 | 58.3 |
+| 06 Mirror | 407 | 2.0 | 5.6 | 51 | 45.3 |
+| 07 Mia | 443 | 2.1 | 4.0 | 39 | 51.1 |
+| 08 Bedroom far | 291 | 3.2 | 6.0 | 124 | 58.9 |
+| 09 Bookshelf | 332 | 2.8 | 5.3 | 47 | 50.2 |
+| 10 Bath wide | 296 | 3.0 | 6.5 | 76 | 45.2 |
+
+v3's emulated range was 280–501 fps with 53–227 draw calls; v4's is 291–487 fps with
+39–158 draw calls. Every view stays far above the 30 fps floor. The owner's phone test is
+still the measurement that counts for real phones.
+
+### WebGL2 fallback (navigator.gpu hidden) — correctness
+
+The entry, bedroom and Mia views render the full v4 room on `webgl2` with no console
+errors, including the TSL bulb glow and the window spill.
+
+## Stage 4 frames
+
+The seven §7 viewpoints, before (v3) and after (v4), are in
+[renders/before-after/](renders/before-after/). Each has a full-size frame per version
+and a side-by-side composite. All are 1920×1080, WebGPU, high tier, with matched
+cameras.
+
+**How the cameras were matched:**
+- *Before* is `origin/main` 2f6b4f1, served from a detached worktree and shot with the
+  pinned-stance hook.
+- *After* is this branch, shot the same way.
+- A fresh live capture of https://austinmcgaugh.com at the room-bar stances matches
+  `main` scene for scene: 555 / 72,115, 332 / 29,707 and 206 / 14,331 draw calls and
+  triangles at the entry, kitchen and bedroom, identical to the Stage 0 table. That
+  makes the before frames live v3 ([audit/v4/live-v3-crosscheck.json](audit/v4/live-v3-crosscheck.json)).
