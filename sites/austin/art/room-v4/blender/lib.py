@@ -306,10 +306,31 @@ def material(name, kind, base, base2=None, rough=(0.5, 0.7), metal=0.0, bump=0.3
         nt.links.new(vec, v.inputs["Vector"])
         pattern = n1.outputs["Fac"]
         fine = v.outputs["Distance"]
-    elif kind in ("fabric", "carpet", "fur", "sisal"):
+    elif kind == "sisal":
+        # Wound rope: horizontal grooves (bands along Blender Z) roughened by fibre noise.
         n1 = noise(5, 3, 0.5, -800, 200)
-        sc = {"fabric": 700, "carpet": 260, "fur": 900, "sisal": 120}[kind]
-        n2 = noise(sc, 2, 0.4, -800, -150, dist=0.4 if kind != "sisal" else 2.0)
+        w = _new(nt, "ShaderNodeTexWave", -800, -50)
+        w.wave_type, w.bands_direction = "BANDS", "Z"
+        w.inputs["Scale"].default_value = 78.0
+        w.inputs["Distortion"].default_value = 1.2
+        w.inputs["Detail"].default_value = 1.0
+        nt.links.new(vec, w.inputs["Vector"])
+        n2 = noise(400, 2, 0.4, -800, -250, dist=0.6)
+        mf = _new(nt, "ShaderNodeMath", -600, -150, operation="MULTIPLY_ADD")
+        nt.links.new(n2.outputs["Fac"], mf.inputs[0])
+        mf.inputs[1].default_value = 0.35
+        nt.links.new(w.outputs["Fac"], mf.inputs[2])
+        mp_ = _new(nt, "ShaderNodeMix", -600, 150)
+        mp_.data_type = "FLOAT"
+        mp_.inputs["Factor"].default_value = 0.45
+        nt.links.new(n1.outputs["Fac"], mp_.inputs[2])
+        nt.links.new(w.outputs["Fac"], mp_.inputs[3])
+        pattern = mp_.outputs[0]
+        fine = mf.outputs[0]
+    elif kind in ("fabric", "carpet", "fur"):
+        n1 = noise(5, 3, 0.5, -800, 200)
+        sc = {"fabric": 700, "carpet": 260, "fur": 900}[kind]
+        n2 = noise(sc, 2, 0.4, -800, -150, dist=0.4)
         pattern = n1.outputs["Fac"]
         fine = n2.outputs["Fac"]
     elif kind == "metal":
@@ -697,8 +718,9 @@ def _split_groups(ob, name, groups):
     return out
 
 
-def tube(col, name, points, radius, mat=None, segs=12, smooth=True):
-    """A round tube along three.js `points` (a poly-bezier through them), as a mesh."""
+def tube(col, name, points, radius, mat=None, segs=12, smooth=True, radii=None):
+    """A round tube along three.js `points` (a poly-bezier through them), as a mesh.
+    radii: optional per-point radius multipliers (tapers)."""
     cu = bpy.data.curves.new(name, "CURVE")
     cu.dimensions = "3D"
     cu.bevel_depth = radius
@@ -708,9 +730,11 @@ def tube(col, name, points, radius, mat=None, segs=12, smooth=True):
     sp = cu.splines.new("BEZIER" if smooth else "POLY")
     if smooth:
         sp.bezier_points.add(len(points) - 1)
-        for bp, p in zip(sp.bezier_points, points):
+        for i, (bp, p) in enumerate(zip(sp.bezier_points, points)):
             bp.co = T(*p)
             bp.handle_left_type = bp.handle_right_type = "AUTO"
+            if radii:
+                bp.radius = radii[i]
     else:
         sp.points.add(len(points) - 1)
         for pt, p in zip(sp.points, points):
