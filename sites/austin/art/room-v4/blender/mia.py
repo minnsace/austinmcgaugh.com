@@ -19,7 +19,7 @@ from lib import lathe, tube, material
 # Bed centre on the pad's top surface (cattree.py: perch top 1.50, pad 0.03).
 ORIGIN = (-2.37, 1.528, 3.29)
 TARGET = (0.36, 0.15, 0.30)  # x, y (height), z
-GREY, GREY_DARK, PALE = "#5f5c66", "#46444c", "#b3aca2"
+GREY, GREY_DARK, PALE = "#66636c", "#4a4850", "#c4bcb0"
 
 
 def _v(x, y, z):
@@ -28,61 +28,65 @@ def _v(x, y, z):
 
 
 def _layout():
-    """Metaball elements and named anchors, three.js local coords (metres, pre-scale)."""
-    R = 0.07
+    """Metaball elements and named anchors, three.js local coords (metres, real size).
+
+    A C-shaped curl seen from the room (+x): the spine runs from the neck at the
+    front-south, round the back, to the rump at the front-north; the head rests
+    on the forepaws in the gap, raised above the bed's bolster rim so the face,
+    pale muzzle, chin and bib face the visitor. The tail wraps the front low,
+    inside the rim, under the paws.
+    """
     els = []  # (pos, radius, squash_y)
-    # Body ring, open at the front (0 deg) where the head rests on the haunch.
-    spine = [(48, 0.042), (70, 0.052), (95, 0.060), (125, 0.064), (155, 0.066), (185, 0.066), (215, 0.066),
-             (245, 0.068), (275, 0.072), (305, 0.074), (330, 0.064)]
+    C = Vector((-0.025, 0.0, 0.0))
+    R = 0.078
+    spine = [(62, 0.054), (92, 0.065), (122, 0.072), (152, 0.075), (182, 0.076), (212, 0.076),
+             (242, 0.076), (272, 0.073), (300, 0.068)]
     for deg, r in spine:
         t = math.radians(deg)
-        els.append(((R * math.cos(t), r * 0.8, R * math.sin(t)), r, 0.8))
-    # Haunch crown, a touch higher.
-    t = math.radians(295)
-    els.append(((0.06 * math.cos(t), 0.075, 0.06 * math.sin(t)), 0.05, 0.9))
-    # Head resting forward on the curl, face turned toward the room and round it.
-    ht = math.radians(12)
-    head = (0.098 * math.cos(ht), 0.072, 0.098 * math.sin(ht))
-    d = Vector((0.55, -0.22, -0.80)).normalized()  # facing direction (x, y, z), a little nose-down
-    lat = Vector((0.82, 0.0, 0.57)).normalized()
+        els.append(((C.x + R * math.cos(t), r * 0.78, C.z + R * math.sin(t)), r, 0.78))
+    # Belly: fills the inside of the curl, so the coil reads as one loaf.
+    els.append(((C.x - 0.005, 0.05, C.z), 0.06, 0.8))
+    # Haunch: the rump's rounded crown and the folded hind thigh under the chin.
+    t = math.radians(318)
+    els.append(((C.x + 0.07 * math.cos(t), 0.07, C.z + 0.07 * math.sin(t)), 0.056, 0.85))
+    els.append(((0.07, 0.036, -0.055), 0.046, 0.7))
+    # Head: raised on the forepaws, facing the room, a little nose-down.
+    head = Vector((0.083, 0.098, 0.022))
+    d = Vector((1.0, -0.2, -0.18)).normalized()
+    lat = Vector((0.0, 0.0, 1.0))
+    lat = (lat - d * lat.dot(d)).normalized()
     up = lat.cross(d).normalized()
     if up.y < 0:
         up = -up
-    els.append((head, 0.05, 0.92))
-    hv = Vector(head)
-    # Crown and cheeks give the skull its width; the muzzle is small and set low.
-    els.append((tuple(hv - d * 0.012 + up * 0.012), 0.044, 0.9))
+    els.append((tuple(head), 0.042, 0.9))
+    els.append((tuple(head - d * 0.015 + up * 0.011), 0.039, 0.88))  # skull crown
     for s in (-1, 1):
-        els.append((tuple(hv + d * 0.016 + lat * 0.028 * s - up * 0.012), 0.028, 0.9))
-    muzzle = tuple(hv + d * 0.042 - up * 0.016)
-    els.append((muzzle, 0.021, 0.85))
-    # Forepaws under the chin, toes peeking out.
+        els.append((tuple(head + d * 0.011 + lat * 0.024 * s - up * 0.010), 0.026, 0.9))  # cheeks
+    muzzle = head + d * 0.040 - up * 0.014
+    els.append((tuple(muzzle), 0.021, 0.85))
+    chin = head + d * 0.026 - up * 0.034
+    els.append((tuple(chin), 0.017, 0.9))
+    # Chest and bib between the chin and the paws, facing out.
+    chest = head - up * 0.052 + d * 0.004
+    els.append((tuple(chest), 0.038, 0.95))
+    # Forepaws folded under the chin, toes forward.
     paws = []
     for s in (-1, 1):
-        p = hv + d * 0.03 + lat * (0.024 * s)
-        p.y = 0.02
-        els.append((tuple(p), 0.022, 0.65))
-        p2 = p + d * 0.026
-        els.append((tuple(p2), 0.017, 0.65))
-        paws.append(tuple(p2))
-    # Hind foot tucked beside the head.
-    hf = (0.112 * math.cos(math.radians(-42)), 0.022, 0.112 * math.sin(math.radians(-42)))
-    els.append((hf, 0.024, 0.7))
-    # Tail path (built as a tapered tube after scaling): from under the haunch,
-    # round the outside of the front, tip curling up by the nose.
-    # Tail in real coordinates relative to ORIGIN (bed pad top, bed centre): out of
-    # the haunch, up and over the bolster rim (rim top ~0.057 above the pad at r 0.19),
-    # along the rim round the front, tip by her nose.
-    tail = [(0.085 * math.cos(math.radians(298)), 0.035, 0.085 * math.sin(math.radians(298))),
-            (0.135 * math.cos(math.radians(312)), 0.055, 0.135 * math.sin(math.radians(312))),
-            (0.180 * math.cos(math.radians(326)), 0.074, 0.180 * math.sin(math.radians(326))),
-            (0.192 * math.cos(math.radians(342)), 0.078, 0.192 * math.sin(math.radians(342))),
-            (0.192 * math.cos(math.radians(358)), 0.077, 0.192 * math.sin(math.radians(358))),
-            (0.186 * math.cos(math.radians(14)), 0.074, 0.186 * math.sin(math.radians(14))),
-            (0.172 * math.cos(math.radians(27)), 0.07, 0.172 * math.sin(math.radians(27))),
-            (0.160 * math.cos(math.radians(34)), 0.068, 0.160 * math.sin(math.radians(34)))]
-    anchors = {"head": head, "muzzle": muzzle, "d": tuple(d), "lat": tuple(lat), "up": tuple(up), "paws": paws,
-               "hind": hf, "tail": tail}
+        p = Vector((0.118, 0.052, 0.022 + 0.026 * s))
+        els.append((tuple(p - Vector((0.02, 0.004, 0))), 0.021, 0.7))
+        els.append((tuple(p), 0.018, 0.66))
+        paws.append(tuple(p + Vector((0.008, 0, 0))))
+    # Hind foot peeking out beside the thigh.
+    hf = (0.098, 0.02, -0.098)
+    els.append((hf, 0.02, 0.66))
+    # Tail: out of the rump, round the front low and inside the rim, tip curling up.
+    tail = []
+    for deg, rr, y in [(300, 0.112, 0.030), (322, 0.140, 0.024), (344, 0.150, 0.022), (6, 0.150, 0.022),
+                       (28, 0.146, 0.024), (48, 0.136, 0.030), (62, 0.124, 0.040)]:
+        t = math.radians(deg)
+        tail.append((C.x + rr * math.cos(t), y, C.z + rr * math.sin(t)))
+    anchors = {"head": tuple(head), "muzzle": tuple(muzzle), "chin": tuple(chin), "chest": tuple(chest),
+               "d": tuple(d), "lat": tuple(lat), "up": tuple(up), "paws": paws, "hind": hf, "tail": tail}
     return els, anchors
 
 
@@ -214,17 +218,22 @@ def build():
     paws = [S(p) for p in A["paws"]]
     hind = S(A["hind"])
     d, lat, up = Vector(A["d"]), Vector(A["lat"]), Vector(A["up"])
-    chest = head + d * 0.01 - Vector((0, 0.055, 0))
-    # Markings: pale muzzle, bib and toes; slightly darker along the back.
+    chest, chin = S(A["chest"]), S(A["chin"])
+    print("mia scale", round(fu, 3))
+    # Markings: a pale muzzle and chin running down into a bib, pale front toes;
+    # slightly darker along the back. The muzzle patch stays below the eye line.
     pale = me.attributes.new("pale", "FLOAT", "POINT")
     dark = me.attributes.new("dark", "FLOAT", "POINT")
     top = max(v.co.z for v in me.vertices)
     for i, v in enumerate(me.vertices):
         p = Vector((v.co.x, v.co.z, -v.co.y))  # three local
-        a = 0.75 * (1 - _smoothstep(0.012, 0.026, (p - muzzle).length))
-        a = max(a, 1 - _smoothstep(0.026, 0.05, (p - chest).length))
-        for q in paws + [hind]:
-            a = max(a, 1 - _smoothstep(0.012, 0.024, (p - q).length))
+        below_eyes = 1 - _smoothstep(-0.004, 0.006, (p - head).dot(up))
+        a = 0.9 * (1 - _smoothstep(0.018, 0.032, (p - muzzle).length)) * below_eyes
+        a = max(a, 1 - _smoothstep(0.016, 0.03, (p - chin).length))
+        a = max(a, 1 - _smoothstep(0.03, 0.052, (p - chest).length))
+        for q in paws:
+            a = max(a, 1 - _smoothstep(0.016, 0.028, (p - q).length))
+
         pale.data[i].value = a * 0.95
         dark.data[i].value = 0.55 * _smoothstep(top * 0.55, top * 0.95, p.y) * (1 - a)
     fur = _fur_material()
@@ -234,7 +243,7 @@ def build():
     bpy.context.view_layer.update()
     body.location = lib.T(*ORIGIN)
     parts = [body]
-    tail_pts = [tuple(Vector(ORIGIN) + Vector(p)) for p in A["tail"]]
+    tail_pts = [tuple(Vector(ORIGIN) + S(p)) for p in A["tail"]]
     n = len(tail_pts)
     tail = tube(col, "mia_tail", tail_pts, 0.019, mat=fur, segs=16,
                 radii=[1.0 - 0.62 * (i / (n - 1)) ** 1.5 if i < n - 1 else 0.04 for i in range(n)])
@@ -257,16 +266,16 @@ def build():
     # Ears: thin rounded cones on the crown, tipped a little back.
     ear_mat = material("mia_ear", "fur", GREY_DARK, "#3c3a41", rough=(0.7, 0.85), bump=0.3, sheen=0.4)
     for s in (-1, 1):
-        dirn = (up * 0.9 + lat * 0.62 * s - d * 0.05).normalized()
+        dirn = (up * 0.95 + lat * 0.55 * s - d * 0.12).normalized()
         base, n = on_surface(dirn, head)
-        ear = lathe(col, "mia_ear", [(0.0, -0.006), (0.024, 0.0), (0.021, 0.014), (0.012, 0.027), (0.003, 0.034),
-                                     (0.0, 0.035)],
+        ear = lathe(col, "mia_ear", [(0.0, -0.008), (0.031, 0.0), (0.027, 0.014), (0.016, 0.024), (0.004, 0.032),
+                                     (0.0, 0.034)],
                     (0, 0, 0), segs=12, mat=ear_mat, levels=1)
         axis = (n * 0.55 + up * 0.55 + lat * 0.15 * s - d * 0.2).normalized()
         q = Vector((0, 0, 1)).rotation_difference(_v(*axis))
         ear.rotation_mode = "QUATERNION"
         ear.rotation_quaternion = q
-        ear.scale = (1.0, 0.55, 1.0)
+        ear.scale = (1.0, 0.5, 1.0)
         ear.location = lib.T(*(Vector(ORIGIN) + base - n * 0.006))
         parts.append(ear)
     # Closed eyes: short dark arcs; nose: a small dusky wedge.

@@ -432,13 +432,13 @@ def unwrap(ob, margin=0.004, angle=66):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def _target_image(name, size, data=False):
+def _target_image(name, size, data=False, linear=False):
     img = bpy.data.images.get(name)
-    if img and (img.size[0] != size):
+    if img and (img.size[0] != size or img.is_float != linear):
         bpy.data.images.remove(img)
         img = None
     if img is None:
-        img = bpy.data.images.new(name, size, size, alpha=False, float_buffer=False, is_data=data)
+        img = bpy.data.images.new(name, size, size, alpha=False, float_buffer=linear, is_data=data)
     if data:
         img.colorspace_settings.name = "Non-Color"
     return img
@@ -510,8 +510,11 @@ def bake_set(ob, name, size=1024, orm_size=None, ao_strength=0.7, ao_samples=48,
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
 
-    base = _target_image(f"{name}_base", size)
-    _set_active_image(ob, base)
+    # Base colour bakes into a float image, which holds scene-linear values as is.
+    # (Baking straight into a byte sRGB image converts on write in some sessions
+    # and not in others; the float target makes the single encode below exact.)
+    base_lin = _target_image(f"{name}_base_lin", size, linear=True)
+    _set_active_image(ob, base_lin)
     s = _route_emission(ob, "Base Color")
     _bake("EMIT", samples=4)
     _restore(s)
@@ -538,13 +541,12 @@ def bake_set(ob, name, size=1024, orm_size=None, ao_strength=0.7, ao_samples=48,
     # Multiply AO into base colour; pack roughness (G) and metalness (B) into ORM.
     n = size * size * 4
     px, a, r, m = (array("f", bytes(4 * n)) for _ in range(4))
-    base.pixels.foreach_get(px)
+    base_lin.pixels.foreach_get(px)
     ao.pixels.foreach_get(a)
     rough.pixels.foreach_get(r)
     metal.pixels.foreach_get(m)
     k0, k1 = 1 - ao_strength, ao_strength
-    # The EMIT bake writes scene-linear values into the byte image unconverted;
-    # encode to sRGB (the image's colour space) after applying AO in linear.
+    # Apply AO in linear, then encode once to sRGB for the byte base image.
     def enc(c):
         return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
     for i in range(0, n, 4):
@@ -552,8 +554,10 @@ def bake_set(ob, name, size=1024, orm_size=None, ao_strength=0.7, ao_samples=48,
         px[i] = enc(px[i] * f)
         px[i + 1] = enc(px[i + 1] * f)
         px[i + 2] = enc(px[i + 2] * f)
+    base = _target_image(f"{name}_base", size)
     base.pixels.foreach_set(px)
     base.pack()
+    bpy.data.images.remove(base_lin)
     o = array("f", [1.0]) * n
     o[1::4] = r[0::4]
     o[2::4] = m[0::4]

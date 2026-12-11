@@ -3,7 +3,7 @@
 Open shelf 0.94 (z) x 0.28 x 1.80 high with a thin back, five boards; about
 forty books of varied height, thickness, depth and colour, spines to the room
 (+x), with gilt bands or paper labels on some, leaning ends and horizontal
-stacks; a ceramic vase, a small photo frame, and two woven boxes on top.
+stacks; a ceramic vase, a small photo frame, and two linen storage bins on top.
 """
 import math
 import random
@@ -30,7 +30,9 @@ def build(seed=11):
               for i, c in enumerate(["#7a3b2e", "#2e4a6e", "#51683c", "#8a6d3b", "#5e3a5e", "#74522f",
                                      "#d8cfbd", "#22252b", "#2f4d3f", "#6c6a66", "#9a4b2a", "#3b3f63"])]
     ceramic = material("bs_vase", "ceramic", "#c9b79c", "#a8957a", rough=(0.25, 0.4), bump=0.02)
-    weave = material("bs_weave", "fabric", "#8a7458", "#6f5c45", rough=(0.8, 0.95), bump=0.6)
+    linen = material("bs_linen", "fabric", "#8c8170", "#7d7262", rough=(0.82, 0.92), bump=0.12, scale=3.0)
+    binding = material("bs_binding", "fabric", "#3b342c", "#2f2923", rough=(0.7, 0.85), bump=0.1, scale=3.0)
+    tab = material("bs_tab", "leather", "#5a3a24", "#452c1b", rough=(0.4, 0.6), bump=0.15, scale=3.0)
     frame = material("bs_frame", "plastic", "#1d1d20", "#151517", rough=(0.4, 0.55), bump=0.02)
     photo = material("bs_photo", "plain", "#8c7a68", "#5b6a75", rough=(0.3, 0.4), bump=0.0, scale=40)
     parts = []
@@ -144,10 +146,15 @@ def build(seed=11):
             for o in (fr, ph):
                 o.matrix_world = Matrix.Translation(piv) @ R @ Matrix.Translation(-piv) @ o.matrix_world
             parts += [fr, ph]
-    # Two woven boxes on top.
+    # Two linen storage bins on top: soft sides, a bound top edge, a leather pull.
     for i, z in enumerate((1.05, 1.42)):
-        parts.append(rbox(col, "box", 0.24, 0.16, 0.30, (XC + 0.005, TOP + T + 0.08, z), bevel=0.01, segs=2,
-                          mat=weave))
+        y0 = TOP + T
+        parts.append(rbox(col, "bin", 0.24, 0.16, 0.30, (XC + 0.005, y0 + 0.08, z), bevel=0.012, segs=3,
+                          mat=linen))
+        parts.append(rbox(col, "bin_rim", 0.246, 0.016, 0.306, (XC + 0.005, y0 + 0.152, z), bevel=0.006, segs=2,
+                          mat=binding))
+        parts.append(rbox(col, "bin_tab", 0.008, 0.028, 0.07, (XC + 0.005 + 0.122, y0 + 0.118, z), bevel=0.003,
+                          segs=2, mat=tab))
     return col, parts
 
 

@@ -46,6 +46,8 @@ declare module "three/webgpu" {
   export const Mesh: any;
   export type MeshBasicMaterial = any;
   export const MeshBasicMaterial: any;
+  export type MeshBasicNodeMaterial = any;
+  export const MeshBasicNodeMaterial: any;
   export type MeshStandardMaterial = any;
   export const MeshStandardMaterial: any;
   export type PerspectiveCamera = any;
@@ -79,4 +81,12 @@ declare module "three/addons/loaders/GLTFLoader.js" {
 }
 declare module "three/addons/libs/meshopt_decoder.module.js" {
   export const MeshoptDecoder: any;
+}
+
+/** v4 Stage 2: the TSL nodes the room uses (bulb glow), untyped, as above. */
+declare module "three/tsl" {
+  export const color: any;
+  export const mix: any;
+  export const normalView: any;
+  export const positionViewDirection: any;
 }

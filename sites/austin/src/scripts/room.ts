@@ -11,6 +11,7 @@ import {
   Mesh,
   Object3D,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -24,6 +25,7 @@ import {
   Vector3,
   WebGPURenderer,
 } from "three/webgpu";
+import { color, mix, normalView, positionViewDirection } from "three/tsl";
 import { brick, timber, hide, carpet, neon } from "./room-surfaces";
 import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
 import { buildApartment } from "./room-apartment";
@@ -46,10 +48,11 @@ import type { QualityTier } from "@digital-forge/runtime";
  * tiling wall, tile, stone and floor-roughness canvases 512 / 256 / 128 px;
  * glass droplet maps 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
  *
- * Lights: hard cap 8 for the whole apartment, asserted at start-up — the
+ * Lights: hard cap 9 for the whole apartment, asserted at start-up — the
  * hemisphere fill, four living-room practicals (desk, floor lamp, window,
- * neon), and one each for the kitchen pendant, bedroom lamp and bathroom
- * vanity. No shadow maps, render targets, full-screen bloom or reflection
+ * neon), one each for the kitchen pendant, bedroom lamp and bathroom
+ * vanity, and the bedroom window's cool fill (v4, Stage 2: the far half of
+ * the bedroom reads as dim rather than void). No shadow maps, render targets, full-screen bloom or reflection
  * buffers; glow is baked into emissive cards and additive light-pool decals,
  * contact shadows and wall-base AO are decals, so the WebGL2 fallback has
  * the same grade without a postprocessing pass.
@@ -382,7 +385,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -396,9 +399,13 @@ export async function startRoom(
   const camera = new PerspectiveCamera(68, 1, 0.05, 220);
 
   // Lighting first: separate warm practical pools and cool window/screen spill.
-  // Apartment light budget, hard cap 8: this hemisphere + four living-room
-  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light
-  // (added in room-apartment.ts). Every other glow is emissive or a decal.
+  // Apartment light budget, hard cap 9: this hemisphere + four living-room
+  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light and
+  // bedroom window fill (added in room-apartment.ts). Every other glow is
+  // emissive or a decal. The v4 reference pass (docs/room-v4/REFERENCE-PASS.md)
+  // sets the balance: warm 2700–3000K practicals are the key wherever a person
+  // sits; each window throws a cool cast that falls off within about 2 m of
+  // the glass, so the hand-off to warm happens mid-room.
   // Ambient pulled down from v2's 0.22: the practicals carry each room.
   scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.13));
   const light = (
@@ -415,10 +422,15 @@ export async function startRoom(
     return lamp;
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
-  light(0xffbc72, 15, 4.1, 1.7, 1.65, 2.35); // floor lamp / leather
-  // Window spill hangs just in from the glass, north of Mia's cat tree, so
-  // it catches her edge and the cushion when the player walks up to her.
-  light(0x59c8ff, 16, 5.2, -2.25, 2.4, 2.35); // window
+  // The floor lamp reaches across the room to Mia's perch, so her coat and
+  // pale bib read warm rather than window-cyan.
+  light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
+  // Window cast: a soft cool-white from the glass, set in between the
+  // bookshelf and Mia's perch so it models her grey coat and pale bib without
+  // dyeing her cyan, with a short range so it hands off to the warm practicals
+  // before mid-room. The banded floor spill decal below carries the cyan cast
+  // along the whole glazing.
+  light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
 
   // ---- Build helpers ----
@@ -638,11 +650,7 @@ export async function startRoom(
     [3.95, 4.2],
   ])
     box(roomGroup, 0.06, 0.12, z1 - z0, woodMat, 2.67, 0.06, (z0 + z1) / 2);
-  // Door and industrial conduit make the reverse view a complete room too.
-  box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
-  box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
-  box(roomGroup, 0.06, 2.4, 0.1, metal, 1.13, 1.2, 4.1);
-  ball(roomGroup, 0.035, std(0xa78958, { metalness: 0.8 }), 0.95, 1.1, 4.08);
+  // Industrial conduit (the front door follows once the models load).
   for (const y of [2.99, 3.06]) {
     const pipe = cyl(roomGroup, 0.018, 0.018, 5.4, metal, 0, y, -2.29);
     pipe.rotation.z = Math.PI / 2;
@@ -700,6 +708,35 @@ export async function startRoom(
     return true;
   };
   const livingModel = !!models.sets.living;
+
+  // Front door on the south wall, so the reverse view is a complete room: the
+  // modeled v4 door (four panels, steel frame, brass lever), or the v3 slab.
+  if (models.sets.door) roomGroup.add(models.sets.door);
+  else {
+    box(roomGroup, 1.05, 2.3, 0.06, std(0x25252a), 0.55, 1.15, 4.15);
+    box(roomGroup, 0.06, 2.4, 0.1, metal, -0.03, 1.2, 4.1);
+    box(roomGroup, 0.06, 2.4, 0.1, metal, 1.13, 1.2, 4.1);
+    ball(roomGroup, 0.035, std(0xa78958, { metalness: 0.8 }), 0.95, 1.1, 4.08);
+  }
+
+  // Glowing model parts (v4 Stage 2). The Edison and pendant bulbs get a hot
+  // core that falls off to amber glass at the rim (by facing ratio), rather
+  // than a flat white disc; the PC's lit interior is toned down so it reads
+  // cyan through the side glass instead of clipping to white.
+  const bulbGlow = new MeshBasicNodeMaterial();
+  bulbGlow.colorNode = mix(
+    color(0x5a2608),
+    color(0xffd9a0).mul(1.15),
+    normalView.dot(positionViewDirection).clamp(0, 1).pow(4.5),
+  );
+  disposables.push(bulbGlow);
+  for (const set of Object.values(models.sets))
+    set?.traverse((o: any) => {
+      if (!o.isMesh) return;
+      const name: string = o.material?.name ?? "";
+      if (name.startsWith("bulb_glow")) o.material = bulbGlow;
+      else if (name.startsWith("pc_glow")) o.material.emissiveIntensity = 0.7;
+    });
 
   // ---- Gaming setup on the back wall ----
   // v4: the modeled desk set (desk, monitors, keyboard, speakers, headset, task
@@ -1206,8 +1243,9 @@ export async function startRoom(
   };
   pool(-1.35, -1.5, 2.1, 1.6, 0xff953d, 0.15);
   pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
-  pool(-1.9, 0.8, 1.5, 5.2, 0x4ab1ed, 0.11);
   pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
+  // The PC's cyan interior spills onto the floor beside its glass side panel.
+  if (deskModel) pool(0.5, -2.0, 0.75, 0.85, 0x5fd8ea, 0.2);
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
     [0.72, 1.4, 1.3, 1.5],
@@ -1674,6 +1712,84 @@ export async function startRoom(
     ],
   );
 
+  // ---- Window cyan cast on the floor (v4 Stage 2, REFERENCE-PASS.md) ----
+  // An additive spill laid on the floor in front of each window: brightest at
+  // the glass, gone within ~2 m, broken into bands by the mullion shadows and
+  // faintly streaked by the rain on the glass. One draw per window.
+  const windowSpill = (
+    u0: number,
+    u1: number,
+    mullions: number[],
+    depth: number,
+    opacity: number,
+    place: (mesh: Mesh) => void,
+  ) => {
+    const span = u1 - u0;
+    const map = canvasTexture(
+      (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, "rgba(255,255,255,1)");
+        g.addColorStop(0.35, "rgba(255,255,255,.55)");
+        g.addColorStop(0.7, "rgba(255,255,255,.16)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = "destination-out";
+        // Mullion shadows: narrow at the glass, widening and softening into the room.
+        for (const m of mullions) {
+          const y = ((m - u0) / span) * h;
+          for (let i = 0; i < 6; i++) {
+            const half = (0.012 + i * 0.012) * (h / span);
+            c.fillStyle = `rgba(0,0,0,${0.16 - i * 0.02})`;
+            c.beginPath();
+            c.moveTo(0, y - half * 0.4);
+            c.lineTo(w, y - half);
+            c.lineTo(w, y + half);
+            c.lineTo(0, y + half * 0.4);
+            c.fill();
+          }
+        }
+        // Rain-streak shadows: faint lines running away from the glass.
+        let seed = 7;
+        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 70; i++) {
+          c.fillStyle = `rgba(0,0,0,${0.05 + rand() * 0.08})`;
+          c.fillRect(rand() * w * 0.2, rand() * h, w * (0.4 + rand() * 0.6), 1 + rand() * 1.5);
+        }
+      },
+      128,
+      Math.min(1024, Math.round(span * 120)),
+    );
+    const mesh = new Mesh(
+      new PlaneGeometry(depth, span),
+      basic({
+        map,
+        color: 0x5ec2ff,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+    );
+    disposables.push(mesh.geometry);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = 1;
+    place(mesh);
+    scene.add(mesh);
+  };
+  // Living room: glazing along the west wall (z -2.1…3.7), spill toward +x.
+  windowSpill(-2.1, 3.7, [-2.13, -0.66, 0.8, 2.26, 3.73], 2.1, 0.3, (m) =>
+    m.position.set(-2.64 + 1.05, 0.014, 0.8),
+  );
+  // Bedroom: the north window, spill toward +z (the bed and the wardrobe front).
+  {
+    const bw = apartment.bedroomWindow;
+    windowSpill(bw.x0 - 0.15, bw.x1 + 0.15, [(bw.x0 + bw.x1) / 2], 2.2, 0.26, (m) => {
+      m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+      m.position.set((bw.x0 + bw.x1) / 2, 0.014, bw.z + 0.02 + 1.1);
+    });
+  }
+
   // ---- First-person camera and collision-aware stance glides ----
   const roomStance = (name: string) => {
     const r = ROOM_STANCES[name];
@@ -2035,7 +2151,7 @@ export async function startRoom(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 8) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 9) throw new Error(`Light budget exceeded: ${lightCount}`);
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.min(0.05, (now - last) / 1000);

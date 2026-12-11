@@ -31,7 +31,8 @@ export type ModelSet =
   | "rugs"
   | "frames"
   | "living"
-  | "wardrobe";
+  | "wardrobe"
+  | "door";
 
 export interface LoadedModels {
   sets: Partial<Record<ModelSet, Group>>;

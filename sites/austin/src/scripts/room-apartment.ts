@@ -18,8 +18,9 @@ import { plaster, tile, stone, rope } from "./room-surfaces";
  * docs/room-v3/DESIGN-RESEARCH.md (command positions, stove/sink apart,
  * one mirror, clear sight lines). Coordinates are metres, x east, z south.
  *
- * Lights added here: three of the apartment's eight (kitchen pendant,
- * bedroom lamp, bathroom vanity). Everything else that glows is emissive.
+ * Lights added here: four of the apartment's nine (kitchen pendant,
+ * bedroom lamp, bathroom vanity, bedroom window fill). Everything else that
+ * glows is emissive.
  */
 
 type Mat = any;
@@ -546,7 +547,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   adopt(barGroup, "kitchen_bar");
   decal(barGroup, 4.25, 1.032, 0.61, 1.5, 0.9, 0xffb867, 0.3);
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
-  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 8)
+  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 9)
   // A runner in front of the sink run.
   const rugTop = k.models.rugs ? 0.0115 : 0.006; // v4 rug bodies lift the pattern planes
   const runner = k.plane(root, 2.0, 0.7, k.std(0x6a4a58, { map: k.rugMap }), 4.9, rugTop, -1.3);
@@ -612,7 +613,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
     k.cyl(root, 0.1, 0.15, 0.2, k.std(0xffd09a, { emissive: 0xffa24c, emissiveIntensity: 0.95, roughness: 0.9 }), 9.05, 0.82, 0.85);
   }
   k.register(bedGroup, "bed");
-  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 8)
+  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 9)
+  // Window fill (v4 Stage 2): the faintest cool light, as if moon- and
+  // streetlight came through the north glass. No fixture: it sits a metre in
+  // from the window so it reaches the wardrobe front, the bed's far edge and
+  // the west wall, and the far half of the room reads as dim, not void. The
+  // lamp stays the key; the floor spill decal under the window carries the cast.
+  k.light(0x7ea6ff, 3.2, 3.0, 7.85, 1.9, -1.25); // bedroom window fill (light 9 of 9)
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
   // v4: the modeled walnut wardrobe (plinth, shadow-gap doors, pulls); v3 otherwise.
@@ -747,7 +754,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }), 7.35, 3.0, 6.59);
   cove.rotation.y = Math.PI;
   decal(root, 6.15, 0.012, 5.9, 1.4, 0.8, 0x46e6ff, 0.12);
-  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 8)
+  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 9)
 
   // ---- Mia's cat tree (living room, by the window wall) ----------------------
   const tree = new Group();
