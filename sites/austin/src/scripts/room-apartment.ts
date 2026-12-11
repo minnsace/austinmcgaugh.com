@@ -432,7 +432,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }
   const terracotta = k.std(0x9b5d3b, { roughness: 0.85 });
   const herb = k.std(0x4f7a3c);
-  for (const [i, x] of [3.82, 3.98, 4.12].entries()) {
+  for (const [i, x] of (k.models.plants ? [] : [3.82, 3.98, 4.12]).entries()) {
     k.cyl(counterGroup, 0.05, 0.04, 0.09, terracotta, x, 0.965, -2.22);
     for (let j = 0; j < 4; j++) {
       const leaf = k.ball(counterGroup, 0.03, herb, x + Math.cos(j * 1.7 + i) * 0.03, 1.04 + j * 0.012, -2.22 + Math.sin(j * 1.7 + i) * 0.03);
@@ -634,9 +634,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
   const bedPrint = k.plane(root, 0.84, 0.54, k.std(0xffffff, { map: bedPrintMap }), 9.268, 1.72, -0.29);
   bedPrint.rotation.y = -Math.PI / 2;
   // Plant in the window corner.
-  k.cyl(root, 0.15, 0.12, 0.32, terracotta, 9.07, 0.16, -2.17);
+  if (!k.models.plants) k.cyl(root, 0.15, 0.12, 0.32, terracotta, 9.07, 0.16, -2.17);
   const leaf = k.std(0x41663a);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < (k.models.plants ? 0 : 16); i++) {
     const a = i * 2.39,
       y = 0.45 + (i % 6) * 0.1;
     const l = k.ball(root, 0.085, leaf, 9.07 + Math.cos(a) * 0.17, y, -2.17 + Math.sin(a) * 0.17);
@@ -713,8 +713,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
     k.cyl(root, 0.035, 0.035, 0.08, k.std(0xcfc7b8), 5.84, 0.9, 6.46);
   }
   // Plant on the floor by the vanity.
-  k.cyl(root, 0.11, 0.09, 0.24, terracotta, 5.58, 0.12, 6.42);
-  for (let i = 0; i < 10; i++) {
+  if (!k.models.plants) k.cyl(root, 0.11, 0.09, 0.24, terracotta, 5.58, 0.12, 6.42);
+  for (let i = 0; i < (k.models.plants ? 0 : 10); i++) {
     const a = i * 2.39;
     const l = k.ball(root, 0.06, leaf, 5.58 + Math.cos(a) * 0.1, 0.34 + (i % 4) * 0.07, 6.42 + Math.sin(a) * 0.1);
     l.scale.set(0.35, 1.6, 0.6);

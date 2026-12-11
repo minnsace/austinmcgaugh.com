@@ -382,7 +382,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -1552,10 +1552,14 @@ export async function startRoom(
     ball(lounge, 0.011, std(0xa68051), x, y + h / 2 - 0.02, -2.33);
   });
   // Leaf silhouettes, stems and a trailing pothos at the window, rather than green spheres.
+  // v4: the modeled plants set (fig, pothos, snake plant, rubber plant, basil)
+  // replaces every v3 plant; the primitives below build only without it.
+  const plantsModel = models.sets.plants;
   plantGroup.children
-    .slice(1)
+    .slice(plantsModel ? 0 : 1)
     .forEach((child: Group) => plantGroup.remove(child));
-  for (let i = 0; i < 18; i++) {
+  if (plantsModel) plantGroup.add(plantsModel);
+  for (let i = 0; i < (plantsModel ? 0 : 18); i++) {
     const a = i * 2.4,
       y = 0.35 + (i % 6) * 0.095;
     const stem = cyl(
@@ -1583,8 +1587,8 @@ export async function startRoom(
   }
   // Hanging pothos moved north over the Bible table in v3, clearing the
   // window light that now catches Mia on her cat tree.
-  cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
-  for (let vine = 0; vine < 5; vine++)
+  if (!plantsModel) cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
+  for (let vine = 0; vine < (plantsModel ? 0 : 5); vine++)
     for (let i = 0; i < 13; i++) {
       const z = 0.0 + Math.sin(i * 0.6 + vine) * 0.14,
         x = -2.41 + vine * 0.055,
