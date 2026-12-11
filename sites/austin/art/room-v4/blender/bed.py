@@ -14,7 +14,7 @@ from soft import cushion, pillow, drape
 def build():
     col = lib.clear_collection("set_bed")
     walnut = material("bed_walnut", "wood", "#4a2f1d", "#2b1a10", rough=(0.42, 0.6), bump=0.12, grain_axis="X")
-    walnut_z = material("bed_walnut_z", "wood", "#4a2f1d", "#2b1a10", rough=(0.42, 0.6), bump=0.12, grain_axis="Y")
+    walnut_z = material("bed_walnut_z", "wood", "#4a2f1d", "#2b1a10", rough=(0.42, 0.6), bump=0.12, grain_axis="Z")
     linen = material("bed_linen", "fabric", "#3a3a40", "#2c2c31", rough=(0.86, 0.96), bump=0.4, scale=1.5)
     ticking = material("bed_ticking", "fabric", "#b8b4ac", "#9a968e", rough=(0.85, 0.95), bump=0.3)
     duvet = material("bed_duvet", "fabric", "#26324a", "#1b2436", rough=(0.82, 0.95), bump=0.35)

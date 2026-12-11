@@ -9,6 +9,7 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -381,7 +382,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -687,6 +688,18 @@ export async function startRoom(
 
   const models = await modelsReady;
   textureBytes += models.textureBytes;
+  /** Move a loaded set's meshes named `prefix…` into `group` (world transform kept). */
+  const adoptModel = (set: ModelSet, group: Group, prefix: string) => {
+    const model = models.sets[set];
+    if (!model) return false;
+    const found: Mesh[] = [];
+    model.traverse((o: Object3D) => {
+      if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+    });
+    for (const o of found) group.attach(o);
+    return true;
+  };
+  const livingModel = !!models.sets.living;
 
   // ---- Gaming setup on the back wall ----
   // v4: the modeled desk set (desk, monitors, keyboard, speakers, headset, task
@@ -859,37 +872,48 @@ export async function startRoom(
   });
   leather.userData.upholstery = true;
   const cushion = leather;
-  box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
-  box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
-  const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
-  chairBack.rotation.x = -0.1;
-  box(chairGroup, 0.12, 0.24, 0.55, leather, -0.34, 0.6, 0);
-  box(chairGroup, 0.12, 0.24, 0.55, leather, 0.34, 0.6, 0);
-  for (const [lx, lz] of [
-    [-0.28, -0.24],
-    [0.28, -0.24],
-    [-0.28, 0.24],
-    [0.28, 0.24],
-  ] as const) {
-    box(chairGroup, 0.06, 0.34, 0.06, std(0x4a3520), lx, 0.17, lz);
+  if (!livingModel) {
+  // v3 armchair
+    box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
+    box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
+    const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
+    chairBack.rotation.x = -0.1;
+    box(chairGroup, 0.12, 0.24, 0.55, leather, -0.34, 0.6, 0);
+    box(chairGroup, 0.12, 0.24, 0.55, leather, 0.34, 0.6, 0);
+    for (const [lx, lz] of [
+      [-0.28, -0.24],
+      [0.28, -0.24],
+      [-0.28, 0.24],
+      [0.28, 0.24],
+    ] as const) {
+      box(chairGroup, 0.06, 0.34, 0.06, std(0x4a3520), lx, 0.17, lz);
+    }
   }
+  adoptModel("living", chairGroup, "living_chair");
   register(chairGroup, HOTSPOTS.chair);
 
   const tableGroup = new Group();
   scene.add(tableGroup);
   const tableWood = std(0x5e4128);
-  cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
-  cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
-  cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
-  cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.1, 0.615, -0.64);
+  if (!livingModel) {
+  // v3 side table and cup
+    cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
+    cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
+    cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
+    cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.1, 0.615, -0.64);
+  }
 
   const bibleGroup = new Group();
   bibleGroup.position.set(-2.34, 0.578, -0.46);
   bibleGroup.rotation.y = 0.4;
   scene.add(bibleGroup);
-  box(bibleGroup, 0.17, 0.045, 0.24, std(0x5e2620), 0, 0.022, 0);
-  box(bibleGroup, 0.155, 0.036, 0.225, std(0xe8dcc0), 0.006, 0.024, 0);
-  box(bibleGroup, 0.03, 0.004, 0.1, std(0xb03030), 0, 0.048, 0.15);
+  if (!livingModel) {
+  // v3 Bible
+    box(bibleGroup, 0.17, 0.045, 0.24, std(0x5e2620), 0, 0.022, 0);
+    box(bibleGroup, 0.155, 0.036, 0.225, std(0xe8dcc0), 0.006, 0.024, 0);
+    box(bibleGroup, 0.03, 0.004, 0.1, std(0xb03030), 0, 0.048, 0.15);
+  }
+  adoptModel("living", bibleGroup, "living_bible");
   register(bibleGroup, HOTSPOTS.bible);
 
   // ---- Rug and Mia ----
@@ -951,40 +975,43 @@ export async function startRoom(
   const dumbbellGroup = new Group();
   scene.add(dumbbellGroup);
   const iron = std(0x2c2e33);
-  for (const dz of [-0.12, 0.12]) {
-    const handle = cyl(
-      dumbbellGroup,
-      0.016,
-      0.016,
-      0.15,
-      iron,
-      2.42,
-      0.045,
-      2.38 + dz,
-    );
-    handle.rotation.z = Math.PI / 2;
-    const plateA = cyl(
-      dumbbellGroup,
-      0.075,
-      0.075,
-      0.03,
-      iron,
-      2.35,
-      0.045,
-      2.38 + dz,
-    );
-    plateA.rotation.z = Math.PI / 2;
-    const plateB = cyl(
-      dumbbellGroup,
-      0.075,
-      0.075,
-      0.03,
-      iron,
-      2.49,
-      0.045,
-      2.38 + dz,
-    );
-    plateB.rotation.z = Math.PI / 2;
+  if (!livingModel) {
+  // v3 dumbbells
+    for (const dz of [-0.12, 0.12]) {
+      const handle = cyl(
+        dumbbellGroup,
+        0.016,
+        0.016,
+        0.15,
+        iron,
+        2.42,
+        0.045,
+        2.38 + dz,
+      );
+      handle.rotation.z = Math.PI / 2;
+      const plateA = cyl(
+        dumbbellGroup,
+        0.075,
+        0.075,
+        0.03,
+        iron,
+        2.35,
+        0.045,
+        2.38 + dz,
+      );
+      plateA.rotation.z = Math.PI / 2;
+      const plateB = cyl(
+        dumbbellGroup,
+        0.075,
+        0.075,
+        0.03,
+        iron,
+        2.49,
+        0.045,
+        2.38 + dz,
+      );
+      plateB.rotation.z = Math.PI / 2;
+    }
   }
 
   const plaqueGroup = new Group();
@@ -1053,44 +1080,49 @@ export async function startRoom(
     );
     pillow.rotation.x = 0.22;
   }
-  box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
-  for (const x of [0.3, 1.13])
-    for (const z of [0.97, 1.83])
-      box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
-  box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
-  for (let i = 0; i < 5; i++) {
-    const book = box(
+  if (!livingModel) {
+  // v3 coffee table and clutter
+    box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
+    for (const x of [0.3, 1.13])
+      for (const z of [0.97, 1.83])
+        box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
+    box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
+    for (let i = 0; i < 5; i++) {
+      const book = box(
+        lounge,
+        0.29,
+        0.035,
+        0.21,
+        std(bookColors[i]),
+        0.68,
+        0.16 + i * 0.035,
+        1.35,
+      );
+      book.rotation.y = i * 0.13;
+    }
+    const magazine = box(
       lounge,
-      0.29,
-      0.035,
-      0.21,
-      std(bookColors[i]),
-      0.68,
-      0.16 + i * 0.035,
-      1.35,
+      0.32,
+      0.012,
+      0.24,
+      std(0xc3ac84),
+      0.85,
+      0.46,
+      1.63,
     );
-    book.rotation.y = i * 0.13;
+    magazine.rotation.y = 0.25;
+    box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
+    cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
+    cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
+    const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
+    disposables.push(mugHandleGeo);
+    const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
+    mugHandle.position.set(0.97, 0.51, 1.12);
+    lounge.add(mugHandle);
+    box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
   }
-  const magazine = box(
-    lounge,
-    0.32,
-    0.012,
-    0.24,
-    std(0xc3ac84),
-    0.85,
-    0.46,
-    1.63,
-  );
-  magazine.rotation.y = 0.25;
-  box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
-  cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
-  cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
-  const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
-  disposables.push(mugHandleGeo);
-  const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
-  mugHandle.position.set(0.97, 0.51, 1.12);
-  lounge.add(mugHandle);
-  box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
+  // v4: side table, cup, coffee table and its clutter, and the dumbbells.
+  adoptModel("living", lounge, "living_main");
   // Floor lamp, desk shade and three suspended Edison bulbs; only two real practical lights.
   cyl(lounge, 0.19, 0.2, 0.035, metal, 1.7, 0.02, 2.35);
   cyl(lounge, 0.015, 0.015, 1.67, metal, 1.7, 0.85, 2.35);

@@ -229,7 +229,10 @@ def material(name, kind, base, base2=None, rough=(0.5, 0.7), metal=0.0, bump=0.3
 
     kind: leather | wood | fabric | metal | plastic | ceramic | stone | paper | fur | carpet | sisal | plain
     base/base2: hex colours; rough: (min, max) roughness range driven by the pattern.
+    grain_axis: the direction wood grain runs, in three.js axes like every other
+    coordinate in these scripts ('Y' is up).
     """
+    grain_axis = {"X": "X", "Y": "Z", "Z": "Y"}[grain_axis]  # three.js -> Blender
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
