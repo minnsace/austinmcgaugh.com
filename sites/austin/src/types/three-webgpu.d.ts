@@ -90,3 +90,4 @@ declare module "three/tsl" {
   export const normalView: any;
   export const positionViewDirection: any;
 }
+declare module "three/webgpu" { export const FogExp2:any; }

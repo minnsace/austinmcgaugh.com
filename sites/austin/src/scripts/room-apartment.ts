@@ -58,6 +58,7 @@ export interface ApartmentHandle {
   bedroomWindow: { x0: number; x1: number; y0: number; y1: number; z: number };
   /** Mia's group, so her hotspot can be raycast and framed. */
   mia: Group;
+  display(time:string,condition:string,warning:string):void;
   update(now: number): void;
 }
 
@@ -370,10 +371,10 @@ export function buildApartment(k: Kit): ApartmentHandle {
       c.strokeRect(6, 6, w - 12, h - 12);
       c.fillStyle = "#bff6ff";
       c.font = "600 30px system-ui, sans-serif";
-      c.fillText("11:48", 18, 48);
+
       c.font = "15px system-ui, sans-serif";
       c.fillStyle = "#7fe3f0";
-      c.fillText("RAIN · 54°F", 18, 72);
+
       c.fillStyle = "#ffd59a";
       c.fillText("NOTES", 18, 108);
       c.fillStyle = "#d6eef2";
@@ -866,6 +867,20 @@ export function buildApartment(k: Kit): ApartmentHandle {
     floors,
     bedroomWindow,
     mia,
+    display(time,condition,warning){
+      const c=fridgeScreenMap.image.getContext("2d");
+      c.fillStyle="#06121a";c.fillRect(12,10,fridgeScreenMap.image.width-24,78);
+      c.fillStyle="#cbefff";c.font="600 26px Instrument Sans";c.fillText(time,18,46,170);
+      c.font="16px Instrument Sans";c.fillText(condition,18,73,176);
+      if(warning){
+        c.fillStyle="#842f10";c.fillRect(10,90,190,160);c.fillStyle="white";
+        for(let i=0;i<7;i++)c.fillText(warning.slice(i*21,i*21+21),15,111+i*20,170);
+      }
+      fridgeScreenMap.needsUpdate=true;
+      const m=mirrorUi.image.getContext("2d");
+      m.clearRect(35,35,440,122);m.fillStyle="#bfefff";m.font="54px Instrument Sans";
+      m.fillText(time,48,99);m.font="22px Instrument Sans";m.fillText(condition,49,141);mirrorUi.needsUpdate=true;
+    },
     update() {},
   };
 }
@@ -907,10 +922,10 @@ const mirrorPainter: Painter = (c, w, h) => {
   c.strokeRect(22, 22, w - 44, h - 44);
   c.fillStyle = cyan;
   c.font = "300 64px system-ui, sans-serif";
-  c.fillText("11:48", 48, 104);
+
   c.font = "22px system-ui, sans-serif";
   c.fillStyle = "rgba(160,240,255,.85)";
-  c.fillText("THU · RAIN · 54°F", 50, 140);
+
   c.fillRect(48, 168, w - 96, 2);
   c.fillStyle = "#ffd59a";
   c.font = "600 22px system-ui, sans-serif";

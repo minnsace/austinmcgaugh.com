@@ -1,3 +1,4 @@
+import type {Weather,lighting} from "./kc";
 import {
   AdditiveBlending,
   BackSide,
@@ -364,7 +365,22 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     size(512, 256, 256),
   );
   rainMap.wrapS = rainMap.wrapT = RepeatWrapping;
-  const rainSheets: { map: any; speed: number }[] = [];
+  const rainSheets: { map: any; sheet:any; base:number; speed: number }[] = [];
+  const panes:any[]=[],trails:any[]=[],veils:any[]=[];
+  let snow=false,wind=0;
+  const flakes=k.canvasTexture((c,w,h)=>{
+    const r=random(135);for(let i=0;i<215;i++){c.fillStyle="rgba(238,245,255,"+(.36+r()*.6)+")";c.beginPath();c.arc(r()*w,r()*h,.6+r()*2.1,0,Math.PI*2);c.fill()}
+  },512,512);
+  const frost=k.canvasTexture((c,w,h)=>{
+    const r=random(46);
+    for(let x=0;x<w;x++){
+      const depth=(.036+.018*Math.sin(x*.05)+.008*r())*h;
+      const g=c.createLinearGradient(0,h-depth*4,0,h);
+      g.addColorStop(0,"#c6dae300");g.addColorStop(.75,"#c6dae35e");g.addColorStop(.81,"#dce8efda");g.addColorStop(1,"#f3ffff");
+      c.fillStyle=g;c.fillRect(x,0,1,h);
+    }
+    for(let i=0;i<4800;i++){c.fillStyle="#ffffff30";c.fillRect(r()*w,h-r()**3*h,1,1+r()*4)}
+  },512,256);
   const rainLayers = [
     { offset: 0.9, opacity: 0.34, density: 1.3, speed: 1.6 },
     { offset: 2.6, opacity: 0.24, density: 0.95, speed: 1.25 },
@@ -393,7 +409,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
         sheet.rotation.y = Math.PI / 2;
       } else sheet.position.set(mid, STREET_Y + height / 2 + 2, win.plane - layer.offset);
       root.add(sheet);
-      rainSheets.push({ map, speed: layer.speed * (0.9 + rainSheets.length * 0.07) });
+      rainSheets.push({ map, sheet,base:layer.opacity, speed: layer.speed * (0.9 + rainSheets.length * 0.07) });
     }
 
   // ---- Water on the glass ----------------------------------------------------
@@ -520,7 +536,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       glass.position.set(win.plane, midY, midU);
       glass.rotation.y = Math.PI / 2;
     } else glass.position.set(midU, midY, win.plane);
-    root.add(glass);
+    root.add(glass);panes.push(glass);
+    const veil=new Mesh(glass.geometry,k.basic({map:frost,transparent:true,depthWrite:false}));
+    veil.position.copy(glass.position);veil.rotation.copy(glass.rotation);veil.renderOrder=2;
+    root.add(veil);veils.push(veil);
 
     // Running streaks: instanced quads on the inside face of the glass.
     const count = win.streaks;
@@ -535,7 +554,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       depthWrite: false,
     }), count);
     streaks.frustumCulled = false;
-    root.add(streaks);
+    root.add(streaks);trails.push(streaks);
     const sr = random(win.facing === "west" ? 91 : 92);
     const clearOfMullions = (u: number) => win.mullions.every((m) => Math.abs(u - m) > 0.05);
     const spawn = (s: Streak, anywhere: boolean) => {
@@ -606,9 +625,30 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
 
   return {
     root,
+    conditions(light:ReturnType<typeof lighting>,w:Weather){
+       const wet=Math.min(1,light.wet+w.water*.035);
+       snow=w.state==="snow";wind=w.wind;
+       const c=skyMap.image.getContext("2d"),width=skyMap.image.width,height=skyMap.image.height;
+       const g=c.createLinearGradient(0,0,0,height);
+       g.addColorStop(0,light.day>.35?"#4178ad":"#04071a");
+       g.addColorStop(.43,light.warm>.39?"#ee9661":light.day>.35?"#adcee6":"#364669");
+       g.addColorStop(.52,light.warm>.39?"#bc5867":"#727283");
+       g.addColorStop(1,"#121622");
+       c.fillStyle=g;c.fillRect(0,0,width,height);
+       c.fillStyle="rgba(147,151,160,"+w.cloud*.65+")";c.fillRect(0,0,width,height);skyMap.needsUpdate=true;
+       sky.material.fog=false;
+       for(const r of rainSheets){
+         r.sheet.visible=wet>.02;r.sheet.material.opacity=r.base*wet*(snow?2.5:1.22);
+         const source=snow?flakes.source:rainMap.source;
+         if(r.map.source!==source){r.map.source=source;r.map.needsUpdate=true}
+       }
+       for(const p of panes){p.material.opacity=snow?.27:wet|| (w.state==="fog"?.62:.025)}
+       for(const p of trails)p.visible=!snow&&wet>.15;
+       for(const v of veils){v.visible=snow||w.state==="fog"||(w.temp!==null&&w.temp<33);v.material.opacity=snow?.94:.28}
+    },
     update(dt: number) {
       if (!k.reducedMotion)
-        for (const r of rainSheets) r.map.offset.y += r.speed * dt * 0.9;
+        for(const r of rainSheets){r.map.offset.y+=r.speed*dt*(snow?.068:.9);r.map.offset.x+=wind*dt*.012}
       for (const u of updaters) u(dt);
     },
   };

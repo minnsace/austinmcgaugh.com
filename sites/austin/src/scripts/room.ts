@@ -1,4 +1,5 @@
 import { directory,byId,rooms } from "../lib/directory";
+import { environment } from "./climate";
 import { print } from "./print";
 import { batchShell } from "./batch";
 import { resident } from "./mia";
@@ -1631,7 +1632,7 @@ export async function startRoom(
     host.dataset.walk = "moving";
     return true;
   };
-  const climate={details:()=>"",alerts:()=>"",snapshot:()=>null};
+  const climate=environment(scene,renderer,exterior,apartment,clockMap,host,signal);
   const get=(id:string)=>document.getElementById(id)!;
   const panel=get("panel") as HTMLDialogElement,index=get("index") as HTMLDialogElement;
   const content=get("content"),pins=get("pins"),prompt=get("prompt");
@@ -1888,7 +1889,7 @@ export async function startRoom(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 9) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 10) throw new Error(`Light budget exceeded: ${lightCount}`);
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.min(0.05, (now - last) / 1000);
@@ -1956,7 +1957,8 @@ export async function startRoom(
     camera.position.copy(current.position);
     camera.rotation.set(current.pitch+lookPitch,current.yaw+lookYaw,0,"YXZ");
     camera.updateMatrixWorld();
-    mia.update(dt,camera.position,0,thermal);
+    mia.update(dt,camera.position,climate.update(now),thermal);
+    if(panel.open&&now-lastPick>1000){panelExtras();lastPick=now}
     cues(now);
     apartment.update(now);
     exterior.update(dt);

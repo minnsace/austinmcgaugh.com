@@ -4,3 +4,4 @@
 - 2026-12-12 16:23:25 -06:00 · f9677f5 · docs: audit ten local views, map content and inventory routes
 - 2026-12-12 16:28:02 -06:00 · f0d3bfe · feat: sculpt Mia and lounge and animate resident with needs, gait and perch routes
 - 2026-12-12 16:46:12 -06:00 · 750e0ce · feat: fit all four rooms with finish carpentry, game prints and batched surfaces
+- 2026-12-12 17:48:28 -06:00 · 5dc4af9 · feat: replace front door, object panels, touch and keyboard navigation and semantic directory
