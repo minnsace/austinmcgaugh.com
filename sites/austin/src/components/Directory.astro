@@ -1,0 +1,7 @@
+---
+import {sections} from "../lib/directory";
+---
+<nav aria-label="Building directory" class="directory">
+{Object.entries(sections).map(([slug,name])=><a href={'/'+slug+'/'} aria-current={Astro.url.pathname==='/'+slug+'/'?'page':undefined}>{name}</a>)}
+<a href="/resume.pdf" target="_blank" rel="noopener">Résumé <small>PDF ↗ (new tab)</small></a>
+</nav>

@@ -1,42 +1,77 @@
 ---
-import ContentPanel from "@digital-forge/ui/ContentPanel.astro";
-import PortalGrid from "@digital-forge/ui/PortalGrid.astro";
-import { brand } from "../brand/manifest";
-import LatestStrip from "../components/LatestStrip.astro";
-import { loadJournal, loadProjects, loadWorkshop } from "../lib/content";
-import Base from "../layouts/Base.astro";
-
-const posts = await loadJournal();
-const projects = await loadProjects();
-const updates = await loadWorkshop();
-const datedProjects = projects.filter((project) => project.data.date);
-const latestProject = datedProjects.sort((a, b) => b.data.date!.getTime() - a.data.date!.getTime())[0];
-
+import Door from "../layouts/Door.astro";
+import Directory from "../components/Directory.astro";
+import Links from "../components/Links.astro";
+import {directory,rooms,sections} from "../lib/directory";
 ---
-
-<Base description={brand.description}>
-  <ContentPanel variant="hero">
-    <p class="kicker">Software engineer · Game developer</p>
-    <h1>I build software and <span class="accent">games.</span></h1>
-    <p class="lede">
-      I’m Austin McGaugh, founder of Minnsace Inc. I build software and games, including FreeSnakeGame.com.
-    </p>
-    <div class="hero-actions">
-      <a class="button" href="/projects/">See projects</a>
-      <a class="text-link" href="/about/">About Austin</a>
-    </div>
-  </ContentPanel>
-  <ContentPanel class="shard-rail">
-    <h2>Latest</h2>
-    <LatestStrip
-      article={posts.find((post) => post.data.type === "article")}
-      video={posts.find((post) => post.data.type === "video")}
-      project={latestProject}
-      update={updates[0]}
-    />
-  </ContentPanel>
-  <ContentPanel class="shard-chips">
-    <h2>Sections</h2>
-    <PortalGrid portals={brand.portals} />
-  </ContentPanel>
-</Base>
+<Door>
+<main id="landing">
+ <div class="threshold">
+ <h1>Austin McGaugh</h1>
+ <p>Step inside my Kansas City apartment to explore my games and work.</p>
+ <button id="enter" class="primary" hidden>Enter the apartment <span aria-hidden="true">→</span></button>
+ <p role="status" id="progress"></p>
+ </div>
+ <section id="rotate" hidden>
+ <svg viewBox="0 0 32 32" width="36" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>
+ <p>Turn your phone sideways — the apartment needs the wide view.</p>
+ <small id="rescue" hidden>Rotation locked? Check your phone’s rotation lock.</small>
+ <button id="portrait">Continue in portrait anyway</button>
+ </section>
+ <Directory/>
+ <div id="pocket" hidden>
+ <p>Software engineer, game developer, and founder of Minnsace Inc.</p>
+ <h2>Games</h2>
+ {directory.filter(e=>e.section==="games"&&e.id.startsWith("poster")).map(e=><article><h3>{e.title}</h3><p>{e.body}</p><Links links={e.links}/></article>)}
+ <article><h3>FreeSnakeGame</h3><Links links={[["FreeSnakeGame","https://freesnakegame.com/"]]}/></article>
+ <h2>Contact</h2><Links links={directory.find(e=>e.id==="contact")!.links}/>
+ </div>
+</main>
+<section id="room-stage" hidden aria-label="Apartment">
+ <canvas tabindex="0" id="room-canvas" aria-label="Walk with W A S D. Arrow keys look around. E opens an object. M opens the index."></canvas>
+ <div id="pins" aria-hidden="true"></div>
+ <div id="hud">
+ <button id="current" aria-label="Room and controls">Living room</button>
+ <button id="weather" aria-label="Kansas City clock and weather">Kansas City</button>
+ <button id="touch" aria-label="What can I touch?" title="What can I touch?" aria-pressed="false">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
+ <button id="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM11 3v11H3m12 0h6m-6 0v7"/></svg>Index</button>
+ </div>
+ <button id="prompt" hidden></button>
+ <div id="stick" aria-hidden="true"><span></span></div>
+ <dialog id="index" aria-labelledby="index-title">
+ <button class="close" aria-label="Close index">×</button>
+ <h2 id="index-title">Apartment index</h2>
+ <div class="columns">
+ <div>
+ <div class="plan">{Object.entries(rooms).map(([room,label])=><button class={room} data-room={room}>{label}</button>)}</div>
+ <p class="hint">Choose a room to walk there, or select an object to go straight to it.</p>
+ <label><input id="comfort" type="checkbox"/> Reduce camera motion</label>
+ <label><input id="sound" type="checkbox"/> Window sounds</label>
+ <a class="into" href="/about/">Building directory →</a>
+ <button id="leave">Return to front door</button>
+ </div>
+ <div class="objects">{Object.entries(rooms).map(([room,name])=>room!=="hall"&&<section>
+ <h3>{name}</h3>
+ {directory.filter(e=>e.room===room).map(e=><button data-id={e.id}>{e.label}<span aria-hidden="true">→</span></button>)}</section>)}</div>
+ </div>
+ </dialog>
+ <dialog id="panel" aria-labelledby="title">
+ <button class="close" aria-label="Close panel">×</button>
+ <div id="content"></div>
+ <button id="copy">Copy link</button>
+ </dialog>
+ {directory.map(e=><div hidden id={"item-"+e.id}>
+ <small>{rooms[e.room]} · {e.label.split(" · ")[0]}</small>
+ <h2 class="panel-heading">{e.title}</h2><p>{e.body}</p>
+ {e.id==="clock"&&<p class="forecast"></p>}
+ {e.id==="fridge"&&<p class="alerts"></p>}
+ {e.id==="door"&&<button id="begin" class="primary">Explore the apartment →</button>}
+ {e.more&&<details><summary>More</summary><p>{e.more}</p></details>}
+ <Links links={e.links}/>
+ {["poster-deadlight-tavern","games-shelf"].includes(e.id)&&<div class="widget"><small>Deadlight Tavern · store.steampowered.com · Store actions open a new tab</small></div>}
+ {e.id!=="door"&&<a class="into" href={"/"+e.section+"/#"+(e.id==="bed"||e.id==="window"?"journal":e.id)}>{e.id==="bed"||e.id==="window"?"Read the journal":sections[e.section]+" in the directory"} →</a>}
+ </div>)}
+</section>
+<script>import {bootRoom} from "../scripts/boot-room";bootRoom();</script>
+</Door>

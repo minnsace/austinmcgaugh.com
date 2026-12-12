@@ -1,147 +1,55 @@
-import {
-  readForgeChoice,
-  resolveQuality,
-  shouldStartForge,
-} from "@digital-forge/runtime";
-import type { QualityTier } from "@digital-forge/runtime";
-
-/**
- * Boot for the /home3d/ room page. Mirrors boot-forge.ts: probe first,
- * resolve a quality tier with the runtime's three-free helpers, and only
- * then lazy-import the heavy scene module after first paint. If anything
- * says quiet — reduced motion, Save-Data, a stored quiet choice, no
- * WebGL2 — the page keeps its poster and link list and no canvas starts.
- *
- * The probe asks for WebGL2 specifically: the room's WebGPU renderer
- * falls back to a WebGL2 backend, so WebGL2 is the floor either way.
- */
-export function bootRoom() {
-  const host = document.getElementById("room-stage");
-  const canvas = document.getElementById(
-    "room-canvas",
-  ) as HTMLCanvasElement | null;
-  const cardRoot = document.getElementById("room-card");
-  const cardTitle = document.getElementById("room-card-title");
-  const cardLine = document.getElementById("room-card-line");
-  const cardLink = document.getElementById(
-    "room-card-link",
-  ) as HTMLAnchorElement | null;
-  const cardClose = document.getElementById(
-    "room-card-close",
-  ) as HTMLButtonElement | null;
-  const backButton = document.getElementById(
-    "room-back",
-  ) as HTMLButtonElement | null;
-  if (
-    !host ||
-    !canvas ||
-    !cardRoot ||
-    !cardTitle ||
-    !cardLine ||
-    !cardLink ||
-    !cardClose ||
-    !backButton
-  )
-    return;
-
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
-  const saveData =
-    (navigator as Navigator & { connection?: NetworkInformation }).connection
-      ?.saveData === true;
-  const webgl = probeWebGL2();
-  const desktop =
-    window.matchMedia("(min-width: 900px) and (pointer: fine)").matches ||
-    (window.matchMedia("(min-width: 1200px)").matches &&
-      !window.matchMedia("(pointer: coarse)").matches);
-
-  let choice: "quiet" | "full" | null = null;
-  try {
-    choice = readForgeChoice(localStorage);
-  } catch {
-    choice = null;
-  }
-
-  if (!shouldStartForge({ choice, reducedMotion, saveData, webgl })) {
-    host.dataset.quality = "quiet";
-    return;
-  }
-  let tier: QualityTier = resolveQuality({
-    reducedMotion,
-    saveData,
-    webgl,
-    desktop,
-  });
-  if (import.meta.env.DEV) {
-    const requested = new URLSearchParams(location.search).get("room-tier");
-    if (
-      requested === "standard" ||
-      requested === "high" ||
-      requested === "quest" ||
-      requested === "quiet"
-    )
-      tier = requested;
-  }
-  if (tier === "quiet") {
-    host.dataset.quality = "quiet";
-    return;
-  }
-
-  let started = false;
-  const start = async () => {
-    if (started) return;
-    started = true;
-    try {
-      const room = await import("./room");
-      await room.startRoom(host, {
-        canvas,
-        tier,
-        reducedMotion,
-        card: {
-          root: cardRoot,
-          title: cardTitle,
-          line: cardLine,
-          link: cardLink,
-          close: cardClose,
-        },
-        backButton,
-      });
-      host.dataset.quality = tier;
-      host.classList.add("room-live");
-    } catch (error) {
-      console.error(error);
-      host.dataset.quality = "quiet";
-    }
-  };
-
-  const requestIdle = (
-    window as Window & {
-      requestIdleCallback?: (
-        cb: () => void,
-        options?: { timeout: number },
-      ) => void;
-    }
-  ).requestIdleCallback;
-  if (requestIdle) requestIdle(() => void start(), { timeout: 1500 });
-  else
-    window.addEventListener(
-      "load",
-      () => window.setTimeout(() => void start(), 200),
-      { once: true },
-    );
-}
-
-interface NetworkInformation {
-  saveData?: boolean;
-}
-
-function probeWebGL2(): boolean {
-  try {
-    const probe = document.createElement("canvas");
-    const gl = probe.getContext("webgl2");
-    return Boolean(gl && gl.getParameter(gl.VERSION));
-  } catch {
-    return false;
-  }
+import {byId} from "../lib/directory";
+const el=(id:string)=>document.getElementById(id)!;
+export function bootRoom(){
+ const landing=el("landing"),host=el("room-stage"),enter=el("enter") as HTMLButtonElement,rotate=el("rotate"),pocket=el("pocket"),progress=el("progress");
+ const pref=matchMedia("(prefers-reduced-motion: reduce)");
+ const portrait=matchMedia("(orientation: portrait)");
+ const phone=()=>matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height,innerWidth,innerHeight)<600 && Math.min(screen.width,screen.height)<600;
+ let opt=false,shown=false,starting=false,ready=false,timer=0,returning=false;
+ const record=(key:string)=>{
+    try{const k="door.count."+key;localStorage.setItem(k,String((Number(localStorage.getItem(k))||0)+1))}catch{}
+ };
+ try{opt=sessionStorage.getItem("portrait")==="yes";returning=!!sessionStorage.getItem("apartment")}catch{}
+ const canRender=!!document.createElement("canvas").getContext("webgl2");
+ const deep=byId.has(location.hash.slice(1));
+ const gate=()=>phone()&&portrait.matches&&!opt;
+ function refresh(){
+   const locked=gate();
+   if(locked&&!shown){
+      shown=true;record("shown");timer=window.setTimeout(()=>el("rescue").hidden=false,9000);
+   }else if(!locked&&shown){
+      shown=false;clearTimeout(timer);el("rescue").hidden=true;record(opt?"portrait":"rotated");
+   }
+   rotate.hidden=!locked;pocket.hidden=!locked;
+   landing.hidden=ready&&!locked;host.hidden=!starting||locked;
+   enter.hidden=locked||!canRender;
+   if(!canRender)progress.textContent="3D is unavailable here. Explore the building directory below.";
+   if(!locked&&canRender&&(deep||returning)&&!starting)void launch(false);
+ }
+ async function launch(gesture:boolean){
+   if(starting||gate()||!canRender)return;
+   starting=true;enter.disabled=true;
+   if(gesture&&/Android/.test(navigator.userAgent)&&phone()&&!opt){
+     document.documentElement.requestFullscreen?.().then(()=>(screen.orientation as any).lock?.("landscape")).catch(()=>{});
+   }
+   progress.textContent="Opening the apartment…";
+   host.hidden=false;host.style.visibility="hidden";
+   try{
+     const {startRoom}=await import("./room");
+     const handle=await startRoom(host,{canvas:el("room-canvas") as HTMLCanvasElement,tier:phone()||matchMedia("(pointer:coarse)").matches?"standard":"high",reducedMotion:pref.matches});
+     window.addEventListener("pagehide",e=>{if(!e.persisted)handle.dispose()});
+     ready=true;host.classList.add("room-live");host.style.visibility="";refresh();
+     if(!host.querySelector("dialog[open]"))el("room-canvas").focus();
+   }catch(e){
+     console.error(e);host.hidden=true;progress.textContent="The room couldn’t load. The building directory is open below.";
+     enter.hidden=true;
+   }
+ }
+ enter.onclick=()=>void launch(true);
+ el("portrait").onclick=()=>{opt=true;try{sessionStorage.setItem("portrait","yes")}catch{}refresh();void launch(false)};
+ window.addEventListener("pagehide",()=>{if(shown)record("left")});
+ window.addEventListener("resize",refresh);portrait.addEventListener("change",refresh);
+ screen.orientation?.addEventListener("change",refresh);
+ if(import.meta.env.DEV&&location.search.includes("room-stance"))returning=true;
+ refresh();
 }

@@ -1,0 +1,33 @@
+---
+import {getCollection,render} from "astro:content";
+import Door from "../layouts/Door.astro";
+import Directory from "../components/Directory.astro";
+import Links from "../components/Links.astro";
+import {directory,sections} from "../lib/directory";
+import type {Section} from "../lib/directory";
+export function getStaticPaths(){return Object.keys(sections).map(section=>({params:{section}}))}
+const section=Astro.params.section as Section;
+const entries=directory.filter(e=>e.section===section);
+const projects=(await getCollection("projects")).sort((a,b)=>a.data.order-b.data.order);
+const posts=await getCollection("journal",p=>!p.data.draft);
+const content=await Promise.all((section==="games"?projects:section==="work"?posts:[]).map(async p=>({p,...await render(p)})));
+---
+<Door title={sections[section]} description={entries[0].body}>
+<main class="page">
+<header><a href="/">← Austin McGaugh</a><Directory/></header>
+<h1>{sections[section]}</h1>
+{entries.map(e=><article id={e.id}>
+ <small>{e.label}</small>
+ <h2>{e.title}</h2><p>{e.body}</p>{e.more&&<p>{e.more}</p>}
+ <Links links={e.links}/>
+ <a class="into" href={"/#"+e.id}>Visit in the apartment →</a>
+</article>)}
+{content.map(({p,Content})=><article class="prose" id={p.collection==="journal"?"journal":p.id}>
+ <small>{p.collection==="journal"?"Journal · "+p.data.tags.join(" · "):p.data.platform+" · "+p.data.status} {p.data.date?.toISOString().slice(0,10)}</small>
+ <h2>{p.data.title}</h2>
+ <p>{p.data.description}</p><Content/>
+ {p.collection==="projects"&&p.data.url&&<Links links={[[p.data.linkLabel!,p.data.url]]}/>}
+</article>)}
+<footer><Directory/></footer>
+</main>
+</Door>
