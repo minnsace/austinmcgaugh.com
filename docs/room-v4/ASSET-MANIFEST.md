@@ -167,3 +167,10 @@ Blender (EEVEE) renders of the baked asset in a reference shell of its room, in 
 ## Living Mia · December 12 design
 
 Replace set 6 with an articulated short-haired blue-gray loaf, 0.38 m curled length, ~0.25 m width, ~0.29 m standing shoulder height. Separate ears, head, eyes, legs, torso and tail. Chin slightly lighter, full coat on chest and paws. Yellow-green irises. Target 165k triangles, 2.5 MB shipped, one 512² coat texture. Corrugated lounge and striped mouse at eye level on the tree, plus small apartment furnishings, allowance 100k triangles and 1.5 MB. Full room limits 1.5M and 25 MB.
+
+| Resident assets | Triangles | Raw bytes | Meshopt bytes |
+| --- | ---: | ---: | ---: |
+| Mia, 512² coat | 95,292 | 3,066,004 | 879,468 |
+| Lounge and striped toy | 3,668 | 135,520 | 36,208 |
+
+See rebuild/mia for the three pre-export Cycles angles. The sleep pose is the bind pose. The runtime poses the individual mesh nodes around local pivots.

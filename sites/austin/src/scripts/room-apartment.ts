@@ -2,12 +2,12 @@ import {
   AdditiveBlending,
   BoxGeometry,
   ConeGeometry,
+  TorusGeometry,
   Group,
   Mesh,
   Object3D,
   PointLight,
   RepeatWrapping,
-  TorusGeometry,
 } from "three/webgpu";
 import { DOOR_HEIGHT, DOORWAYS, ROOMS, WALL_HEIGHT } from "./room-navigation";
 import { plaster, tile, stone, rope } from "./room-surfaces";
@@ -785,53 +785,10 @@ export function buildApartment(k: Kit): ApartmentHandle {
     const cushionMat = k.std(0xd9ccb2, { roughness: 1 });
     k.cyl(tree, 0.205, 0.215, 0.06, cushionMat, -0.05, 1.44, 0, 28);
   }
-  // Mia. v4: curled asleep in the perch bed, body top ~1.68 m (modeled, world
-  // coordinates); v3 fallback: sitting upright, head at ~1.65 m — eye level.
   const mia = new Group();
-  mia.position.set(-2.34, 1.47, 3.29);
   root.add(mia);
-  if (k.models.mia) {
-    mia.position.set(0, 0, 0);
-    mia.add(k.models.mia);
-  } else {
-    // Dark grey fur, lifted a touch so her front never sinks into the dark.
-    const fur = k.std(0x5d5a64, { roughness: 0.9, emissive: 0x1a222c, emissiveIntensity: 1 });
-    const haunch = k.ball(mia, 0.09, fur, -0.035, 0.065, 0);
-    haunch.scale.set(1.1, 0.78, 1.05);
-    const chest = k.ball(mia, 0.06, fur, 0.035, 0.125, 0);
-    chest.scale.set(0.85, 1.45, 0.9);
-    const bib = k.ball(mia, 0.04, k.std(0x9d958c, { roughness: 1, emissive: 0x26221e }), 0.062, 0.12, 0);
-    bib.scale.set(0.45, 1.25, 0.85);
-    k.ball(mia, 0.062, fur, 0.06, 0.19, 0).scale.set(0.95, 0.92, 1.05); // head centre at 1.47 + 0.19 = 1.66 m
-    const muzzle = k.ball(mia, 0.025, k.std(0x77727a, { roughness: 1, emissive: 0x1a1a1e }), 0.112, 0.174, 0);
-    muzzle.scale.set(0.7, 0.7, 1.25);
-    k.ball(mia, 0.006, k.std(0x2a1a1c), 0.13, 0.182, 0); // nose
-    const ear = new ConeGeometry(0.026, 0.055, 4);
-    k.disposables.push(ear);
-    for (const z of [-0.033, 0.033]) {
-      const e = new Mesh(ear, fur);
-      e.position.set(0.052, 0.252, z);
-      e.rotation.set(z * 7, Math.PI / 4, 0);
-      mia.add(e);
-    }
-    // Eyes: faint emissive gold, so she meets the player's gaze in the dark.
-    const eye = k.std(0x2a2410, { emissive: 0xd9b23a, emissiveIntensity: 1.3 });
-    for (const z of [-0.02, 0.02]) {
-      const e = k.ball(mia, 0.01, eye, 0.113, 0.198, z * 1.15);
-      e.scale.set(0.5, 1, 1);
-    }
-    for (const [dz, s] of [[-0.035, 1], [0.035, 1]] as const) {
-      const paw = k.ball(mia, 0.02, fur, 0.1, 0.01, dz);
-      paw.scale.set(1.5 * s, 0.7, 1);
-    }
-    const tailGeo = new TorusGeometry(0.1, 0.014, 8, 20, Math.PI * 1.1);
-    k.disposables.push(tailGeo);
-    const tail = new Mesh(tailGeo, fur);
-    tail.rotation.x = -Math.PI / 2;
-    tail.rotation.z = 0.4;
-    tail.position.set(-0.02, 0.012, 0);
-    mia.add(tail);
-  }
+  if (k.models.lounge) root.add(k.models.lounge);
+  if (k.models.mia) mia.add(k.models.mia);
   k.register(mia, "cat");
   decal(root, -2.3, 0.012, 3.29, 0.95, 0.95, 0x000000, 0.55, false);
 

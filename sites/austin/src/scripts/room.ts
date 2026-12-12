@@ -1,3 +1,4 @@
+import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -180,7 +181,7 @@ const HOTSPOTS: Record<string, HotspotDef> = {
     linkLabel: "About Austin",
     // Mia sits on the top perch with her head at eye level (~1.65 m).
     focusPosition: [-1.2, 1.7, 3.29],
-    focusTarget: [-2.27, 1.655, 3.29],
+    focusTarget: [-2.27, 1.74, 3.29],
   },
   window: {
     id: "window",
@@ -385,7 +386,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "lounge", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -1674,6 +1675,7 @@ export async function startRoom(
     models: models.sets,
   });
 
+  const mia=resident(apartment.mia,models.sets.lounge,host);
   // ---- Stage 2: exterior, rain, and water on the glass ----
   const streakCount = (high: number, standard: number, quest: number) =>
     options.tier === "high" ? high : options.tier === "quest" ? quest : standard;
@@ -2233,6 +2235,7 @@ export async function startRoom(
         canvas.style.cursor = id ? "pointer" : "grab";
       }
     }
+    mia.update(dt,camera.position,0,false);
     apartment.update(now);
     exterior.update(dt);
     renderer.render(scene, camera);
