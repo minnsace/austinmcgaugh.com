@@ -6,7 +6,7 @@ type Spot={at:XYZ, approach:XYZ, via?:XYZ[], yaw:number};
 const tree:Spot={at:[-2.37,1.639,3.29],approach:[-1.57,0,3.14],via:[[-2.15,.58,3.45],[-2.25,1,3.13]],yaw:1.22};
 const sofa:Spot={at:[1.97,.468,.55],approach:[1.16,0,.42],yaw:-1.42};
 const bed:Spot={at:[7.86,.61,.04],approach:[7.88,0,1.13],yaw:-.63};
-const shelf:Spot={at:[-2.39,1.75,1.51],approach:[-1.6,0,1.42],via:[[-2.03,.88,1.42]],yaw:1.65};
+const shelf:Spot={at:[-2.31,1.55,2.27],approach:[-1.6,0,2.27],via:[[-2.18,.87,2.27]],yaw:1.65};
 const floor=(x:number,z:number,yaw=0):Spot=>({at:[x,0,z],approach:[x,0,z],yaw});
 const spots:Record<string,Spot>={tree,sofa,bed,shelf,rug:floor(-.63,1.7),post:floor(-1.77,3.26,-1.57),kitchen:floor(4.28,-1.03),hall:floor(4.1,3.33),toy:floor(-1.49,2.55)};
 type Act="loaf"|"side"|"cover"|"drape"|"sphinx"|"groom"|"scratch"|"greet"|"knock"|"explore"|"zoom"|"snack";
@@ -64,13 +64,13 @@ export function resident(root:Group,lounge:Group,host:HTMLElement){
  const mouse=lounge?.getObjectByName("Mouse");
  const mouseBase=mouse?.position.clone();
  // Bind the existing curved tail vertices to seven stations in model space.
- const rest=[[-.014,.076,-.175],[-.095,.049,-.199],[-.146,.038,-.136],[-.149,.035,-.039],[-.132,.031,.068],[-.09,.032,.137],[-.038,.031,.159]].map(p=>new Vector3(...p));
- const chain=rest.map(p=>p.clone()),speed=rest.map(()=>new Vector3());
+ const bindTail=[[-.014,.076,-.175],[-.095,.049,-.199],[-.146,.038,-.136],[-.149,.035,-.039],[-.132,.031,.068],[-.09,.032,.137],[-.038,.031,.159]].map(p=>new Vector3(...p));
+ const chain=bindTail.map(p=>p.clone()),speed=bindTail.map(()=>new Vector3());
  const tail=model.getObjectByName("Tail"),tip=joint("Tip",...([-.038,.031,.159] as XYZ));
  tail.updateWorldMatrix(true,false);
  const geo=tail.geometry,attr=geo.attributes.position;
  const original=Array.from({length:attr.count},(_,i)=>new Vector3().fromBufferAttribute(attr,i).applyMatrix4(tail.matrixWorld));
- const weights=original.map(p=>rest.map((q:any)=>Math.exp(-p.distanceToSquared(q)*690)));
+ const weights=original.map(p=>bindTail.map((q:any)=>Math.exp(-p.distanceToSquared(q)*690)));
  const coords=new BufferAttribute(new Float32Array(attr.count*3),3);
  geo.setAttribute("position",coords);tail.position.setScalar(0);tail.scale.setScalar(1);tail.quaternion.identity();tail.frustumCulled=false;
  let time=0,age=0,walk=0,place="tree",act:Act="loaf",restDebt=0,until=75,phase=0,nextTick=0,standing=0,fall=-1,blink=-10,attention=0;
@@ -185,13 +185,13 @@ export function resident(root:Group,lounge:Group,host:HTMLElement){
    // Damped tail chain. Each station follows the previous one with a lag.
    const dt2=Math.min(dt,.04);
    for(let i=0;i<chain.length;i++){
-      const goal=rest[i].clone().lerp(new Vector3(.032*Math.sin(time*2-i*.43),.235+.065*i-.06*Math.max(0,i-5),-.18-.027*i+.047*Math.max(0,i-4)),up);
+      const goal=bindTail[i].clone().lerp(new Vector3(.032*Math.sin(time*2-i*.43),.235+.065*i-.06*Math.max(0,i-5),-.18-.027*i+.047*Math.max(0,i-4)),up);
       goal.x+=.008*Math.sin(time*1.28-i*.35)*i/6;
       if(i)goal.lerp(chain[i-1],.1);
       speed[i].addScaledVector(goal.sub(chain[i]),dt2*160).multiplyScalar(Math.exp(-dt2*14));
       chain[i].addScaledVector(speed[i],dt2);
    }
-   const delta=chain.map((v:any,i:number)=>v.clone().sub(rest[i]));
+   const delta=chain.map((v:any,i:number)=>v.clone().sub(bindTail[i]));
    const q=new Vector3();
    original.forEach((v,i)=>{
      q.copy(v);const w=weights[i],sum=w.reduce((a:number,b:number)=>a+b,0);

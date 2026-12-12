@@ -12,16 +12,16 @@ function random(seed: number) {
 }
 export const brick: Painter = (c, w, h) => {
   const r = random(71);
-  c.fillStyle = "#51423c";
+  c.fillStyle = "#876960";
   c.fillRect(0, 0, w, h);
-  const bh = h / 18,
-    bw = w / 10;
-  for (let row = 0; row < 18; row++)
-    for (let col = -1; col < 11; col++) {
+  const bh = h / 32,
+    bw = w / 19;
+  for (let row = 0; row < 32; row++)
+    for (let col = -1; col < 20; col++) {
       const x = col * bw + ((row % 2) * bw) / 2,
         y = row * bh,
         tint = r();
-      c.fillStyle = `rgb(${91 + tint * 48},${39 + tint * 27},${29 + tint * 21})`;
+      c.fillStyle = `rgb(${107 + tint * 63},${47 + tint * 36},${29 + tint * 21})`;
       c.fillRect(x + 2, y + 2, bw - 4, bh - 4);
       c.fillStyle = "rgba(231,157,110,.18)";
       c.fillRect(x + 3, y + 2, bw - 6, 2);
@@ -38,6 +38,12 @@ export const brick: Painter = (c, w, h) => {
         );
       }
     }
+  const pixels=c.getImageData(0,0,c.canvas.width,c.canvas.height);
+  for(let i=0;i<pixels.data.length;i+=4){
+    const noise=(r()+r()-1)*46;
+    for(let k=0;k<3;k++)pixels.data[i+k]+=noise;
+  }
+  c.putImageData(pixels,0,0);
   // Broad soot and age variation breaks the masonry rhythm at room scale.
   for (let i = 0; i < 28; i++) {
     const x = r() * w,

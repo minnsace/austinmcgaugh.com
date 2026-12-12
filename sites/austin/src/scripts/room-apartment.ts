@@ -124,9 +124,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
   stoneRough.colorSpace = "";
   stoneRough.wrapS = stoneRough.wrapT = RepeatWrapping;
 
-  const kitchenPlaster = k.std(0x2d2a2c, { map: plasterMap, roughness: 0.94 });
-  const hallPlaster = k.std(0x2a2628, { map: plasterMap, roughness: 0.95 });
-  const bedPlaster = k.std(0x1f2128, { map: plasterMap, roughness: 0.96 });
+  const kitchenPlaster = k.std(0x605353, { map: plasterMap, roughness: 0.94 });
+  const hallPlaster = k.std(0x574c4b, { map: plasterMap, roughness: 0.95 });
+  const bedPlaster = k.std(0x444557, { map: plasterMap, roughness: 0.96 });
   const tileWall = k.std(0x71868c, {
     map: tileMap,
     roughnessMap: tileRough,
@@ -754,7 +754,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }), 7.35, 3.0, 6.59);
   cove.rotation.y = Math.PI;
   decal(root, 6.15, 0.012, 5.9, 1.4, 0.8, 0x46e6ff, 0.12);
-  k.light(0xd6f1ff, 6.5, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 9)
+  k.light(0xffe6cb, 11, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 9)
 
   // ---- Mia's cat tree (living room, by the window wall) ----------------------
   const tree = new Group();

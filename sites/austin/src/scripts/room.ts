@@ -1,3 +1,5 @@
+import { print } from "./print";
+import { batchShell } from "./batch";
 import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
@@ -386,7 +388,7 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "lounge", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
+  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "lounge", "finishes", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -408,7 +410,7 @@ export async function startRoom(
   // sits; each window throws a cool cast that falls off within about 2 m of
   // the glass, so the hand-off to warm happens mid-room.
   // Ambient pulled down from v2's 0.22: the practicals carry each room.
-  scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.13));
+  scene.add(new HemisphereLight(0xc6d7ff, 0x997362, 0.49));
   const light = (
     color: number,
     intensity: number,
@@ -423,14 +425,7 @@ export async function startRoom(
     return lamp;
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
-  // The floor lamp reaches across the room to Mia's perch, so her coat and
-  // pale bib read warm rather than window-cyan.
   light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
-  // Window cast: a soft cool-white from the glass, set in between the
-  // bookshelf and Mia's perch so it models her grey coat and pale bib without
-  // dyeing her cyan, with a short range so it hands off to the warm practicals
-  // before mid-room. The banded floor spill decal below carries the cyan cast
-  // along the whole glazing.
   light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
 
@@ -590,7 +585,7 @@ export async function startRoom(
   );
   brickRoughness.colorSpace = "";
   // A step deeper than v2 toward the references' mood.
-  const brickMat = std(0xcbb5ab, {
+  const brickMat = std(0xf0ddd1, {
     map: masonry,
     bumpMap: masonry,
     bumpScale: 0.035,
@@ -612,7 +607,7 @@ export async function startRoom(
     options.tier === "high" ? 512 : options.tier === "quest" ? 128 : 256,
   );
   woodRoughness.colorSpace = "";
-  const woodMat = std(0xc9b6a4, {
+  const woodMat = std(0xf1ddd1, {
     map: woodMap,
     bumpMap: woodMap,
     bumpScale: 0.025,
@@ -759,22 +754,13 @@ export async function startRoom(
     (ctx, w, h) => {
       ctx.fillStyle = "#0d1420";
       ctx.fillRect(0, 0, w, h);
-      const lineColors = [
-        "#7ee0a3",
-        "#9fd8ff",
-        "#e8b4ff",
-        "#ffd9a0",
-        "#5b7a99",
-      ];
-      for (let i = 0; i < 15; i++) {
-        ctx.fillStyle = lineColors[i % lineColors.length];
-        const indent = (i % 4) * 16;
-        const width = 60 + ((i * 53) % 150);
-        ctx.fillRect(18 + indent, 20 + i * 20, width, 7);
-      }
-    },
-    320,
-    200,
+      ctx.scale(w/640,h/400);
+      ctx.fillStyle="#263142";ctx.fillRect(0,0,640,36);
+      ctx.fillStyle="#dbb98c";ctx.font="15px monospace";ctx.fillText("MINNSACE     /     forge     /     render.py",22,24);
+      const rows=["import pygame as pg","from math import sin, cos","","def draw_world(screen, camera):","    for point in world:","        x, y = camera.project(point)","        if screen.contains(x, y):","            draw_light(x, y)","","while running:","    scene.update(clock.tick(60))","    draw_world(screen, camera)","    pg.display.flip()"];
+      ctx.font="18px monospace";
+      rows.forEach((line,i)=>{ctx.fillStyle="#546984";ctx.fillText(String(i+1),16,68+i*24);ctx.fillStyle=["#abcdde","#c8ace2","#85dbbf","#f2cb98"][i%4];ctx.fillText(line,57,68+i*24)});
+    },640,400,
   );
   plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
   box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
@@ -827,66 +813,9 @@ export async function startRoom(
     const [fx, fy] = [poster.def.focusTarget[0], poster.def.focusTarget[1]];
     // v4 frames set (added once, below); the v3 frame box otherwise.
     if (!models.sets.frames) box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
-    const texture = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = poster.bg;
-      ctx.fillRect(0, 0, w, h);
-      // Original graphic studies, varied by project, beneath the title typography.
-      const posterIndex = POSTERS.indexOf(poster);
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, "rgba(0,5,18,.1)");
-      sky.addColorStop(1, "rgba(0,5,18,.85)");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = [
-        "#e7a562",
-        "#a6c4dd",
-        "#d0a1a9",
-        "#a0977c",
-        "#8aa97f",
-        "#b2b777",
-      ][posterIndex];
-      ctx.beginPath();
-      ctx.arc(w * 0.68, h * 0.26, 26 + posterIndex * 2, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 5; i++) {
-        ctx.fillStyle = i % 2 ? "#162226" : "#243438";
-        ctx.beginPath();
-        ctx.moveTo(-20, h * 0.75 + i * 10);
-        ctx.lineTo(w * 0.15 + i * 35, h * 0.3 + (i % 3) * 28);
-        ctx.lineTo(w + 20, h * 0.8 + i * 14);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.strokeStyle = "rgba(255, 240, 214, 0.9)";
-      ctx.lineWidth = 5;
-      ctx.strokeRect(14, 14, w - 28, h - 28);
-      ctx.fillStyle = "#fff0d6";
-      ctx.textAlign = "center";
-      ctx.font = "600 27px Georgia, 'Times New Roman', serif";
-      const words = poster.def.title.toUpperCase().split(" ");
-      const lines: string[] = [];
-      let current = "";
-      for (const word of words) {
-        const next = current ? `${current} ${word}` : word;
-        if (ctx.measureText(next).width > w - 56 && current) {
-          lines.push(current);
-          current = word;
-        } else {
-          current = next;
-        }
-      }
-      if (current) lines.push(current);
-      ctx.shadowColor = "#050915";
-      ctx.shadowBlur = 6;
-      lines.forEach((line, i) => ctx.fillText(line, w / 2, 205 + i * 29));
-      ctx.shadowBlur = 0;
-      ctx.font = "15px Georgia, 'Times New Roman', serif";
-      ctx.fillStyle = "rgba(255, 240, 214, 0.85)";
-      ctx.fillText(poster.status, w / 2, h - 52);
-      ctx.font = "13px Georgia, 'Times New Roman', serif";
-      ctx.fillText("MINNSACE", w / 2, h - 28);
-    });
-    plane(group, 0.58, 0.78, std(0xffffff, { map: texture }), fx, fy, -2.36);
+    const texture=canvasTexture((ctx,w,h)=>print(ctx,w,h,POSTERS.indexOf(poster),poster.def.title,poster.status),480,640);
+    const art=std(0xffffff,{map:texture,emissiveMap:texture,emissive:0x888888,emissiveIntensity:.46});
+    plane(group,.58,.78,art,fx,fy,-2.355);
     register(group, poster.def);
   }
 
@@ -1675,6 +1604,38 @@ export async function startRoom(
     models: models.sets,
   });
 
+  const fixture=(name:string,id:string,label:string,from:number[],at:number[])=>{
+    const g=new Group();scene.add(g);
+    const item=name&&models.sets.finishes?.getObjectByName(name);
+    if(item)g.attach(item);
+    register(g,{id,title:label,line:"",href:"/",linkLabel:"",focusPosition:from as [number,number,number],focusTarget:at as [number,number,number]});
+    return g;
+  };
+  const games=fixture("GameRack","games-shelf","Games shelf",[1.35,1.7,-.68],[1.30,.51,-2.19]);
+  const artBoard=fixture("LetheFrame","poster-lethecary","The Lethecary",[-1.45,1.7,2.4],[-1.65,1.76,4.12]);
+  const clockFrame=fixture("Thermostat","clock","Kansas City",[-.62,1.7,3.28],[-.62,1.5,4.1]);
+  const note=fixture("Note","contact","Contact",[3.26,1.7,-.65],[3.27,1.06,-1.68]);
+  const shelf=fixture("","bookshelf","Bookshelf",[-1.17,1.7,1.37],[-2.35,1.21,1.36]);
+  shelf.add(shelfGroup);register(shelf,defs.get("bookshelf")!);
+  const door=fixture("","door","Front door",[.53,1.7,2.73],[.53,1.45,4.11]);
+  if(models.sets.door){door.add(models.sets.door);register(door,defs.get("door")!)}
+  if(models.sets.finishes)scene.add(models.sets.finishes);
+  const covers=[POSTERS[0],{def:{title:"The Lethecary"},status:"In development"},...POSTERS.slice(2)];
+  covers.forEach((p,i)=>{
+    const tex=canvasTexture((c,w,h)=>print(c,w,h,[0,6,2,3,4,5][i],p.def.title,p.status),i===1?480:240,i===1?640:320);
+    const m=std(0xffffff,{map:tex,emissiveMap:tex,emissive:0x777777});
+    if(i===1)plane(artBoard,.545,.763,m,-1.65,1.76,4.136).rotation.y=Math.PI;
+    plane(games,.147,.209,m,.48+i*.336,.494,-2.191);
+  });
+  const clockMap=canvasTexture(()=>{},512,288);
+  plane(clockFrame,.43,.247,basic({map:clockMap}),-.62,1.5,4.099).rotation.y=Math.PI;
+  const noteTex=canvasTexture((c,w,h)=>{c.fillStyle="#eeddb6";c.fillRect(0,0,w,h);c.fillStyle="#222532";c.font="italic 34px Georgia";c.fillText("Write to me",26,123)},256,192);
+  plane(note,.202,.15,std(0xffffff,{map:noteTex}),3.27,1.07,-1.678);
+  for(const id of ["games-shelf","poster-lethecary","clock","contact"]){
+    const group=({"games-shelf":games,"poster-lethecary":artBoard,clock:clockFrame,contact:note} as Record<string,Group>)[id];
+    register(group,defs.get(id)!);
+  }
+  batchShell(scene,disposables);
   const mia=resident(apartment.mia,models.sets.lounge,host);
   // ---- Stage 2: exterior, rain, and water on the glass ----
   const streakCount = (high: number, standard: number, quest: number) =>
