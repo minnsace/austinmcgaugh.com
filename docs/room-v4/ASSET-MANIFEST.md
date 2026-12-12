@@ -163,3 +163,7 @@ Blender (EEVEE) renders of the baked asset in a reference shell of its room, in 
   cords rather than a macramé hanger.
 - **Rugs (set 12).** The modeled bodies carry thickness, the bound edge and the fringe; the woven
   pattern stays as the v3 canvas texture, lifted onto each body.
+
+## Living Mia · December 12 design
+
+Replace set 6 with an articulated short-haired blue-gray loaf, 0.38 m curled length, ~0.25 m width, ~0.29 m standing shoulder height. Separate ears, head, eyes, legs, torso and tail. Chin slightly lighter, full coat on chest and paws. Yellow-green irises. Target 165k triangles, 2.5 MB shipped, one 512² coat texture. Corrugated lounge and striped mouse at eye level on the tree, plus small apartment furnishings, allowance 100k triangles and 1.5 MB. Full room limits 1.5M and 25 MB.
