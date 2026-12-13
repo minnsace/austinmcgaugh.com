@@ -24,3 +24,4 @@
 - 2026-12-12 21:49:50 -06:00 · dbec646 · Project continuous wall courses and wood grain and open the drain through the sink
 - 2026-12-12 21:59:56 -06:00 · 3679448 · Refine Mia's blue-grey coat, face, limb articulation and distance-driven footfalls
 - 2026-12-12 22:04:55 -06:00 · Round 3 QA · 37 files clean, 19 tests, WebGPU and WebGL2 Enter, 22 destinations, 27 mapped rows. Walked from the entry to the desk and bedroom at 1.61 m. See docs/room-v4/ROUND-3.md.
+- 2026-12-13 07:40:13 -06:00 · Round 4 · Reviewed seven owner annotations. Fast-forwarded the rebuild branch to PR #15, d07c655.

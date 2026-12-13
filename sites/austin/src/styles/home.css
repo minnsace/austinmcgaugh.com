@@ -445,6 +445,19 @@ input {
   height: 42px;
   border-radius: 50%;
 }
+#mouse-look {display:none}
+@media (pointer:fine) {
+  #room-stage.room-live:is([data-look="free"],[data-look="drag"]):not(:has(dialog[open])) #mouse-look {
+    position:absolute;
+    display:block;
+    bottom:var(--b);
+    left:var(--l);
+    padding:.55rem .8rem;
+    font-size:.84rem;
+    background:var(--glass);
+    color:var(--warm);
+  }
+}
 #room-stage[data-look="locked"]::after {
   content: "";
   pointer-events: none;

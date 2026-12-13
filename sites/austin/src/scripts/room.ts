@@ -2121,24 +2121,32 @@ async function initialize(
   const unlock = () => {
     if (locked()) document.exitPointerLock();
   };
+  // Both restored and fresh sessions bind here, after the final renderer
+  // has claimed its canvas. Never reuse a listener from a failed attempt.
+  const lookButton = get("mouse-look");
+  host.dataset.look =
+    typeof canvas.requestPointerLock === "function" ? "free" : "drag";
   const requestLook = () => {
     if (blocked() || locked() || !canvas.requestPointerLock) return;
     canvas.focus({ preventScroll: true });
+    host.dataset.look = "arming";
     try {
       const request = canvas.requestPointerLock();
       request?.catch(() => {
-        host.dataset.look = "drag";
+        if (!locked()) host.dataset.look = "drag";
       });
     } catch {
       host.dataset.look = "drag";
     }
   };
+  lookButton.onclick = requestLook;
   document.addEventListener(
     "pointerlockchange",
     () => {
       stop();
       pointer = false;
       keyboard = true;
+      canvas.style.cursor = locked() ? "none" : "grab";
       if (locked()) {
         if (blocked()) return unlock();
         cancelGlide();
@@ -2209,7 +2217,11 @@ async function initialize(
       get("begin").onclick = (e) => {
         close();
         teleport(roomStance("living"));
-        if (e.detail && (e as PointerEvent).pointerType === "mouse")
+        const type = (e as PointerEvent).pointerType;
+        if (
+          type === "mouse" ||
+          (!type && e.detail > 0 && matchMedia("(pointer:fine)").matches)
+        )
           requestLook();
         save();
       };
@@ -2405,6 +2417,16 @@ async function initialize(
       if (id) open(id);
       return;
     }
+    // The first primary press belongs to look, even over a hotspot.
+    // Request synchronously, before pointer capture or hit testing.
+    if (
+      e.pointerType === "mouse" &&
+      !e.altKey &&
+      typeof canvas.requestPointerLock === "function"
+    ) {
+      requestLook();
+      return;
+    }
     drag = true;
     canvas.focus();
     keyboard = false;
@@ -2435,13 +2457,6 @@ async function initialize(
     const id = hit(e.clientX, e.clientY);
     if (id) {
       open(id);
-      return;
-    }
-    if (
-      e.pointerType === "mouse" &&
-      typeof canvas.requestPointerLock === "function"
-    ) {
-      requestLook();
       return;
     }
     const p = rays(e.clientX, e.clientY)?.point;
@@ -2523,12 +2538,12 @@ async function initialize(
           : "";
       for (const m of markers)
         m.pin.classList.toggle("hot", m.item.id === target);
-      canvas.style.cursor = drag
-        ? "grabbing"
-        : id
-          ? "pointer"
-          : locked()
-            ? "none"
+      canvas.style.cursor = locked()
+        ? "none"
+        : drag
+          ? "grabbing"
+          : mouse && id && host.dataset.look === "drag"
+            ? "pointer"
             : "grab";
       prompt.hidden = !target;
       if (target)
@@ -2601,17 +2616,7 @@ async function initialize(
     comfort.checked = reducedMotion = saved.comfort ?? reducedMotion;
   }
   mark();
-  if (!auditing) {
-    if (saved && saved.hash === location.hash) {
-      teleport({
-        position: new Vector3(saved.xyz[0], EYE_HEIGHT, saved.xyz[2]),
-        yaw: saved.yaw,
-        pitch: saved.pitch,
-      });
-      if (byId.has(saved.focused)) open(saved.focused);
-    } else if (byId.has(deep)) focus(deep);
-    else focus("door");
-  }
+
   let visible = true;
   const intersection = new IntersectionObserver(
     (entries) => (visible = entries[0].isIntersecting),
@@ -2650,6 +2655,19 @@ async function initialize(
   climate.update(performance.now());
   await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
+  // A modal reaches the top layer even over a hidden loading stage.
+  // Expose entry actions only once this canvas has rendered successfully.
+  if (!auditing) {
+    if (saved && saved.hash === location.hash) {
+      teleport({
+        position: new Vector3(saved.xyz[0], EYE_HEIGHT, saved.xyz[2]),
+        yaw: saved.yaw,
+        pitch: saved.pitch,
+      });
+      if (byId.has(saved.focused)) open(saved.focused);
+    } else if (byId.has(deep)) focus(deep);
+    else focus("door");
+  }
   last = sampleStart = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
