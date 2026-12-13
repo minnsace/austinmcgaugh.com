@@ -64,4 +64,13 @@ def build():
         for x in [8.696,8.994]:parts.append(rod((x,.85+i*.119,6.353),.064,.016,bone,'X'))
     parts.append(box((.53,.04,.28),(8.87,.76,6.447),wood))
     group('BathShelf',parts)
+    # Centered 2.16 m sign on a pair of rails and four turned spacers.
+    parts=[box((2.09,.018,.022),(0,y,-2.344),steel,.002) for y in [2.585,2.766]]
+    for x in [-.943,.943]:
+        for y in [2.585,2.766]:
+            parts.append(rod((x,y,-2.364),.017,.071,brass,'Z'))
+    parts.append(tube(c,'feed',[(-.994,2.584,-2.33),(-1.12,2.56,-2.377),(-1.295,2.535,-2.386),(-1.38,2.51,-2.386),(-1.395,2.36,-2.386),(-1.393,1.61,-2.386),(-1.403,1.01,-2.386),(-1.43,.815,-2.386),(-1.49,.642,-2.373)],.0065,coal,segs=6))
+    for y in [1.25,1.75,2.24]:
+        parts.append(box((.033,.019,.021),(-1.394,y,-2.383),steel,.002))
+    group("SignTracks",parts)
     return c

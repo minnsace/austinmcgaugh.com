@@ -13,3 +13,4 @@
 - 2026-12-12 19:01:08 -06:00 · bae8888 · fix: retry first frame on a fresh WebGL2 canvas and verify the built room in Chrome
 - 2026-12-12 19:02:06 -06:00 · e6aab4f · fix: route directory visits through the current root and apply Austin Hunter McGaugh identity
 - 2026-12-12 19:03:58 -06:00 · 1b05fc6 · feat: reshape Mia from standing proportions and rebuild eyes and limb contours
+- 2026-12-12 19:07:30 -06:00 · 27c2923 · feat: rebuild workstation to scale with a task light, monitors, cable loom and seating

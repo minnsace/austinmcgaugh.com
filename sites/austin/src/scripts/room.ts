@@ -328,7 +328,8 @@ async function initialize(
   light(0x79afe9, 0.24, 1.21, -0.88, 1.19, -2.288);
   light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
   light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
-  light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
+  // Two short-range emitters approximate the two halves of the pink tube.
+  for (const x of [-.48,.48])light(0xff388e,1.38,2.17,x,2.676,-2.1);
 
   // ---- Build helpers ----
   const disposables: { dispose(): void }[] = [];
@@ -544,7 +545,7 @@ async function initialize(
     const strip = plane(roomGroup, w, h, brickMat, -2.7, y, z);
     strip.rotation.y = Math.PI / 2;
   }
-  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x161a20), 0, 3.3, 0.9);
+  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x42414b), 0, 3.3, 0.9);
   ceiling.rotation.x = Math.PI / 2;
   for (const z of [-2.25, 0, 2.25, 4.05])
     box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
@@ -1121,7 +1122,7 @@ async function initialize(
   };
   pool(-1.35, -1.5, 2.1, 1.6, 0xff953d, 0.15);
   pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
-  pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
+  pool(0, -1.6, 2, 1.3, 0xf0328e, 0.08);
   // The PC's cyan interior spills onto the floor beside its glass side panel.
   if (deskModel) pool(-0.12, -1.86, 0.75, 0.85, 0x5fd8ea, 0.2);
   for (const [x, z, w, h] of [
@@ -1149,19 +1150,19 @@ async function initialize(
   const neonMap = canvasTexture(neon, 1024, 256);
   plane(
     lounge,
-    2.7,
-    0.66,
+    2.24,
+    0.46,
     std(0xffffff, {
       map: neonMap,
       emissiveMap: neonMap,
       emissive: 0xffffff,
-      emissiveIntensity: 3,
+      emissiveIntensity: 1.07,
       transparent: true,
       depthWrite: false,
     }),
-    0.6,
-    2.82,
-    -2.34,
+    0,
+    2.676,
+    -2.318,
   );
   // Wall display, a second desk monitor, keyboard keys, speakers and a real headset arc.
   const display = plane(
