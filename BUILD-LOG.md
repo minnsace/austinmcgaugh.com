@@ -16,3 +16,5 @@
 - 2026-12-12 19:07:30 -06:00 · 27c2923 · feat: rebuild workstation to scale with a task light, monitors, cable loom and seating
 - 2026-12-12 19:10:30 -06:00 · 7b4d151 · feat: mount MINNSACE on centered rails with stand-offs, cable and paired rose spill
 - 2026-12-12 19:26:26 -06:00 · df0f166 · feat: light the hall and adjoining rooms from modeled fixtures and tune the KC window spill
+- 2026-12-12 19:37:46 -06:00 · a030c96 · fix: soften the vanity reflection over the bathroom time display
+- 2026-12-12 19:42:26 -06:00 · Round 2 QA · check, test, build and route verifier passed. 22/22 destinations, 40/45 lighting grades, 563574 triangles and 9037484 bytes. See docs/room-v4/round2/REVIEW.md. No push or deploy.
