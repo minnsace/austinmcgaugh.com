@@ -3,6 +3,7 @@ import { environment } from "./climate";
 import { print } from "./print";
 import { batchShell } from "./batch";
 import { workstation, profiler, keyboard as keyLegends } from "./displays";
+import { pileHeight } from "./gait";
 import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
@@ -1745,6 +1746,26 @@ async function initialize(
     0,
   );
   contactShadow.rotation.x = -Math.PI / 2;
+  // Small contact pools follow each paw independently and soften on lift.
+  const contacts = mia.paws.map((paw) => {
+    const pool = plane(
+      apartment.mia,
+      0.124,
+      0.158,
+      basic({
+        map: glowMap,
+        color: 0x000000,
+        transparent: true,
+        depthWrite: false,
+      }),
+      0,
+      0.002,
+      0,
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.userData.noPick = true;
+    return { paw, pool };
+  });
   // ---- Stage 2: exterior, rain, and water on the glass ----
   const streakCount = (high: number, standard: number, quest: number) =>
     options.tier === "high"
@@ -2416,7 +2437,10 @@ async function initialize(
       open(id);
       return;
     }
-    if (e.pointerType === "mouse" && typeof canvas.requestPointerLock === "function") {
+    if (
+      e.pointerType === "mouse" &&
+      typeof canvas.requestPointerLock === "function"
+    ) {
       requestLook();
       return;
     }
@@ -2731,7 +2755,15 @@ async function initialize(
       lastPick = now;
     }
     contactShadow.position.copy(apartment.mia.position);
-    contactShadow.position.y += 0.013;
+    const surface = pileHeight(apartment.mia.position);
+    contactShadow.position.y += surface + 0.003;
+    for (const { paw, pool } of contacts) {
+      const { x, y, z } = paw.position;
+      pool.position.set(x, 0.0018 + surface, z);
+      pool.material.opacity =
+        0.96 * clamp(1 - (y - 0.017 - surface) / 0.052, 0, 1);
+      pool.visible = !mia.airborne() && pool.material.opacity > 0.01;
+    }
     contactShadow.visible = !mia.airborne();
     cues(now);
     apartment.update(now);

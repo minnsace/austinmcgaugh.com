@@ -120,12 +120,12 @@ def build():
                               droop=rnd.uniform(0.15, 0.3), fold=0.3, twist=rnd.uniform(-0.25, 0.25)))
 
     # ---- hanging pothos over the Bible table ----
-    hx, hy, hz = -2.42, 2.765, 0.0
+    hx, hy, hz = -2.42, 2.52, 0.0
     parts += pot(col, "hang_pot", (hx, hy, hz), 0.13, 0.09, 0.19, cream, soil)
     for k in range(3):
         a = k * 2 * math.pi / 3 + 0.3
-        parts.append(tube(col, "hang_cord", [(hx + 0.131 * math.cos(a), hy + 0.17, hz + 0.131 * math.sin(a)),
-                                             (hx, 3.032, hz)], 0.003, mat=jute, segs=6, smooth=False))
+        parts.append(tube(col, "hang_cord", [(hx + 0.131 * math.cos(a), hy + 0.184, hz + 0.131 * math.sin(a)),
+                                             (hx, 3.015, hz)], 0.005, mat=jute, segs=6, smooth=False))
     for v in range(5):
         a = v * 2 * math.pi / 5 + 0.4
         pts, y = [], hy + 0.15

@@ -185,17 +185,17 @@ def build():
     disk((-1.043,2.04,3.912),.107,.014,light)
     # Eye screw through a backing plate below the window beam. The three
     # cords in plants.py terminate in this brass ring.
-    disk((-2.42,3.104,0),.046,.014,steel)
-    disk((-2.42,3.084,0),.011,.045,brass)
-    tube(c,"eye",[(-2.42,3.052+.022*math.cos(i*math.pi/10),.022*math.sin(i*math.pi/10)) for i in range(21)],.005,brass,segs=8)
+    disk((-2.42,3.104,0),.068,.022,brass)
+    disk((-2.42,3.084,0),.013,.066,brass)
+    tube(c,"eye",[(-2.42,3.048+.034*math.cos(i*math.pi/10),.034*math.sin(i*math.pi/10)) for i in range(21)],.009,brass,segs=8)
     # Sill-mounted standard, bolted crossrails and diagonal braces
-    thin((.098,1.108,.082),(-2.568,1.034,2.27),steel)
+    thin((.098,1.108,.082),(-2.568,1.034,2.27),oak)
     thin((.137,.034,.26),(-2.556,.515,2.27),brass)
     for y in [.84,1.52]:
         thin((.036,.091,.404),(-2.512,y-.067,2.27),steel)
         thin((.037,.072,.391),(-2.515,y-.246,2.27),steel)
         for z in [2.11,2.43]:
-            tube(c,"gusset",[(-2.508,y-.247,z),(-2.216,y-.052,z)],.016,steel,segs=8)
+            tube(c,"gusset",[(-2.508,y-.247,z),(-2.216,y-.052,z)],.019,brass,segs=8)
             disk((-2.489,y-.248,z),.019,.023,brass,'X')
     # Jamb returns, bronze stops, shoe and head. Catch light on the edges.
     for z in [-2.13,3.73]:
@@ -217,11 +217,15 @@ def build():
         thin((1.139,.009,.018),(.55,.013,3.434+i*.0216),stone if i in (2,3,25,26) else cord)
     thin((.531,.102,.128),(.55,2.658,4.139),steel)
     bar(.55,2.62,4.057,.61,.108)
+    # Positive shelf returns into the wet-room wall.
+    for x in [8.694,9.043]:
+        thin((.023,.213,.038),(x,.675,6.582),brass)
+        thin((.025,.021,.22),(x,.731,6.474),brass)
     # Stand, foam gasket, ceramic shell, three recessed optical modules,
-    # head cradle and stitched crown strap beside the portrait monitor.
+    # head cradle and stitched crown strap beside the task lamp.
     shell=flat('porcelain ABS','#eeeae1',.325)
     glass=flat('lens glass','#182338',.11,.53)
-    def V(x,y,z):return (-.245+x,.77+y,-1.765+z)
+    def V(x,y,z):return (-1.522+x,.77+y,-1.779+z)
     start=set(c.objects)
     box((.151,.014,.155),V(0,.007,-.034),coal,.006)
     rod(V(0,.083,-.052),.011,.157,steel)
@@ -244,6 +248,6 @@ def build():
             tube(c,'webbing',[(x+width[0]*j,y+width[1]*j,z) for x,y,z in points],.004,shell if abs(j)==2 else bone,segs=6)
     strap([V(.101*math.cos(a*.15708),.2-.019*math.sin(a*.15708),-.076-.109*math.sin(a*.15708)) for a in range(21)],(0,.006))
     strap([V(0,.234+.074*math.sin(a*.15708)-.052*a/20,-.003-.18*a/20) for a in range(21)],(.006,0))
-    lib.rotate_about(list(set(c.objects)-start),-.245,-1.765,-.29)
+    lib.rotate_about(list(set(c.objects)-start),-1.522,-1.779,.235)
     group("Architecture",[ob for ob in list(c.objects) if ob.name not in {"GameRack","LetheFrame","Thermostat","Note"}])
     return c
