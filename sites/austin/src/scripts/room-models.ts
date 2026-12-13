@@ -24,6 +24,8 @@ export type ModelSet =
   | "kitchen"
   | "cattree"
   | "mia"
+  | "lounge"
+  | "finishes"
   | "bookshelf"
   | "bath"
   | "lamps"

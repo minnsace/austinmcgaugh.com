@@ -1,8 +1,12 @@
+import { directory, byId, rooms } from "../lib/directory";
+import { environment } from "./climate";
+import { print } from "./print";
+import { batchShell } from "./batch";
+import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   BoxGeometry,
-  BoxHelper,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -35,51 +39,10 @@ import type { ModelSet } from "./room-models";
 import { EYE_HEIGHT, smoothstep } from "@digital-forge/runtime";
 import type { QualityTier } from "@digital-forge/runtime";
 
-/**
- * Night apartment (v3): the v2 loft is now the living room of a 12 m × 9 m
- * eighth-floor apartment with a kitchen, hall, bedroom and bathroom
- * (room-apartment.ts), looking out through two windows onto a real city
- * (room-exterior.ts).
- *
- * Texture GPU budget (RGBA8 + mipmaps, every canvas counted at upload, no
- * external textures; dev builds expose the measured total as
- * data-texture-mib): high 43.4 MiB < 48, standard 17.0 MiB < 18, quest
- * 11.5 MiB < 12; quiet allocates none. Canvas caps 1024 / 512 / 384 px;
- * tiling wall, tile, stone and floor-roughness canvases 512 / 256 / 128 px;
- * glass droplet maps 512 / 256 / 128 px. DPR 1.75 / 1.25 / 1.
- *
- * Lights: hard cap 9 for the whole apartment, asserted at start-up — the
- * hemisphere fill, four living-room practicals (desk, floor lamp, window,
- * neon), one each for the kitchen pendant, bedroom lamp and bathroom
- * vanity, and the bedroom window's cool fill (v4, Stage 2: the far half of
- * the bedroom reads as dim rather than void). No shadow maps, render targets, full-screen bloom or reflection
- * buffers; glow is baked into emissive cards and additive light-pool decals,
- * contact shadows and wall-base AO are decals, so the WebGL2 fallback has
- * the same grade without a postprocessing pass.
- *
- * Tone mapping: ACES Filmic, exposure 1.0 (v2 was AgX at 1.32).
- *
- * Exterior per tier (high / standard / quest): building layers 3 / 3 / 3
- * (one merged draw each), rain sheets per window 3 / 2 / 1, glass streaks
- * living 56 / 32 / 16 and bedroom 14 / 8 / 5 (one instanced draw per window).
- * Quiet never starts the renderer, so it has no rain at all.
- * All three classes come from three/webgpu; never mix the legacy bundle.
- */
-
-export interface RoomCardElements {
-  root: HTMLElement;
-  title: HTMLElement;
-  line: HTMLElement;
-  link: HTMLAnchorElement;
-  close: HTMLButtonElement;
-}
-
 export interface RoomOptions {
   canvas: HTMLCanvasElement;
   tier: QualityTier;
   reducedMotion: boolean;
-  card: RoomCardElements;
-  backButton: HTMLButtonElement;
 }
 
 export interface RoomHandle {
@@ -88,10 +51,6 @@ export interface RoomHandle {
 
 interface HotspotDef {
   id: string;
-  title: string;
-  line: string;
-  href: string;
-  linkLabel: string;
   focusPosition: [number, number, number];
   focusTarget: [number, number, number];
 }
@@ -129,102 +88,55 @@ function cloneStance(stance: Stance): Stance {
   };
 }
 
-/**
- * Hotspot copy. The Bible, Daily Verse, and After Vespers links point at
- * /projects/ until those project pages land on main (they exist only on
- * the seo/phase-1 branch); retarget them together with the fallback list
- * in home3d.astro.
- */
 const HOTSPOTS: Record<string, HotspotDef> = {
   bible: {
     id: "bible",
-    title: "My Bible",
-    line: "Where the day starts — morning prayer, then code.",
-    href: "/projects/",
-    linkLabel: "Browse the projects",
     focusPosition: [-1.45, 1.12, 0.25],
     focusTarget: [-2.32, 0.6, -0.5],
   },
   setup: {
-    id: "setup",
-    title: "The gaming setup",
-    line: "Where the work happens. BeThere Immersive by day, Minnsace by night.",
-    href: "/projects/",
-    linkLabel: "See the projects",
+    id: "desk",
     focusPosition: [-0.95, 1.45, -0.5],
     focusTarget: [-0.95, 1.0, -2.1],
   },
   cross: {
     id: "cross",
-    title: "The cross",
-    line: "The center of the room, and of everything else in it.",
-    href: "/about/",
-    linkLabel: "About Austin",
     focusPosition: [-0.95, 1.85, -1.0],
     focusTarget: [-0.95, 2.12, -2.37],
   },
   chair: {
     id: "chair",
-    title: "The reading chair",
-    line: "Most mornings start here, not at the desk.",
-    href: "/about/",
-    linkLabel: "About Austin",
     focusPosition: [-0.85, 1.35, -0.25],
     focusTarget: [-2.0, 0.7, -1.3],
   },
   cat: {
     id: "cat",
-    title: "Mia",
-    line: "Five years old, top of the cat tree, runs the place anyway.",
-    href: "/about/",
-    linkLabel: "About Austin",
-    // Mia sits on the top perch with her head at eye level (~1.65 m).
     focusPosition: [-1.2, 1.7, 3.29],
-    focusTarget: [-2.27, 1.655, 3.29],
+    focusTarget: [-2.27, 1.74, 3.29],
   },
   window: {
     id: "window",
-    title: "The window",
-    line: "Rain on the glass. The city stays awake while the journal gets written.",
-    href: "/journal/",
-    linkLabel: "Read the journal",
     focusPosition: [-1.1, 1.6, -0.35],
     focusTarget: [-2.68, 1.55, -1.9],
   },
   // ---- v3 apartment hotspots ----
   counter: {
     id: "counter",
-    title: "The kitchen counter",
-    line: "Coffee first. Then whatever is on the workbench this week.",
-    href: "/workshop/",
-    linkLabel: "Open the workshop",
     focusPosition: [4.6, 1.7, -0.65],
     focusTarget: [4.7, 0.95, -2.1],
   },
   fridge: {
     id: "fridge",
-    title: "The fridge screen",
-    line: "Grocery list, Mia's vet day, and room for a note from you.",
-    href: "/contact/",
-    linkLabel: "Leave a note",
     focusPosition: [3.22, 1.7, -0.75],
     focusTarget: [3.28, 1.42, -1.7],
   },
   bed: {
     id: "bed",
-    title: "The bed",
-    line: "Lamplight, rain on the glass, and the day written down before sleep.",
-    href: "/journal/",
-    linkLabel: "Read the journal",
     focusPosition: [7.0, 1.7, 1.55],
     focusTarget: [8.4, 0.6, -0.3],
   },
   mirror: {
     id: "mirror",
-    title: "Daily Verse, on the mirror",
-    line: "One verse every morning before anything else gets a say. The app does the same for anyone.",
-    href: "/projects/",
-    linkLabel: "See Daily Verse",
     focusPosition: [6.15, 1.7, 5.25],
     focusTarget: [6.15, 1.6, 6.57],
   },
@@ -242,113 +154,41 @@ const ROOM_STANCES: Record<
   bathroom: { position: [6.05, 4.75], target: [6.9, 1.2, 6.6] },
 };
 
-function posterDef(
-  id: string,
-  title: string,
-  line: string,
-  href: string,
-  linkLabel: string,
-  x: number,
-  y: number,
-): HotspotDef {
-  return {
+const POSTERS = [
+  "deadlight-tavern",
+  "daily-verse",
+  "after-vespers",
+  "absolution",
+  "narrowgate",
+  "mossback",
+].map((slug, i) => {
+  const id = "poster-" + slug,
+    x = 0.5 + 0.8 * (i % 3),
+    y = i < 3 ? 2.02 : 1.08;
+  const def: HotspotDef & { title: string } = {
     id,
-    title,
-    line,
-    href,
-    linkLabel,
-    focusPosition: [x, y + 0.32, -0.8],
+    title: byId.get(id)!.title,
+    focusPosition: [x, 1.7, -0.8],
     focusTarget: [x, y, -2.37],
   };
-}
-
-const POSTERS: { def: HotspotDef; bg: string; status: string }[] = [
-  {
-    def: posterDef(
-      "poster-deadlight-tavern",
-      "Deadlight Tavern",
-      "Published. A free-to-play tavern on Steam, and the first Minnsace release.",
-      "/projects/deadlight-tavern/",
-      "Open the project",
-      0.5,
-      2.02,
-    ),
-    bg: "#6e2a24",
-    status: "Published · Steam",
-  },
-  {
-    def: posterDef(
-      "poster-daily-verse",
-      "Daily Verse",
-      "Published. Bible puzzles for iOS and Android — one verse, one puzzle, every day.",
-      "/projects/",
-      "See all projects",
-      1.3,
-      2.02,
-    ),
-    bg: "#2c4a73",
-    status: "Published · Mobile",
-  },
-  {
-    def: posterDef(
-      "poster-after-vespers",
-      "After Vespers",
-      "In the works. A short, quiet game about the hour after evening prayer.",
-      "/projects/",
-      "See all projects",
-      2.1,
-      2.02,
-    ),
-    bg: "#453659",
-    status: "In the works",
-  },
-  {
-    def: posterDef(
-      "poster-absolution",
-      "ABSOLUTION",
-      "In the works in the Forge — an exorcist, a vampire, and a town held hostage by its dead.",
-      "/projects/",
-      "See all projects",
-      0.5,
-      1.08,
-    ),
-    bg: "#26262e",
-    status: "In the works · Forge",
-  },
-  {
-    def: posterDef(
-      "poster-narrowgate",
-      "NARROWGATE",
-      "In the works. The big one — a full game built in the Forge.",
-      "/projects/",
-      "See all projects",
-      1.3,
-      1.08,
-    ),
-    bg: "#2c4a3a",
-    status: "In the works · Forge",
-  },
-  {
-    def: posterDef(
-      "poster-mossback",
-      "Mossback",
-      "The Forge benchmark that became a playable demo on itch.io.",
-      "/projects/",
-      "See all projects",
-      2.1,
-      1.08,
-    ),
-    bg: "#4c5e2a",
-    status: "Playable · itch.io",
-  },
-];
-
+  return {
+    def,
+    status: [
+      "Released",
+      "Daily puzzle",
+      "In development",
+      "In development",
+      "In development",
+      "Playable demo",
+    ][i],
+  };
+});
 export async function startRoom(
   host: HTMLElement,
   options: RoomOptions,
 ): Promise<RoomHandle> {
-  const { canvas, card, backButton } = options;
-  const reducedMotion = options.reducedMotion;
+  const { canvas } = options;
+  let reducedMotion = options.reducedMotion;
   // Bundle one small licensed script face; wait before baking the neon atlas.
   const scriptFace = new FontFace(
     "Room Script",
@@ -385,7 +225,25 @@ export async function startRoom(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = ["sofa", "bed", "desk", "kitchen", "cattree", "mia", "bookshelf", "bath", "living", "wardrobe", "lamps", "frames", "rugs", "plants", "door"];
+  const MODEL_SETS: ModelSet[] = [
+    "sofa",
+    "bed",
+    "desk",
+    "kitchen",
+    "cattree",
+    "mia",
+    "lounge",
+    "finishes",
+    "bookshelf",
+    "bath",
+    "living",
+    "wardrobe",
+    "lamps",
+    "frames",
+    "rugs",
+    "plants",
+    "door",
+  ];
   const modelsReady = loadModels(
     MODEL_SETS,
     options.tier,
@@ -407,7 +265,7 @@ export async function startRoom(
   // sits; each window throws a cool cast that falls off within about 2 m of
   // the glass, so the hand-off to warm happens mid-room.
   // Ambient pulled down from v2's 0.22: the practicals carry each room.
-  scene.add(new HemisphereLight(0x7192b6, 0x22100d, 0.13));
+  scene.add(new HemisphereLight(0xc6d7ff, 0x997362, 0.49));
   const light = (
     color: number,
     intensity: number,
@@ -422,14 +280,7 @@ export async function startRoom(
     return lamp;
   };
   light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
-  // The floor lamp reaches across the room to Mia's perch, so her coat and
-  // pale bib read warm rather than window-cyan.
   light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
-  // Window cast: a soft cool-white from the glass, set in between the
-  // bookshelf and Mia's perch so it models her grey coat and pale bib without
-  // dyeing her cyan, with a short range so it hands off to the warm practicals
-  // before mid-room. The banded floor spill decal below carries the cyan cast
-  // along the whole glazing.
   light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
 
@@ -589,7 +440,7 @@ export async function startRoom(
   );
   brickRoughness.colorSpace = "";
   // A step deeper than v2 toward the references' mood.
-  const brickMat = std(0xcbb5ab, {
+  const brickMat = std(0xf0ddd1, {
     map: masonry,
     bumpMap: masonry,
     bumpScale: 0.035,
@@ -600,10 +451,18 @@ export async function startRoom(
   const woodRoughness = canvasTexture(
     (ctx, w, h) => {
       timber(ctx, w, h);
-      const pixels = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+      const pixels = ctx.getImageData(
+        0,
+        0,
+        ctx.canvas.width,
+        ctx.canvas.height,
+      );
       for (let i = 0; i < pixels.data.length; i += 4) {
         const v = 120 + Math.round((255 - pixels.data[i] * 2.2) * 0.45);
-        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = clamp(v, 70, 240);
+        pixels.data[i] =
+          pixels.data[i + 1] =
+          pixels.data[i + 2] =
+            clamp(v, 70, 240);
       }
       ctx.putImageData(pixels, 0, 0);
     },
@@ -611,7 +470,7 @@ export async function startRoom(
     options.tier === "high" ? 512 : options.tier === "quest" ? 128 : 256,
   );
   woodRoughness.colorSpace = "";
-  const woodMat = std(0xc9b6a4, {
+  const woodMat = std(0xf1ddd1, {
     map: woodMap,
     bumpMap: woodMap,
     bumpScale: 0.025,
@@ -658,16 +517,12 @@ export async function startRoom(
 
   // ---- Hotspot registry ----
   const defs = new Map<string, HotspotDef>();
-  const helpers = new Map<string, BoxHelper>();
+
   const register = (root: Group, def: HotspotDef) => {
     root.traverse((child: any) => {
       child.userData.hotspotId = def.id;
     });
     defs.set(def.id, def);
-    const helper = new BoxHelper(root, 0xffb36b);
-    helper.visible = false;
-    scene.add(helper);
-    helpers.set(def.id, helper);
   };
 
   // Almost the entire left wall is wet glazing onto an emissive city.
@@ -702,7 +557,8 @@ export async function startRoom(
     if (!model) return false;
     const found: Mesh[] = [];
     model.traverse((o: Object3D) => {
-      if ((o as Mesh).isMesh && o.name.startsWith(prefix)) found.push(o as Mesh);
+      if ((o as Mesh).isMesh && o.name.startsWith(prefix))
+        found.push(o as Mesh);
     });
     for (const o of found) group.attach(o);
     return true;
@@ -758,22 +614,37 @@ export async function startRoom(
     (ctx, w, h) => {
       ctx.fillStyle = "#0d1420";
       ctx.fillRect(0, 0, w, h);
-      const lineColors = [
-        "#7ee0a3",
-        "#9fd8ff",
-        "#e8b4ff",
-        "#ffd9a0",
-        "#5b7a99",
+      ctx.scale(w / 640, h / 400);
+      ctx.fillStyle = "#263142";
+      ctx.fillRect(0, 0, 640, 36);
+      ctx.fillStyle = "#dbb98c";
+      ctx.font = "15px monospace";
+      ctx.fillText("MINNSACE     /     forge     /     render.py", 22, 24);
+      const rows = [
+        "import pygame as pg",
+        "from math import sin, cos",
+        "",
+        "def draw_world(screen, camera):",
+        "    for point in world:",
+        "        x, y = camera.project(point)",
+        "        if screen.contains(x, y):",
+        "            draw_light(x, y)",
+        "",
+        "while running:",
+        "    scene.update(clock.tick(60))",
+        "    draw_world(screen, camera)",
+        "    pg.display.flip()",
       ];
-      for (let i = 0; i < 15; i++) {
-        ctx.fillStyle = lineColors[i % lineColors.length];
-        const indent = (i % 4) * 16;
-        const width = 60 + ((i * 53) % 150);
-        ctx.fillRect(18 + indent, 20 + i * 20, width, 7);
-      }
+      ctx.font = "18px monospace";
+      rows.forEach((line, i) => {
+        ctx.fillStyle = "#546984";
+        ctx.fillText(String(i + 1), 16, 68 + i * 24);
+        ctx.fillStyle = ["#abcdde", "#c8ace2", "#85dbbf", "#f2cb98"][i % 4];
+        ctx.fillText(line, 57, 68 + i * 24);
+      });
     },
-    320,
-    200,
+    640,
+    400,
   );
   plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
   box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
@@ -782,16 +653,7 @@ export async function startRoom(
   box(v3Setup, 0.09, 0.025, 0.13, std(0x2a2d34), -0.62, 0.782, -1.88);
   // PC tower on the floor, glow strip on its front edge
   box(v3Setup, 0.24, 0.52, 0.48, darkPlastic, 0.22, 0.26, -2.05);
-  box(
-    v3Setup,
-    0.02,
-    0.4,
-    0.02,
-    basic({ color: 0x67e8f9 }),
-    0.115,
-    0.26,
-    -1.84,
-  );
+  box(v3Setup, 0.02, 0.4, 0.02, basic({ color: 0x67e8f9 }), 0.115, 0.26, -1.84);
   // Desk lamp
   const lampMetal = std(0x33302c);
   cyl(v3Setup, 0.07, 0.08, 0.025, lampMetal, -1.62, 0.782, -2.12);
@@ -825,67 +687,28 @@ export async function startRoom(
     scene.add(group);
     const [fx, fy] = [poster.def.focusTarget[0], poster.def.focusTarget[1]];
     // v4 frames set (added once, below); the v3 frame box otherwise.
-    if (!models.sets.frames) box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
-    const texture = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = poster.bg;
-      ctx.fillRect(0, 0, w, h);
-      // Original graphic studies, varied by project, beneath the title typography.
-      const posterIndex = POSTERS.indexOf(poster);
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, "rgba(0,5,18,.1)");
-      sky.addColorStop(1, "rgba(0,5,18,.85)");
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = [
-        "#e7a562",
-        "#a6c4dd",
-        "#d0a1a9",
-        "#a0977c",
-        "#8aa97f",
-        "#b2b777",
-      ][posterIndex];
-      ctx.beginPath();
-      ctx.arc(w * 0.68, h * 0.26, 26 + posterIndex * 2, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 5; i++) {
-        ctx.fillStyle = i % 2 ? "#162226" : "#243438";
-        ctx.beginPath();
-        ctx.moveTo(-20, h * 0.75 + i * 10);
-        ctx.lineTo(w * 0.15 + i * 35, h * 0.3 + (i % 3) * 28);
-        ctx.lineTo(w + 20, h * 0.8 + i * 14);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.strokeStyle = "rgba(255, 240, 214, 0.9)";
-      ctx.lineWidth = 5;
-      ctx.strokeRect(14, 14, w - 28, h - 28);
-      ctx.fillStyle = "#fff0d6";
-      ctx.textAlign = "center";
-      ctx.font = "600 27px Georgia, 'Times New Roman', serif";
-      const words = poster.def.title.toUpperCase().split(" ");
-      const lines: string[] = [];
-      let current = "";
-      for (const word of words) {
-        const next = current ? `${current} ${word}` : word;
-        if (ctx.measureText(next).width > w - 56 && current) {
-          lines.push(current);
-          current = word;
-        } else {
-          current = next;
-        }
-      }
-      if (current) lines.push(current);
-      ctx.shadowColor = "#050915";
-      ctx.shadowBlur = 6;
-      lines.forEach((line, i) => ctx.fillText(line, w / 2, 205 + i * 29));
-      ctx.shadowBlur = 0;
-      ctx.font = "15px Georgia, 'Times New Roman', serif";
-      ctx.fillStyle = "rgba(255, 240, 214, 0.85)";
-      ctx.fillText(poster.status, w / 2, h - 52);
-      ctx.font = "13px Georgia, 'Times New Roman', serif";
-      ctx.fillText("MINNSACE", w / 2, h - 28);
+    if (!models.sets.frames)
+      box(group, 0.66, 0.86, 0.035, std(0x3a2c20), fx, fy, -2.382);
+    const texture = canvasTexture(
+      (ctx, w, h) =>
+        print(
+          ctx,
+          w,
+          h,
+          POSTERS.indexOf(poster),
+          poster.def.title,
+          poster.status,
+        ),
+      480,
+      640,
+    );
+    const art = std(0xffffff, {
+      map: texture,
+      emissiveMap: texture,
+      emissive: 0x888888,
+      emissiveIntensity: 0.46,
     });
-    plane(group, 0.58, 0.78, std(0xffffff, { map: texture }), fx, fy, -2.36);
+    plane(group, 0.58, 0.78, art, fx, fy, -2.355);
     register(group, poster.def);
   }
 
@@ -911,10 +734,19 @@ export async function startRoom(
   leather.userData.upholstery = true;
   const cushion = leather;
   if (!livingModel) {
-  // v3 armchair
+    // v3 armchair
     box(chairGroup, 0.68, 0.16, 0.62, leather, 0, 0.42, 0);
     box(chairGroup, 0.6, 0.07, 0.54, cushion, 0, 0.53, 0.02);
-    const chairBack = box(chairGroup, 0.68, 0.62, 0.14, leather, 0, 0.78, -0.26);
+    const chairBack = box(
+      chairGroup,
+      0.68,
+      0.62,
+      0.14,
+      leather,
+      0,
+      0.78,
+      -0.26,
+    );
     chairBack.rotation.x = -0.1;
     box(chairGroup, 0.12, 0.24, 0.55, leather, -0.34, 0.6, 0);
     box(chairGroup, 0.12, 0.24, 0.55, leather, 0.34, 0.6, 0);
@@ -934,7 +766,7 @@ export async function startRoom(
   scene.add(tableGroup);
   const tableWood = std(0x5e4128);
   if (!livingModel) {
-  // v3 side table and cup
+    // v3 side table and cup
     cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
     cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
     cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
@@ -946,7 +778,7 @@ export async function startRoom(
   bibleGroup.rotation.y = 0.4;
   scene.add(bibleGroup);
   if (!livingModel) {
-  // v3 Bible
+    // v3 Bible
     box(bibleGroup, 0.17, 0.045, 0.24, std(0x5e2620), 0, 0.022, 0);
     box(bibleGroup, 0.155, 0.036, 0.225, std(0xe8dcc0), 0.006, 0.024, 0);
     box(bibleGroup, 0.03, 0.004, 0.1, std(0xb03030), 0, 0.048, 0.15);
@@ -962,7 +794,9 @@ export async function startRoom(
   // pattern planes, which lift to sit on top. All stay walkable for click-to-walk.
   const rugTop = models.sets.rugs ? 0.0115 : 0.006;
   if (models.sets.rugs) {
-    models.sets.rugs.traverse((o: Object3D) => (o.userData.walkableFloor = true));
+    models.sets.rugs.traverse(
+      (o: Object3D) => (o.userData.walkableFloor = true),
+    );
     rugGroup.add(models.sets.rugs);
   }
   const rugOuter = plane(
@@ -1022,7 +856,7 @@ export async function startRoom(
   scene.add(dumbbellGroup);
   const iron = std(0x2c2e33);
   if (!livingModel) {
-  // v3 dumbbells
+    // v3 dumbbells
     for (const dz of [-0.12, 0.12]) {
       const handle = cyl(
         dumbbellGroup,
@@ -1127,7 +961,7 @@ export async function startRoom(
     pillow.rotation.x = 0.22;
   }
   if (!livingModel) {
-  // v3 coffee table and clutter
+    // v3 coffee table and clutter
     box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
     for (const x of [0.3, 1.13])
       for (const z of [0.97, 1.83])
@@ -1192,11 +1026,13 @@ export async function startRoom(
     1.23,
     -2.06,
   );
-  for (const [x, z, drop] of lampsModel ? [] : [
-    [-0.7, 1.7, 0.5],
-    [0.15, 2.45, 0.75],
-    [1.0, 0.5, 0.38],
-  ]) {
+  for (const [x, z, drop] of lampsModel
+    ? []
+    : [
+        [-0.7, 1.7, 0.5],
+        [0.15, 2.45, 0.75],
+        [1.0, 0.5, 0.38],
+      ]) {
     cyl(lounge, 0.009, 0.009, drop, metal, x, 3.3 - drop / 2, z);
     cyl(lounge, 0.035, 0.035, 0.08, metal, x, 3.26 - drop, z);
     const bulb = ball(lounge, 0.065, warmGlow, x, 3.16 - drop, z);
@@ -1625,7 +1461,8 @@ export async function startRoom(
   }
   // Hanging pothos moved north over the Bible table in v3, clearing the
   // window light that now catches Mia on her cat tree.
-  if (!plantsModel) cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
+  if (!plantsModel)
+    cyl(lounge, 0.14, 0.1, 0.19, std(0x9b5d3b), -2.42, 2.86, 0.0);
   for (let vine = 0; vine < (plantsModel ? 0 : 5); vine++)
     for (let i = 0; i < 13; i++) {
       const z = 0.0 + Math.sin(i * 0.6 + vine) * 0.14,
@@ -1674,9 +1511,147 @@ export async function startRoom(
     models: models.sets,
   });
 
+  const fixture = (
+    name: string,
+    id: string,
+    _label: string,
+    from: number[],
+    at: number[],
+  ) => {
+    const g = new Group();
+    scene.add(g);
+    const item = name && models.sets.finishes?.getObjectByName(name);
+    if (item) g.attach(item);
+    register(g, {
+      id,
+      focusPosition: from as [number, number, number],
+      focusTarget: at as [number, number, number],
+    });
+    return g;
+  };
+  const games = fixture(
+    "GameRack",
+    "games-shelf",
+    "Games shelf",
+    [1.35, 1.7, -0.68],
+    [1.3, 0.51, -2.19],
+  );
+  const artBoard = fixture(
+    "LetheFrame",
+    "poster-lethecary",
+    "The Lethecary",
+    [-1.45, 1.7, 2.4],
+    [-1.65, 1.76, 4.12],
+  );
+  const clockFrame = fixture(
+    "Thermostat",
+    "clock",
+    "Kansas City",
+    [-0.62, 1.7, 3.28],
+    [-0.62, 1.5, 4.1],
+  );
+  const note = fixture(
+    "Note",
+    "contact",
+    "Contact",
+    [3.26, 1.7, -0.65],
+    [3.27, 1.06, -1.68],
+  );
+  const shelf = fixture(
+    "",
+    "bookshelf",
+    "Bookshelf",
+    [-1.17, 1.7, 1.37],
+    [-2.35, 1.21, 1.36],
+  );
+  shelf.add(shelfGroup);
+  register(shelf, defs.get("bookshelf")!);
+  const door = fixture(
+    "",
+    "door",
+    "Front door",
+    [0.53, 1.7, 2.73],
+    [0.53, 1.45, 4.11],
+  );
+  if (models.sets.door) {
+    door.add(models.sets.door);
+    register(door, defs.get("door")!);
+  }
+  if (models.sets.finishes) scene.add(models.sets.finishes);
+  const covers = [
+    POSTERS[0],
+    { def: { title: "The Lethecary" }, status: "In development" },
+    ...POSTERS.slice(2),
+  ];
+  covers.forEach((p, i) => {
+    const tex = canvasTexture(
+      (c, w, h) => print(c, w, h, [0, 6, 2, 3, 4, 5][i], p.def.title, p.status),
+      i === 1 ? 480 : 240,
+      i === 1 ? 640 : 320,
+    );
+    const m = std(0xffffff, { map: tex, emissiveMap: tex, emissive: 0x777777 });
+    if (i === 1)
+      plane(artBoard, 0.545, 0.763, m, -1.65, 1.76, 4.136).rotation.y = Math.PI;
+    plane(games, 0.147, 0.209, m, 0.48 + i * 0.336, 0.494, -2.191);
+  });
+  const clockMap = canvasTexture(() => {}, 512, 288);
+  plane(
+    clockFrame,
+    0.43,
+    0.247,
+    basic({ map: clockMap }),
+    -0.62,
+    1.5,
+    4.099,
+  ).rotation.y = Math.PI;
+  const noteTex = canvasTexture(
+    (c, w, h) => {
+      c.fillStyle = "#eeddb6";
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#222532";
+      c.font = "italic 34px Georgia";
+      c.fillText("Write to me", 26, 123);
+    },
+    256,
+    192,
+  );
+  plane(note, 0.202, 0.15, std(0xffffff, { map: noteTex }), 3.27, 1.07, -1.678);
+  for (const id of ["games-shelf", "poster-lethecary", "clock", "contact"]) {
+    const group = (
+      {
+        "games-shelf": games,
+        "poster-lethecary": artBoard,
+        clock: clockFrame,
+        contact: note,
+      } as Record<string, Group>
+    )[id];
+    register(group, defs.get(id)!);
+  }
+  batchShell(scene, disposables);
+  const mia = resident(apartment.mia, models.sets.lounge, host);
+  const contactShadow = plane(
+    scene,
+    0.51,
+    0.64,
+    basic({
+      map: glowMap,
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+    }),
+    0,
+    0.016,
+    0,
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
   // ---- Stage 2: exterior, rain, and water on the glass ----
   const streakCount = (high: number, standard: number, quest: number) =>
-    options.tier === "high" ? high : options.tier === "quest" ? quest : standard;
+    options.tier === "high"
+      ? high
+      : options.tier === "quest"
+        ? quest
+        : standard;
   const exterior = buildExterior(
     {
       scene,
@@ -1706,7 +1681,9 @@ export async function startRoom(
         u1: apartment.bedroomWindow.x1,
         y0: apartment.bedroomWindow.y0,
         y1: apartment.bedroomWindow.y1,
-        mullions: [(apartment.bedroomWindow.x0 + apartment.bedroomWindow.x1) / 2],
+        mullions: [
+          (apartment.bedroomWindow.x0 + apartment.bedroomWindow.x1) / 2,
+        ],
         streaks: streakCount(14, 8, 5),
       },
     ],
@@ -1751,10 +1728,15 @@ export async function startRoom(
         }
         // Rain-streak shadows: faint lines running away from the glass.
         let seed = 7;
-        const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         for (let i = 0; i < 70; i++) {
           c.fillStyle = `rgba(0,0,0,${0.05 + rand() * 0.08})`;
-          c.fillRect(rand() * w * 0.2, rand() * h, w * (0.4 + rand() * 0.6), 1 + rand() * 1.5);
+          c.fillRect(
+            rand() * w * 0.2,
+            rand() * h,
+            w * (0.4 + rand() * 0.6),
+            1 + rand() * 1.5,
+          );
         }
       },
       128,
@@ -1784,10 +1766,17 @@ export async function startRoom(
   // Bedroom: the north window, spill toward +z (the bed and the wardrobe front).
   {
     const bw = apartment.bedroomWindow;
-    windowSpill(bw.x0 - 0.15, bw.x1 + 0.15, [(bw.x0 + bw.x1) / 2], 2.2, 0.26, (m) => {
-      m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-      m.position.set((bw.x0 + bw.x1) / 2, 0.014, bw.z + 0.02 + 1.1);
-    });
+    windowSpill(
+      bw.x0 - 0.15,
+      bw.x1 + 0.15,
+      [(bw.x0 + bw.x1) / 2],
+      2.2,
+      0.26,
+      (m) => {
+        m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+        m.position.set((bw.x0 + bw.x1) / 2, 0.014, bw.z + 0.02 + 1.1);
+      },
+    );
   }
 
   // ---- First-person camera and collision-aware stance glides ----
@@ -1810,32 +1799,10 @@ export async function startRoom(
     lookPitchTarget = 0,
     lookYaw = 0,
     lookPitch = 0;
-  let interacted = false,
-    hoveredId: string | null = null,
-    focusedId: string | null = null;
   const keys = new Set<string>();
   const velocity = new Vector3();
   const listeners = new AbortController();
   const signal = listeners.signal;
-  const setHighlight = (id: string | null) => {
-    for (const [key, helper] of helpers)
-      helper.visible = key === id && id !== focusedId;
-  };
-  const refreshCard = () => {
-    const def = defs.get(hoveredId ?? focusedId ?? "");
-    backButton.hidden = !interacted;
-    card.root.hidden = !def;
-    if (!def) return;
-    card.title.textContent = def.title;
-    card.line.textContent = def.line;
-    card.link.href = def.href;
-    card.link.textContent = def.linkLabel;
-  };
-  const interact = () => {
-    interacted = true;
-    host.classList.add("room-interacted");
-    backButton.hidden = false;
-  };
   const cancelGlide = () => {
     animStart = -1;
     current.yaw += lookYaw;
@@ -1846,7 +1813,28 @@ export async function startRoom(
     );
     lookYaw = lookYawTarget = lookPitch = lookPitchTarget = 0;
   };
+  // On longer walks, face down the corridor before turning toward the
+  // destination. A fixed end-to-end interpolation can face a blank wall.
+  const ahead = new Vector3();
+  const alongPath = (distance: number, out: Vector3) => {
+    for (let i = 1; i < path.length; i++) {
+      const length = path[i].distanceTo(path[i - 1]);
+      if (distance <= length || i === path.length - 1) {
+        return out.lerpVectors(
+          path[i - 1],
+          path[i],
+          length ? Math.min(1, distance / length) : 1,
+        );
+      }
+      distance -= length;
+    }
+    return out.copy(current.position);
+  };
+  const turn = (a: number, b: number) =>
+    Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  let landingYaw: number | undefined;
   const flyTo = (stance: Stance, straightOnly = false) => {
+    landingYaw = undefined;
     const destination = stance.position.clone();
     destination.y = EYE_HEIGHT;
     const route = straightOnly
@@ -1876,240 +1864,474 @@ export async function startRoom(
     pathLength = path
       .slice(1)
       .reduce((sum, p, i) => sum + p.distanceTo(path[i]), 0);
-    duration = Math.max(FOCUS_MS, (pathLength / 1.8) * 1000);
+    duration =
+      Math.max(FOCUS_MS, (pathLength / 1.65) * 1000) +
+      (pathLength > 2 ? 1150 : 0);
     animStart = performance.now();
     host.dataset.walk = "moving";
     return true;
   };
-  const setFocus = (id: string | null) => {
-    interact();
-    const def = id ? defs.get(id) : null;
-    const stance = def
-      ? stanceFromTarget(
-          new Vector3(def.focusPosition[0], EYE_HEIGHT, def.focusPosition[2]),
-          new Vector3(...def.focusTarget),
-        )
-      : doorway;
-    if (flyTo(stance)) {
-      focusedId = id;
-      hoveredId = null;
-      setHighlight(id);
-      refreshCard();
-    }
-  };
-  card.close.addEventListener("click", () => setFocus(null), { signal });
-  backButton.addEventListener("click", () => setFocus(null), { signal });
-  // Room buttons glide to each room's named stance along the routed path.
-  const goToRoom = (name: string) => {
-    interact();
-    if (!ROOM_STANCES[name]) return;
-    if (flyTo(roomStance(name))) {
-      focusedId = null;
-      hoveredId = null;
-      setHighlight(null);
-      refreshCard();
-    }
-  };
-  const roomNav = host.querySelector<HTMLElement>("[data-room-nav]");
-  if (roomNav) roomNav.hidden = false;
-  host.querySelectorAll<HTMLButtonElement>("[data-room-stance]").forEach((b) =>
-    b.addEventListener("click", () => goToRoom(b.dataset.roomStance ?? ""), {
-      signal,
-    }),
+  const climate = environment(
+    scene,
+    renderer,
+    exterior,
+    apartment,
+    clockMap,
+    host,
+    signal,
   );
-  const movementKeys = [
-    "KeyW",
-    "KeyA",
-    "KeyS",
-    "KeyD",
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-  ];
+  const get = (id: string) => document.getElementById(id)!;
+  const panel = get("panel") as HTMLDialogElement,
+    index = get("index") as HTMLDialogElement;
+  const content = get("content"),
+    pins = get("pins"),
+    prompt = get("prompt");
+  const comfort = get("comfort") as HTMLInputElement;
+  comfort.checked = reducedMotion;
+  comfort.onchange = () => (reducedMotion = comfort.checked);
+  const blocked = () => panel.open || index.open || host.hidden;
+  const seen = new Set<string>();
+  let focused = "",
+    target = "",
+    pointer = false,
+    drag = false,
+    showAll = false,
+    keyboard = true;
+  let dx = 0,
+    dy = 0,
+    downX = 0,
+    downY = 0,
+    clientX = 0,
+    clientY = 0;
+  const ray = new Raycaster(),
+    ndc = new Vector2();
+  const rays = (x: number, y: number) => {
+    ndc.set((x / host.clientWidth) * 2 - 1, 1 - (y / host.clientHeight) * 2);
+    ray.setFromCamera(ndc, camera);
+    return ray
+      .intersectObjects(scene.children, true)
+      .find(({ object: o }: any) => {
+        if (!o.isMesh || o.userData.noPick || o.material?.transparent)
+          return false;
+        if (o === pane) return true;
+        for (let p = o; p; p = p.parent) if (!p.visible) return false;
+        return true;
+      });
+  };
+  const markers = directory.map((item) => {
+    const def = defs.get(item.id);
+    if (!def) throw Error("Missing hotspot " + item.id);
+    const pin = document.createElement("i");
+    pin.dataset.pin = item.id;
+    pins.append(pin);
+    return {
+      item,
+      def,
+      pin,
+      p: new Vector3(...def.focusTarget),
+      x: 0,
+      y: 0,
+      visible: false,
+    };
+  });
+  const mark = () => {
+    for (const { item, pin } of markers) {
+      const visited = seen.has(item.id);
+      pin.classList.toggle("seen", visited);
+      const button = index.querySelector<HTMLButtonElement>(
+        '[data-id="' + item.id + '"]',
+      )!;
+      button.querySelector("span")!.textContent = visited ? "✓" : "→";
+      button.setAttribute("aria-label", item.label + (visited ? ", seen" : ""));
+    }
+  };
+  const hit = (x: number, y: number) => {
+    const close = markers
+      .filter(
+        (m) =>
+          m.visible &&
+          Math.hypot(m.x - x, m.y - y) <
+            (matchMedia("(pointer:coarse)").matches ? 22 : 12),
+      )
+      .sort(
+        (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
+      )[0];
+    if (close) return close.item.id;
+    return rays(x, y)?.object.userData.hotspotId || "";
+  };
+  function save() {
+    if (leaving) return;
+    try {
+      sessionStorage.setItem(
+        "apartment",
+        JSON.stringify({
+          xyz: current.position.toArray(),
+          yaw: current.yaw + lookYaw,
+          pitch: current.pitch + lookPitch,
+          focused,
+          seen: [...seen],
+          mia: mia.snapshot(),
+          comfort: comfort.checked,
+          weather: climate.snapshot(),
+          hash: location.hash,
+        }),
+      );
+    } catch {}
+  }
+  let leaving = false;
+  const panelExtras = () => {
+    const forecast = content.querySelector(".forecast"),
+      alerts = content.querySelector(".alerts");
+    if (forecast) forecast.textContent = climate.details();
+    if (alerts) alerts.textContent = climate.alerts();
+  };
+  const stop = () => {
+    keys.clear();
+    dx = dy = 0;
+    velocity.setScalar(0);
+    drag = false;
+  };
+  function close() {
+    if (panel.open) panel.close();
+    if (index.open) index.close();
+    content.replaceChildren();
+    focused = "";
+    stop();
+    canvas.focus({ preventScroll: true });
+    save();
+  }
+  function open(id: string) {
+    if (!byId.has(id)) return;
+    stop();
+    cancelGlide();
+    if (index.open) index.close();
+    seen.add(id);
+    mark();
+    focused = id;
+    target = "";
+    prompt.hidden = true;
+    content.replaceChildren(
+      ...Array.from(get("item-" + id).childNodes, (node) =>
+        node.cloneNode(true),
+      ),
+    );
+    content.querySelector("h2")!.id = "title";
+    const widget = content.querySelector(".widget");
+    if (widget) {
+      const iframe = document.createElement("iframe");
+      iframe.title = "Deadlight Tavern on Steam · actions open a new tab";
+      iframe.src = "https://store.steampowered.com/widget/2071710/";
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      widget.append(iframe);
+    }
+    get("copy").textContent = "Copy link";
+    if (id === "door")
+      get("begin").onclick = () => {
+        close();
+        teleport(roomStance("living"));
+        save();
+      };
+    panelExtras();
+    if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
+    (id === "door"
+      ? get("begin")
+      : panel.querySelector<HTMLElement>(".close")!
+    ).focus();
+    save();
+  }
+  function teleport(s: Stance) {
+    cancelGlide();
+    stop();
+    current.position.copy(s.position);
+    current.yaw = s.yaw;
+    current.pitch = s.pitch;
+  }
+  function focus(id: string) {
+    const def = defs.get(id);
+    if (!def) return;
+    let pos = new Vector3(
+        def.focusPosition[0],
+        EYE_HEIGHT,
+        def.focusPosition[2],
+      ),
+      at = new Vector3(...def.focusTarget);
+    if (id === "cat") {
+      at = apartment.mia.position.clone();
+      at.y += 0.107;
+      pos = at.clone().add(new Vector3(0.83, 0, 0.14));
+      pos.y = EYE_HEIGHT;
+      if (!canStand(pos) || mia.blocks(pos)) {
+        for (let i = 0; i < 16; i++) {
+          pos.set(
+            at.x + 1.05 * Math.cos(i * 0.393),
+            EYE_HEIGHT,
+            at.z + 1.05 * Math.sin(i * 0.393),
+          );
+          if (canStand(pos) && !mia.blocks(pos) && roomAt(at) === roomAt(pos))
+            break;
+        }
+      }
+    }
+    if (canStand(pos) && !mia.blocks(pos)) teleport(stanceFromTarget(pos, at));
+    open(id);
+  }
+  function showIndex() {
+    close();
+    stop();
+    cancelGlide();
+    index.showModal();
+  }
+  get("map").onclick = showIndex;
+  get("current").onclick = () => open("door");
+  get("weather").onclick = () => open("clock");
+  get("touch").onclick = () => {
+    showAll = !showAll;
+    pins.classList.toggle("all", showAll);
+    get("touch").setAttribute("aria-pressed", String(showAll));
+    canvas.focus();
+  };
+  get("leave").onclick = () => {
+    leaving = true;
+    try {
+      sessionStorage.removeItem("apartment");
+    } catch {}
+    location.replace("/");
+    if (location.pathname === "/" && !location.hash) location.reload();
+  };
+  get("copy").onclick = async () => {
+    const url = location.origin + "/#" + focused;
+    try {
+      await navigator.clipboard.writeText(url);
+      get("copy").textContent = "Link copied";
+    } catch {
+      get("copy").textContent = url;
+    }
+  };
+  prompt.onclick = () => open(target);
+  for (const d of [panel, index]) {
+    d.querySelector<HTMLElement>(".close")!.onclick = close;
+    d.addEventListener(
+      "cancel",
+      (e) => {
+        e.preventDefault();
+        close();
+      },
+      { signal },
+    );
+    d.onclick = (e) => {
+      if (e.target === d) {
+        const r = d.getBoundingClientRect();
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          close();
+      }
+    };
+  }
+  content.addEventListener(
+    "click",
+    (e) => {
+      if ((e.target as HTMLElement).closest("a")) save();
+    },
+    { signal },
+  );
+  index
+    .querySelectorAll<HTMLButtonElement>("[data-id]")
+    .forEach((b) => (b.onclick = () => focus(b.dataset.id!)));
+  index.querySelectorAll<HTMLButtonElement>("[data-room]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        close();
+        const s = roomStance(b.dataset.room!);
+        if (!flyTo(s)) teleport(s);
+      }),
+  );
+  window.addEventListener("pagehide", save, { signal });
+  window.addEventListener(
+    "blur",
+    () => {
+      stop();
+      save();
+    },
+    { signal },
+  );
+  window.addEventListener("hashchange", () => focus(location.hash.slice(1)), {
+    signal,
+  });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        stop();
+        save();
+      }
+    },
+    { signal },
+  );
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.code === "Escape") {
-        keys.clear();
-        setFocus(null);
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === "KeyM" || (e.code === "Tab" && !blocked())) {
+        e.preventDefault();
+        if (!e.repeat) index.open ? close() : showIndex();
         return;
       }
-      if ((e.target as HTMLElement)?.closest("a,button,input,select,textarea"))
+      if (blocked()) return;
+      keyboard = true;
+      if (e.code === "Escape") {
+        cancelGlide();
         return;
-      if (movementKeys.includes(e.code)) {
+      }
+      if ((e.target as HTMLElement)?.closest("button,a,input")) return;
+      if (["KeyE", "Enter", "Space"].includes(e.code) && target) {
         e.preventDefault();
-        interact();
-        if (animStart >= 0) cancelGlide();
+        open(target);
+        return;
+      }
+      if (
+        [
+          "KeyW",
+          "KeyA",
+          "KeyS",
+          "KeyD",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+        ].includes(e.code)
+      ) {
+        e.preventDefault();
+        cancelGlide();
         keys.add(e.code);
-        focusedId = null;
       }
     },
     { signal },
   );
   window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
-  const stopInput = () => {
-    keys.clear();
-    velocity.set(0, 0, 0);
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    drag = true;
+    canvas.focus();
+    keyboard = false;
+    canvas.setPointerCapture(e.pointerId);
+    clientX = downX = e.clientX;
+    clientY = downY = e.clientY;
   };
-  window.addEventListener("blur", stopInput, { signal });
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.hidden) stopInput();
-    },
-    { signal },
-  );
-
-  const raycaster = new Raycaster(),
-    pointerNdc = new Vector2();
-  let pointerOnCanvas = false,
-    pointerIsMouse = false,
-    dragging = false;
-  let dragId = -1,
-    dragX = 0,
-    dragY = 0,
-    dragDistance = 0,
-    suppressUnlock = false;
-  const locked = () => document.pointerLockElement === canvas;
-  const updatePointer = (e: PointerEvent) => {
-    if (locked()) {
-      pointerNdc.set(0, 0);
+  canvas.onpointermove = (e) => {
+    keyboard = false;
+    pointer = true;
+    if (drag) {
+      cancelGlide();
+      current.yaw -= (e.clientX - clientX) * YAW_RATE;
+      current.pitch = clamp(
+        current.pitch - (e.clientY - clientY) * PITCH_RATE,
+        -LOOK_PITCH_LIMIT,
+        LOOK_PITCH_LIMIT,
+      );
+    }
+    clientX = e.clientX;
+    clientY = e.clientY;
+  };
+  canvas.onpointerup = (e) => {
+    if (!drag) return;
+    drag = false;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > CLICK_TRAVEL) return;
+    const id = hit(e.clientX, e.clientY);
+    if (id) {
+      open(id);
       return;
     }
-    const b = canvas.getBoundingClientRect();
-    pointerNdc.set(
-      ((e.clientX - b.left) / b.width) * 2 - 1,
-      -(((e.clientY - b.top) / b.height) * 2 - 1),
-    );
+    const p = rays(e.clientX, e.clientY)?.point;
+    if (p && p.y < 0.09 && canStand(p) && !mia.blocks(p))
+      flyTo({ ...current, position: p });
   };
-  const visibleHit = (): { object: Mesh; point: Vector3 } | undefined => {
-    raycaster.setFromCamera(pointerNdc, camera);
-    // Test all visible geometry so a hidden poster cannot be selected through furniture.
-    return raycaster
-      .intersectObjects(scene.children, true)
-      .find(
-        (h: { object: Mesh }) =>
-          h.object instanceof Mesh && !(h.object as Mesh).material.transparent,
-      );
+  canvas.onpointercancel = () => (drag = false);
+  canvas.onpointerleave = () => (pointer = false);
+  const stick = get("stick"),
+    nub = stick.firstElementChild as HTMLElement;
+  function pad(e: PointerEvent) {
+    if (!stick.hasPointerCapture(e.pointerId)) return;
+    const r = stick.getBoundingClientRect(),
+      x = e.clientX - r.left - r.width / 2,
+      y = e.clientY - r.top - r.height / 2;
+    const d = Math.max(36, Math.hypot(x, y));
+    dx = x / d;
+    dy = y / d;
+    nub.style.transform = "translate(" + dx * 33 + "px," + dy * 33 + "px)";
+  }
+  stick.onpointerdown = (e) => {
+    cancelGlide();
+    stick.setPointerCapture(e.pointerId);
+    pad(e);
   };
-  const pick = (): string | null => {
-    return (
-      (visibleHit()?.object.userData.hotspotId as string | undefined) ?? null
-    );
+  stick.onpointermove = pad;
+  stick.onlostpointercapture = () => {
+    dx = dy = 0;
+    nub.style.transform = "";
   };
-  const releaseForCard = () => {
-    if (locked()) {
-      suppressUnlock = true;
-      document.exitPointerLock();
+  let lastPick = -1,
+    lastRoom = "",
+    lastX = -1,
+    lastY = -1;
+  const screenPoint = new Vector3();
+  function cues(now: number) {
+    const room = roomAt(camera.position) ?? "hall";
+    if (lastRoom !== room) {
+      lastRoom = room;
+      get("current").textContent = rooms[room];
+      index
+        .querySelectorAll<HTMLButtonElement>("[data-room]")
+        .forEach((b) => b.classList.toggle("here", room === b.dataset.room));
     }
-  };
-  document.addEventListener(
-    "pointerlockchange",
-    () => {
-      host.classList.toggle("room-locked", locked());
-      stopInput();
-      if (!locked()) {
-        if (suppressUnlock) suppressUnlock = false;
-        else setFocus(null);
-      }
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (e.button !== 0 || dragging) return;
-      interact();
-      canvas.focus({ preventScroll: true });
-      pointerIsMouse = e.pointerType === "mouse";
-      dragging = true;
-      dragId = e.pointerId;
-      dragX = e.clientX;
-      dragY = e.clientY;
-      dragDistance = 0;
-      updatePointer(e);
-      if (!locked()) canvas.setPointerCapture(e.pointerId);
-    },
-    { signal },
-  );
-  canvas.addEventListener(
-    "pointermove",
-    (e) => {
-      updatePointer(e);
-      pointerOnCanvas = true;
-      pointerIsMouse = e.pointerType === "mouse";
-      if (!locked() && (!dragging || e.pointerId !== dragId)) return;
-      const dx = locked() ? e.movementX : e.clientX - dragX,
-        dy = locked() ? e.movementY : e.clientY - dragY;
-      dragX = e.clientX;
-      dragY = e.clientY;
-      dragDistance += Math.abs(dx) + Math.abs(dy);
-      if (animStart >= 0 && Math.abs(dx) + Math.abs(dy) > 0) cancelGlide();
-      lookYawTarget -= dx * YAW_RATE;
-      lookPitchTarget = clamp(
-        lookPitchTarget - dy * PITCH_RATE,
-        -LOOK_PITCH_LIMIT - current.pitch,
-        LOOK_PITCH_LIMIT - current.pitch,
-      );
-    },
-    { signal },
-  );
-  const cancelPointer = () => {
-    dragging = false;
-    dragId = -1;
-    dragDistance = 0;
-  };
-  canvas.addEventListener(
-    "pointerup",
-    (e) => {
-      if (e.pointerId !== dragId) return;
-      dragging = false;
-      dragId = -1;
-      if (canvas.hasPointerCapture(e.pointerId))
-        canvas.releasePointerCapture(e.pointerId);
-      if (dragDistance >= CLICK_TRAVEL) return;
-      updatePointer(e);
-      const id = pick();
-      if (id) {
-        setFocus(id);
-        releaseForCard();
-        return;
-      }
-      if (e.pointerType === "mouse") {
-        if (!locked())
-          void canvas.requestPointerLock()?.catch(() => {
-            host.dataset.pointerLock = "unavailable";
-          });
-        return;
-      }
-      const hit = visibleHit();
-      if (
-        hit &&
-        (hit.object === floor || hit.object.userData.walkableFloor) &&
-        flyTo({ ...current, position: hit.point.clone() }, true)
-      ) {
-        focusedId = null;
-        hoveredId = null;
-        setHighlight(null);
-        refreshCard();
-      }
-    },
-    { signal },
-  );
-  canvas.addEventListener("pointercancel", cancelPointer, { signal });
-  canvas.addEventListener("lostpointercapture", cancelPointer, { signal });
-  canvas.addEventListener(
-    "pointerleave",
-    () => {
-      pointerOnCanvas = false;
-      hoveredId = null;
-      setHighlight(focusedId);
-      refreshCard();
-    },
-    { signal },
-  );
-
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    pins.hidden = blocked();
+    if (blocked()) {
+      prompt.hidden = true;
+      return;
+    }
+    for (const m of markers) {
+      if (m.item.id === "cat") m.p.copy(apartment.mia.position).y += 0.114;
+      screenPoint.copy(m.p).project(camera);
+      m.x = ((screenPoint.x + 1) * w) / 2;
+      m.y = ((1 - screenPoint.y) * h) / 2;
+      m.visible =
+        m.item.room === room &&
+        screenPoint.z < 1 &&
+        screenPoint.z > 0 &&
+        m.x > 8 &&
+        m.x < w - 8 &&
+        m.y > 74 &&
+        m.y < h - 14;
+      m.pin.hidden = !m.visible;
+      if (m.visible)
+        m.pin.style.transform = "translate(" + m.x + "px," + m.y + "px)";
+    }
+    if (now - lastPick > 115 || clientX !== lastX || clientY !== lastY) {
+      lastX = clientX;
+      lastY = clientY;
+      lastPick = now;
+      const mouse = !keyboard && pointer && !drag;
+      const id = hit(mouse ? clientX : w / 2, mouse ? clientY : h / 2);
+      const match = markers.find((m) => m.item.id === id);
+      target =
+        match && match.p.distanceTo(camera.position) < (mouse ? 5 : 2.9)
+          ? id
+          : "";
+      for (const m of markers)
+        m.pin.classList.toggle("hot", m.item.id === target);
+      canvas.style.cursor = drag ? "grabbing" : id ? "pointer" : "grab";
+      prompt.hidden = !target;
+      if (target)
+        prompt.textContent =
+          (keyboard ? "E  ·  " : "") + byId.get(target)!.label;
+    }
+  }
   const resize = () => {
     const w = Math.max(1, host.clientWidth),
       h = Math.max(1, host.clientHeight);
@@ -2121,29 +2343,66 @@ export async function startRoom(
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  // Development-only repeatable views and observations for browser QA. Stripped in builds.
+  host.dataset.quality = options.tier;
+  let saved: any;
+  try {
+    saved = JSON.parse(sessionStorage.getItem("apartment") ?? "null");
+  } catch {}
+  const deep = location.hash.slice(1);
+  let auditing = false;
   if (import.meta.env.DEV) {
-    const query = new URLSearchParams(location.search);
-    const view = query.get("room-view");
-    if (view && defs.has(view)) setFocus(view);
-    // Jump straight to a room stance, or an explicit "x,z,yaw,pitch", for QA.
-    const jump = query.get("room-stance");
-    if (jump && ROOM_STANCES[jump]) Object.assign(current, roomStance(jump));
-    else if (jump) {
-      const [x, z, yaw, pitch] = jump.split(",").map(Number);
-      if ([x, z, yaw].every(Number.isFinite)) {
-        current.position.set(x, EYE_HEIGHT, z);
-        current.yaw = yaw;
-        current.pitch = Number.isFinite(pitch) ? pitch : 0;
+    const jump = new URLSearchParams(location.search).get("room-stance");
+    if (jump) {
+      auditing = true;
+      if (ROOM_STANCES[jump]) teleport(roomStance(jump));
+      else {
+        const [x, z, yaw, pitch] = jump.split(",").map(Number);
+        if ([x, z, yaw, pitch].every(Number.isFinite))
+          teleport({ position: new Vector3(x, EYE_HEIGHT, z), yaw, pitch });
       }
     }
-    if (jump) interact();
     host.addEventListener(
       "room-test-focus",
-      ((e: CustomEvent<string | null>) => setFocus(e.detail)) as EventListener,
+      ((e: CustomEvent) => focus(e.detail)) as EventListener,
+      { signal },
+    );
+    host.addEventListener(
+      "view",
+      ((e: CustomEvent) => {
+        const [x, y, z, tx, ty, tz, fov] = e.detail;
+        teleport(
+          stanceFromTarget(new Vector3(x, y, z), new Vector3(tx, ty, tz)),
+        );
+        camera.fov = fov || 68;
+        camera.updateProjectionMatrix();
+      }) as EventListener,
       { signal },
     );
   }
+  if (saved && !auditing) {
+    saved.seen?.forEach((id: string) => seen.add(id));
+    mia.restore(saved.mia);
+    comfort.checked = reducedMotion = saved.comfort ?? reducedMotion;
+  }
+  mark();
+  if (!auditing) {
+    if (saved && saved.hash === location.hash) {
+      teleport({
+        position: new Vector3(...saved.xyz),
+        yaw: saved.yaw,
+        pitch: saved.pitch,
+      });
+      if (saved.focused) open(saved.focused);
+    } else if (byId.has(deep)) focus(deep);
+    else focus("door");
+  }
+  let visible = true;
+  const intersection = new IntersectionObserver(
+    (entries) => (visible = entries[0].isIntersecting),
+  );
+  intersection.observe(canvas);
+  let awakeSeconds = 0,
+    thermal = false;
   let last = performance.now(),
     sampleStart = last,
     frames = 0;
@@ -2151,41 +2410,77 @@ export async function startRoom(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 9) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 10) throw new Error(`Light budget exceeded: ${lightCount}`);
+  // Keep the front door up through the first frame and shader preparation.
+  camera.position.copy(current.position);
+  camera.rotation.set(current.pitch, current.yaw, 0, "YXZ");
+  camera.updateMatrixWorld();
+  climate.update(performance.now());
+  await renderer.compileAsync(scene, camera);
+  renderer.render(scene, camera);
+  last = sampleStart = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
       dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || host.hidden || !visible) return;
+    awakeSeconds += dt;
+    if (!thermal && options.tier !== "high" && awakeSeconds > 360) {
+      thermal = true;
+      renderer.setPixelRatio(Math.min(1, window.devicePixelRatio));
+      resize();
+    }
     if (animStart >= 0) {
-      const t = reducedMotion ? 1 : Math.min(1, (now - animStart) / duration),
-        e = smoothstep(t);
-      let distance = pathLength * e;
-      for (let i = 1; i < path.length; i++) {
-        const length = path[i].distanceTo(path[i - 1]);
-        if (distance <= length || i === path.length - 1) {
-          current.position.lerpVectors(
-            path[i - 1],
-            path[i],
-            length ? Math.min(1, distance / length) : 1,
+      const t = reducedMotion ? 1 : Math.min(1, (now - animStart) / duration);
+      const longWalk = pathLength > 2 && !reducedMotion;
+      const travel = longWalk
+        ? clamp((duration * t - 300) / (duration - 1150), 0, 1)
+        : t;
+      const e = smoothstep(travel);
+      alongPath(pathLength * e, current.position);
+      if (longWalk && travel < 1) {
+        alongPath(pathLength * e + 0.87, ahead).sub(current.position);
+        if (ahead.lengthSq() > 0.002) {
+          const delta = turn(current.yaw, Math.atan2(-ahead.x, -ahead.z));
+          current.yaw += clamp(
+            delta * (1 - Math.exp(-dt * 7)),
+            -dt * 2.85,
+            dt * 2.85,
           );
-          break;
         }
-        distance -= length;
+        current.pitch = lerp(
+          animFrom.pitch,
+          -0.1,
+          smoothstep(Math.min(1, (t * duration) / 700)),
+        );
+      } else if (longWalk) {
+        landingYaw ??= current.yaw;
+        const amount = smoothstep(clamp(1 - (duration * (1 - t)) / 850, 0, 1));
+        current.yaw = landingYaw + turn(landingYaw, animTo.yaw) * amount;
+        current.pitch = lerp(-0.1, animTo.pitch, amount);
+      } else {
+        current.yaw = lerp(animFrom.yaw, animTo.yaw, e);
+        current.pitch = lerp(animFrom.pitch, animTo.pitch, e);
       }
-      current.yaw = lerp(animFrom.yaw, animTo.yaw, e);
-      current.pitch = lerp(animFrom.pitch, animTo.pitch, e);
       if (t >= 1) {
         animStart = -1;
         host.dataset.walk = "arrived";
       }
     } else {
-      let forward =
-        Number(keys.has("KeyW") || keys.has("ArrowUp")) -
-        Number(keys.has("KeyS") || keys.has("ArrowDown"));
-      let side =
-        Number(keys.has("KeyD") || keys.has("ArrowRight")) -
-        Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+      current.yaw +=
+        dt *
+        1.48 *
+        (Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight")));
+      current.pitch = clamp(
+        current.pitch +
+          dt *
+            1.2 *
+            (Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"))),
+        -1.25,
+        1.25,
+      );
+      let forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) - dy;
+      let side = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + dx;
       const length = Math.hypot(side, forward);
       if (length) {
         forward /= length;
@@ -2204,35 +2499,33 @@ export async function startRoom(
         ease;
       const next = current.position.clone();
       next.x += velocity.x * dt;
-      if (canStand(next)) current.position.x = next.x;
+      if (canStand(next) && !mia.blocks(next)) current.position.x = next.x;
       else velocity.x = 0;
       next.copy(current.position);
       next.z += velocity.z * dt;
-      if (canStand(next)) current.position.z = next.z;
+      if (canStand(next) && !mia.blocks(next)) current.position.z = next.z;
       else velocity.z = 0;
     }
     const ease = 1 - Math.exp(-dt * 14);
     lookYaw += (lookYawTarget - lookYaw) * ease;
     lookPitch += (lookPitchTarget - lookPitch) * ease;
-    const sway = !interacted && !reducedMotion;
     camera.position.copy(current.position);
-    camera.rotation.order = "YXZ";
     camera.rotation.set(
-      current.pitch + lookPitch + (sway ? Math.sin(now * 0.00024) * 0.012 : 0),
-      current.yaw + lookYaw + (sway ? Math.sin(now * 0.00031) * 0.035 : 0),
+      current.pitch + lookPitch,
+      current.yaw + lookYaw,
       0,
+      "YXZ",
     );
     camera.updateMatrixWorld();
-    if (locked() || (pointerOnCanvas && pointerIsMouse && !dragging)) {
-      if (locked()) pointerNdc.set(0, 0);
-      const id = pick();
-      if (id !== hoveredId) {
-        hoveredId = id;
-        setHighlight(id ?? focusedId);
-        refreshCard();
-        canvas.style.cursor = id ? "pointer" : "grab";
-      }
+    mia.update(dt, camera.position, climate.update(now), thermal);
+    if (panel.open && now - lastPick > 1000) {
+      panelExtras();
+      lastPick = now;
     }
+    contactShadow.position.copy(apartment.mia.position);
+    contactShadow.position.y += 0.013;
+    contactShadow.visible = !mia.airborne();
+    cues(now);
     apartment.update(now);
     exterior.update(dt);
     renderer.render(scene, camera);
@@ -2263,11 +2556,16 @@ export async function startRoom(
       observer.disconnect();
       renderer.setAnimationLoop(null);
       document.fonts.delete(scriptFace);
-      if (locked()) document.exitPointerLock();
-      for (const helper of helpers.values()) {
-        helper.geometry.dispose();
-        (helper.material as MeshBasicMaterial).dispose();
-      }
+      intersection.disconnect();
+      scene.traverse((o: any) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) {
+          for (const tex of Object.values(m) as any[])
+            if (tex?.isTexture) tex.dispose();
+          m.dispose();
+        }
+      });
       for (const item of disposables) item.dispose();
       renderer.dispose();
     },

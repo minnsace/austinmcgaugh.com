@@ -163,3 +163,17 @@ Blender (EEVEE) renders of the baked asset in a reference shell of its room, in 
   cords rather than a macramé hanger.
 - **Rugs (set 12).** The modeled bodies carry thickness, the bound edge and the fringe; the woven
   pattern stays as the v3 canvas texture, lifted onto each body.
+
+## Living Mia · December 12 design
+
+Replace set 6 with an articulated short-haired blue-gray loaf, 0.38 m curled length, ~0.25 m width, ~0.29 m standing shoulder height. Separate ears, head, eyes, legs, torso and tail. Chin slightly lighter, full coat on chest and paws. Yellow-green irises. Target 165k triangles, 2.5 MB shipped, one 512² coat texture. Corrugated lounge and striped mouse at eye level on the tree, plus small apartment furnishings, allowance 100k triangles and 1.5 MB. Full room limits 1.5M and 25 MB.
+
+| Resident assets | Triangles | Raw bytes | Meshopt bytes |
+| --- | ---: | ---: | ---: |
+| Mia, two 512² maps | 108,236 | 3,867,956 | 1,029,056 |
+| Lounge and striped toy | 3,668 | 135,520 | 36,208 |
+
+See rebuild/mia for the three pre-export Cycles angles. The sleep pose is the bind pose. The runtime poses the individual mesh nodes around local pivots.
+The final head uses a second 512² fur projection to shade the remeshed chin, whisker pads and brow. This raises the original one-map allowance by one 512² texture.
+
+Finish carpentry and smalls · 24,856 triangles · 749,132 raw bytes · 191,036 optimized bytes. Case lettering and poster prints share artwork.

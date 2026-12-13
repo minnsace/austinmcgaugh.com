@@ -3,18 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shared HTML for the Digital Forge: skip link, navigation, panels, symbols, and the video facade.",
+  "description": "Directory and viewport policies",
   "exports": {
-    "./styles.css": "./src/styles/forge.css",
-    "./types": "./src/types.ts",
-    "./video": "./src/video.ts",
-    "./SkipLink.astro": "./src/components/SkipLink.astro",
-    "./SiteHeader.astro": "./src/components/SiteHeader.astro",
-    "./SiteFooter.astro": "./src/components/SiteFooter.astro",
-    "./ContentPanel.astro": "./src/components/ContentPanel.astro",
-    "./Symbol.astro": "./src/components/Symbol.astro",
-    "./PortalGrid.astro": "./src/components/PortalGrid.astro",
-    "./VideoFacade.astro": "./src/components/VideoFacade.astro"
+    ".": "./src/index.ts"
   },
   "peerDependencies": {
     "astro": "^5"

@@ -1,3 +1,4 @@
+import type { Weather, lighting } from "./kc";
 import {
   AdditiveBlending,
   BackSide,
@@ -98,7 +99,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   );
   const skyGeo = new SphereGeometry(150, 24, 16);
   k.disposables.push(skyGeo);
-  const sky = new Mesh(skyGeo, k.basic({ map: skyMap, side: BackSide, depthWrite: false }));
+  const sky = new Mesh(
+    skyGeo,
+    k.basic({ map: skyMap, side: BackSide, depthWrite: false }),
+  );
   sky.position.y = 0; // horizon glow sits at eye level
   sky.renderOrder = -10;
   root.add(sky);
@@ -131,8 +135,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
             wy = y + ch * 0.24;
           if (lit > 0.5) {
             const kind = r();
-            const top = kind < 0.55 ? "#e9b36e" : kind < 0.8 ? "#f2d6a2" : "#7fb6e6";
-            const bottom = kind < 0.55 ? "#8f4f22" : kind < 0.8 ? "#b08350" : "#27507f";
+            const top =
+              kind < 0.55 ? "#e9b36e" : kind < 0.8 ? "#f2d6a2" : "#7fb6e6";
+            const bottom =
+              kind < 0.55 ? "#8f4f22" : kind < 0.8 ? "#b08350" : "#27507f";
             const g = c.createLinearGradient(0, wy, 0, wy + wh);
             g.addColorStop(0, top);
             g.addColorStop(1, bottom);
@@ -190,7 +196,8 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       const w = 4 + rand() * (layer === 2 ? 14 : 8);
       const d = 8 + rand() * 10;
       const h = hMin + rand() * (hMax - hMin);
-      const gap = layer === 0 ? (rand() > 0.55 ? 3 + rand() * 4 : 0.6) : rand() * 2;
+      const gap =
+        layer === 0 ? (rand() > 0.55 ? 3 + rand() * 4 : 0.6) : rand() * 2;
       const cu = u + w / 2;
       if (facing === "west")
         blocks[layer].push({ x: -2.7 - front - d / 2, z: cu, w: d, d: w, h });
@@ -212,7 +219,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   blocks.forEach((layer, i) => {
     const geometry = mergeBlocks(layer, CELL_W * CELLS, CELL_H * CELLS, rand);
     k.disposables.push(geometry);
-    const mesh = new Mesh(geometry, k.basic({ map: windowMap, color: tint[i] }));
+    const mesh = new Mesh(
+      geometry,
+      k.basic({ map: windowMap, color: tint[i] }),
+    );
     mesh.userData.exterior = true;
     root.add(mesh);
   });
@@ -239,7 +249,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
         c.font = `700 ${Math.round(w * 0.2)}px system-ui, sans-serif`;
         c.textAlign = "center";
         [...text].forEach((ch, i) =>
-          c.fillText(ch, x + w / 4, 70 + i * (h - 90) / text.length),
+          c.fillText(ch, x + w / 4, 70 + (i * (h - 90)) / text.length),
         );
       };
       sign(0, "#ff4fb3", "HOTEL");
@@ -256,7 +266,12 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     map.offset.set(offset, 0);
     map.needsUpdate = true;
     k.disposables.push(map);
-    return k.basic({ map, transparent: true, depthWrite: false, blending: AdditiveBlending });
+    return k.basic({
+      map,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
   });
   blocks[0].forEach((b, i) => {
     if (i % 2) return;
@@ -264,10 +279,18 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     const west = b.x < -2.7 && b.z > -10;
     // Hang the sign on the face that looks back toward the apartment.
     if (west) {
-      s.position.set(b.x + b.w / 2 + 0.25, STREET_Y + 6 + (i % 4), b.z - b.d / 4);
+      s.position.set(
+        b.x + b.w / 2 + 0.25,
+        STREET_Y + 6 + (i % 4),
+        b.z - b.d / 4,
+      );
       s.rotation.y = Math.PI / 2;
     } else {
-      s.position.set(b.x - b.w / 4, STREET_Y + 6 + (i % 4), b.z + b.d / 2 + 0.25);
+      s.position.set(
+        b.x - b.w / 4,
+        STREET_Y + 6 + (i % 4),
+        b.z + b.d / 2 + 0.25,
+      );
     }
     root.add(s);
   });
@@ -291,7 +314,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   );
   streetMap.wrapS = streetMap.wrapT = RepeatWrapping;
   streetMap.repeat.set(30, 30);
-  const street = new Mesh(new PlaneGeometry(240, 240), k.basic({ map: streetMap, color: 0x8899aa }));
+  const street = new Mesh(
+    new PlaneGeometry(240, 240),
+    k.basic({ map: streetMap, color: 0x8899aa }),
+  );
   k.disposables.push(street.geometry);
   street.rotation.x = -Math.PI / 2;
   street.position.set(0, STREET_Y, 0);
@@ -302,9 +328,25 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   const poleGeo = new BoxGeometry(0.12, 6, 0.12);
   k.disposables.push(lampGeo, poleGeo);
   const pole = k.basic({ color: 0x0b0d12 });
-  const streak = (x: number, z: number, along: "x" | "z", color: number, len: number, o: number) => {
-    const p = new Mesh(new PlaneGeometry(along === "x" ? len : 0.9, along === "x" ? 0.9 : len),
-      k.basic({ map: k.glowMap, color, transparent: true, opacity: o, depthWrite: false, blending: AdditiveBlending }));
+  const streak = (
+    x: number,
+    z: number,
+    along: "x" | "z",
+    color: number,
+    len: number,
+    o: number,
+  ) => {
+    const p = new Mesh(
+      new PlaneGeometry(along === "x" ? len : 0.9, along === "x" ? 0.9 : len),
+      k.basic({
+        map: k.glowMap,
+        color,
+        transparent: true,
+        opacity: o,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+    );
     k.disposables.push(p.geometry);
     p.rotation.x = -Math.PI / 2;
     p.position.set(x, STREET_Y + 0.02, z);
@@ -335,8 +377,24 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   for (let i = 0; i < 22; i++) {
     const west = i % 2 === 0;
     const c = [0xff4fb3, 0x46e6ff, 0xffcf8a][i % 3];
-    if (west) streak(-7 - neonR() * 3, -12 + neonR() * 32, "x", c, 4 + neonR() * 4, 0.25 + neonR() * 0.2);
-    else streak(neonR() * 22, -6 - neonR() * 3, "z", c, 4 + neonR() * 4, 0.25 + neonR() * 0.2);
+    if (west)
+      streak(
+        -7 - neonR() * 3,
+        -12 + neonR() * 32,
+        "x",
+        c,
+        4 + neonR() * 4,
+        0.25 + neonR() * 0.2,
+      );
+    else
+      streak(
+        neonR() * 22,
+        -6 - neonR() * 3,
+        "z",
+        c,
+        4 + neonR() * 4,
+        0.25 + neonR() * 0.2,
+      );
   }
 
   // ---- Rain beyond the glass ------------------------------------------------
@@ -364,7 +422,47 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     size(512, 256, 256),
   );
   rainMap.wrapS = rainMap.wrapT = RepeatWrapping;
-  const rainSheets: { map: any; speed: number }[] = [];
+  const rainSheets: { map: any; sheet: any; base: number; speed: number }[] =
+    [];
+  const panes: any[] = [],
+    trails: any[] = [],
+    veils: any[] = [];
+  let snow = false,
+    wind = 0;
+  const flakes = k.canvasTexture(
+    (c, w, h) => {
+      const r = random(135);
+      for (let i = 0; i < 215; i++) {
+        c.fillStyle = "rgba(238,245,255," + (0.36 + r() * 0.6) + ")";
+        c.beginPath();
+        c.arc(r() * w, r() * h, 0.6 + r() * 2.1, 0, Math.PI * 2);
+        c.fill();
+      }
+    },
+    512,
+    512,
+  );
+  const frost = k.canvasTexture(
+    (c, w, h) => {
+      const r = random(46);
+      for (let x = 0; x < w; x++) {
+        const depth = (0.036 + 0.018 * Math.sin(x * 0.05) + 0.008 * r()) * h;
+        const g = c.createLinearGradient(0, h - depth * 4, 0, h);
+        g.addColorStop(0, "#c6dae300");
+        g.addColorStop(0.75, "#c6dae35e");
+        g.addColorStop(0.81, "#dce8efda");
+        g.addColorStop(1, "#f3ffff");
+        c.fillStyle = g;
+        c.fillRect(x, 0, 1, h);
+      }
+      for (let i = 0; i < 4800; i++) {
+        c.fillStyle = "#ffffff30";
+        c.fillRect(r() * w, h - r() ** 3 * h, 1, 1 + r() * 4);
+      }
+    },
+    512,
+    256,
+  );
   const rainLayers = [
     { offset: 0.9, opacity: 0.34, density: 1.3, speed: 1.6 },
     { offset: 2.6, opacity: 0.24, density: 0.95, speed: 1.25 },
@@ -378,22 +476,39 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       map.repeat.set((width / 3) * layer.density, (height / 6) * layer.density);
       map.needsUpdate = true;
       k.disposables.push(map);
-      const sheet = new Mesh(new PlaneGeometry(width, height), k.basic({
-        map,
-        color: 0x9fc3e0,
-        transparent: true,
-        opacity: layer.opacity,
-        depthWrite: false,
-        blending: AdditiveBlending,
-      }));
+      const sheet = new Mesh(
+        new PlaneGeometry(width, height),
+        k.basic({
+          map,
+          color: 0x9fc3e0,
+          transparent: true,
+          opacity: layer.opacity,
+          depthWrite: false,
+          blending: AdditiveBlending,
+        }),
+      );
       k.disposables.push(sheet.geometry);
       const mid = (win.u0 + win.u1) / 2;
       if (win.facing === "west") {
-        sheet.position.set(win.plane - layer.offset, STREET_Y + height / 2 + 2, mid);
+        sheet.position.set(
+          win.plane - layer.offset,
+          STREET_Y + height / 2 + 2,
+          mid,
+        );
         sheet.rotation.y = Math.PI / 2;
-      } else sheet.position.set(mid, STREET_Y + height / 2 + 2, win.plane - layer.offset);
+      } else
+        sheet.position.set(
+          mid,
+          STREET_Y + height / 2 + 2,
+          win.plane - layer.offset,
+        );
       root.add(sheet);
-      rainSheets.push({ map, speed: layer.speed * (0.9 + rainSheets.length * 0.07) });
+      rainSheets.push({
+        map,
+        sheet,
+        base: layer.opacity,
+        speed: layer.speed * (0.9 + rainSheets.length * 0.07),
+      });
     }
 
   // ---- Water on the glass ----------------------------------------------------
@@ -417,7 +532,14 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
         c.fill();
-        const g = c.createRadialGradient(x, y + r * 0.35, 0, x, y + r * 0.35, r);
+        const g = c.createRadialGradient(
+          x,
+          y + r * 0.35,
+          0,
+          x,
+          y + r * 0.35,
+          r,
+        );
         g.addColorStop(0, "rgba(190,220,245,0.6)");
         g.addColorStop(0.6, "rgba(120,160,200,0.22)");
         g.addColorStop(1, "rgba(120,160,200,0)");
@@ -426,7 +548,12 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
         c.arc(x, y, r * 0.85, 0, Math.PI * 2);
         c.fill();
         c.fillStyle = "rgba(255,255,255,0.7)";
-        c.fillRect(x - r * 0.4, y - r * 0.45, Math.max(1, r * 0.3), Math.max(1, r * 0.3));
+        c.fillRect(
+          x - r * 0.4,
+          y - r * 0.45,
+          Math.max(1, r * 0.3),
+          Math.max(1, r * 0.3),
+        );
       }
     },
     D,
@@ -449,7 +576,8 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     D,
   );
   dropletRough.colorSpace = "";
-  for (const t of [dropletMap, dropletRough]) t.wrapS = t.wrapT = RepeatWrapping;
+  for (const t of [dropletMap, dropletRough])
+    t.wrapS = t.wrapT = RepeatWrapping;
 
   const streakMap = k.canvasTexture(
     (c, w, h) => {
@@ -476,7 +604,14 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       c.beginPath();
       c.arc(w / 2, y, w * 0.48, 0, Math.PI * 2);
       c.fill();
-      const hg = c.createRadialGradient(w / 2, y + w * 0.12, 0, w / 2, y + w * 0.12, w * 0.45);
+      const hg = c.createRadialGradient(
+        w / 2,
+        y + w * 0.12,
+        0,
+        w / 2,
+        y + w * 0.12,
+        w * 0.45,
+      );
       hg.addColorStop(0, "rgba(220,240,255,.95)");
       hg.addColorStop(1, "rgba(140,180,220,0)");
       c.fillStyle = hg;
@@ -521,6 +656,16 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       glass.rotation.y = Math.PI / 2;
     } else glass.position.set(midU, midY, win.plane);
     root.add(glass);
+    panes.push(glass);
+    const veil = new Mesh(
+      glass.geometry,
+      k.basic({ map: frost, transparent: true, depthWrite: false }),
+    );
+    veil.position.copy(glass.position);
+    veil.rotation.copy(glass.rotation);
+    veil.renderOrder = 2;
+    root.add(veil);
+    veils.push(veil);
 
     // Running streaks: instanced quads on the inside face of the glass.
     const count = win.streaks;
@@ -528,20 +673,28 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
     quad.translate(0, 0.5, 0); // origin at the drop head, trail upward
     if (win.facing === "west") quad.rotateY(Math.PI / 2);
     k.disposables.push(quad);
-    const streaks = new InstancedMesh(quad, k.basic({
-      map: streakMap,
-      color: 0xd6ecff,
-      transparent: true,
-      depthWrite: false,
-    }), count);
+    const streaks = new InstancedMesh(
+      quad,
+      k.basic({
+        map: streakMap,
+        color: 0xd6ecff,
+        transparent: true,
+        depthWrite: false,
+      }),
+      count,
+    );
     streaks.frustumCulled = false;
     root.add(streaks);
+    trails.push(streaks);
     const sr = random(win.facing === "west" ? 91 : 92);
-    const clearOfMullions = (u: number) => win.mullions.every((m) => Math.abs(u - m) > 0.05);
+    const clearOfMullions = (u: number) =>
+      win.mullions.every((m) => Math.abs(u - m) > 0.05);
     const spawn = (s: Streak, anywhere: boolean) => {
       do s.u = win.u0 + 0.04 + sr() * (w - 0.08);
       while (!clearOfMullions(s.u));
-      s.y = anywhere ? win.y0 + 0.1 + sr() * (h - 0.1) : win.y0 + h * (0.35 + sr() * 0.62);
+      s.y = anywhere
+        ? win.y0 + 0.1 + sr() * (h - 0.1)
+        : win.y0 + h * (0.35 + sr() * 0.62);
       s.gather = 0.4 + sr() * 5;
       s.v = 0;
       s.top = s.y;
@@ -550,8 +703,14 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       s.stall = 0;
     };
     interface Streak {
-      u: number; y: number; v: number; top: number; gather: number;
-      maxTrail: number; size: number; stall: number;
+      u: number;
+      y: number;
+      v: number;
+      top: number;
+      gather: number;
+      maxTrail: number;
+      size: number;
+      stall: number;
     }
     const state: Streak[] = Array.from({ length: count }, () => {
       const s = {} as Streak;
@@ -568,10 +727,15 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       state.forEach((s, i) => {
         const trail = Math.max(0.02, Math.min(s.maxTrail, s.top - s.y));
         const grow = s.gather > 0 ? 1 : 1.25;
-        if (win.facing === "west") dummy.position.set(win.plane + 0.004, s.y, s.u);
+        if (win.facing === "west")
+          dummy.position.set(win.plane + 0.004, s.y, s.u);
         else dummy.position.set(s.u, s.y, win.plane + 0.004);
         // Width in the plane of the glass; the quad's own x axis maps there.
-        dummy.scale.set(s.size * 3.2 * grow, trail + s.size * 2, s.size * 3.2 * grow);
+        dummy.scale.set(
+          s.size * 3.2 * grow,
+          trail + s.size * 2,
+          s.size * 3.2 * grow,
+        );
         dummy.updateMatrix();
         streaks.setMatrixAt(i, dummy.matrix);
       });
@@ -606,9 +770,58 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
 
   return {
     root,
+    conditions(light: ReturnType<typeof lighting>, w: Weather) {
+      const wet = Math.min(1, light.wet + w.water * 0.035);
+      snow = w.state === "snow";
+      wind = w.wind;
+      const c = skyMap.image.getContext("2d"),
+        width = skyMap.image.width,
+        height = skyMap.image.height;
+      const g = c.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, light.day > 0.35 ? "#4178ad" : "#04071a");
+      g.addColorStop(
+        0.43,
+        light.warm > 0.39
+          ? "#ee9661"
+          : light.day > 0.35
+            ? "#adcee6"
+            : "#364669",
+      );
+      g.addColorStop(0.52, light.warm > 0.39 ? "#bc5867" : "#727283");
+      g.addColorStop(1, "#121622");
+      c.fillStyle = g;
+      c.fillRect(0, 0, width, height);
+      c.fillStyle = "rgba(147,151,160," + w.cloud * 0.65 + ")";
+      c.fillRect(0, 0, width, height);
+      skyMap.needsUpdate = true;
+      sky.material.fog = false;
+      for (const r of rainSheets) {
+        r.sheet.visible = wet > 0.02;
+        r.sheet.material.opacity = r.base * wet * (snow ? 2.5 : 1.22);
+        const source = snow ? flakes.source : rainMap.source;
+        if (r.map.source !== source) {
+          r.map.source = source;
+          r.map.needsUpdate = true;
+        }
+      }
+      for (const p of panes) {
+        p.material.opacity = snow
+          ? 0.27
+          : wet || (w.state === "fog" ? 0.62 : 0.025);
+      }
+      for (const p of trails) p.visible = !snow && wet > 0.15;
+      for (const v of veils) {
+        v.visible =
+          snow || w.state === "fog" || (w.temp !== null && w.temp < 33);
+        v.material.opacity = snow ? 0.94 : 0.28;
+      }
+    },
     update(dt: number) {
       if (!k.reducedMotion)
-        for (const r of rainSheets) r.map.offset.y += r.speed * dt * 0.9;
+        for (const r of rainSheets) {
+          r.map.offset.y += r.speed * dt * (snow ? 0.068 : 0.9);
+          r.map.offset.x += wind * dt * 0.012;
+        }
       for (const u of updaters) u(dt);
     },
   };
@@ -620,7 +833,12 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
  * random whole number of cells; roof and floor faces sample the facade-only
  * column at u = 0.
  */
-function mergeBlocks(blocks: { x: number; z: number; w: number; d: number; h: number }[], tileW: number, tileH: number, rand: () => number) {
+function mergeBlocks(
+  blocks: { x: number; z: number; w: number; d: number; h: number }[],
+  tileW: number,
+  tileH: number,
+  rand: () => number,
+) {
   const positions: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],
@@ -641,7 +859,10 @@ function mergeBlocks(blocks: { x: number; z: number; w: number; d: number; h: nu
       if (Math.abs(ny) > 0.5) uvs.push(0.001, 0.5);
       else {
         const span = Math.abs(n.getX(i)) > 0.5 ? b.d : b.w;
-        uvs.push(ou + (uv.getX(i) * span) / tileW, ov + (uv.getY(i) * b.h) / tileH);
+        uvs.push(
+          ou + (uv.getX(i) * span) / tileW,
+          ov + (uv.getY(i) * b.h) / tileH,
+        );
       }
     }
     const idx = box.index;
@@ -649,7 +870,10 @@ function mergeBlocks(blocks: { x: number; z: number; w: number; d: number; h: nu
     box.dispose();
   }
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  g.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(positions), 3),
+  );
   g.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
   g.setIndex(new BufferAttribute(new Uint32Array(indices), 1));

@@ -1,21 +1,5 @@
 ---
-import ContentPanel from "@digital-forge/ui/ContentPanel.astro";
-import { brand } from "../brand/manifest";
-import Base from "../layouts/Base.astro";
+import Door from "../layouts/Door.astro";
+import Directory from "../components/Directory.astro";
 ---
-
-<Base title="Page not found" description="That link does not match a page on this site." noindex>
-  <ContentPanel class="shard-title">
-    <h1>Page not found</h1>
-    <p class="lede">That link does not match a page on this site.</p>
-    <ul class="tag-list">
-      {
-        brand.portals.map((portal) => (
-          <li>
-            <a href={portal.href}>{portal.label}</a>
-          </li>
-        ))
-      }
-    </ul>
-  </ContentPanel>
-</Base>
+<Door title="Page unavailable"><main class="page"><a href="/">← Austin McGaugh</a><h1>Page unavailable</h1><Directory/></main></Door>

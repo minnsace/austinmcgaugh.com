@@ -3,10 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Digital Forge runtime. Three.js stage, quality switch, and WebXR session.",
+  "description": "Apartment camera and quality",
   "exports": {
-    ".": "./src/index.ts",
-    "./stage": "./src/stage.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts"

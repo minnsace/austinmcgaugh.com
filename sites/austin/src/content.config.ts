@@ -60,14 +60,4 @@ const projects = defineCollection({
   }),
 });
 
-const workshop = defineCollection({
-  loader: glob({ base: "./src/content/workshop", pattern: "**/*.{md,mdx}" }),
-  schema: z.object({
-    title: z.string(),
-    description: z.string(),
-    date: z.coerce.date(),
-    draft: z.boolean().default(false),
-  }),
-});
-
-export const collections = { journal, projects, workshop };
+export const collections={projects,journal};

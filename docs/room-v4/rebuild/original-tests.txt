@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: desktop is high, a headset session is quest, and quiet signals still win
+ok 1 - desktop is high, a headset session is quest, and quiet signals still win
+  ---
+  duration_ms: 0.5936
+  type: 'test'
+  ...
+# Subtest: the remembered choice starts or holds the stage
+ok 2 - the remembered choice starts or holds the stage
+  ---
+  duration_ms: 0.1201
+  type: 'test'
+  ...
+# Subtest: each island faces the forge and the portal sits on the plaza
+ok 3 - each island faces the forge and the portal sits on the plaza
+  ---
+  duration_ms: 0.6481
+  type: 'test'
+  ...
+# Subtest: bridges meet the dais and the island deck
+ok 4 - bridges meet the dais and the island deck
+  ---
+  duration_ms: 0.3203
+  type: 'test'
+  ...
+# Subtest: the visitor stands at eye level and routes name a stance
+ok 5 - the visitor stands at eye level and routes name a stance
+  ---
+  duration_ms: 0.2515
+  type: 'test'
+  ...
+# Subtest: quest plates form an arc 1.2 to 1.5 metres from the eye
+ok 6 - quest plates form an arc 1.2 to 1.5 metres from the eye
+  ---
+  duration_ms: 0.1378
+  type: 'test'
+  ...
+# Subtest: quiet mode wins for reduced motion, save-data, and no WebGL
+ok 7 - quiet mode wins for reduced motion, save-data, and no WebGL
+  ---
+  duration_ms: 0.5106
+  type: 'test'
+  ...
+# Subtest: the quality switch stores the tier on the runtime
+ok 8 - the quality switch stores the tier on the runtime
+  ---
+  duration_ms: 0.1489
+  type: 'test'
+  ...
+# Subtest: phase 1 mount records a host and does not need a canvas
+ok 9 - phase 1 mount records a host and does not need a canvas
+  ---
+  duration_ms: 0.0799
+  type: 'test'
+  ...
+# Subtest: the shot sequencer plays, skips, and rejects a bad shot
+ok 10 - the shot sequencer plays, skips, and rejects a bad shot
+  ---
+  duration_ms: 0.2526
+  type: 'test'
+  ...
+# Subtest: youtube watch, share, and shorts URLs become a nocookie embed
+ok 11 - youtube watch, share, and shorts URLs become a nocookie embed
+  ---
+  duration_ms: 0.6812
+  type: 'test'
+  ...
+# Subtest: a placeholder id and a non-video URL stay plain links
+ok 12 - a placeholder id and a non-video URL stay plain links
+  ---
+  duration_ms: 0.4657
+  type: 'test'
+  ...
+# Subtest: vimeo becomes a player URL
+ok 13 - vimeo becomes a player URL
+  ---
+  duration_ms: 0.1044
+  type: 'test'
+  ...
+# Subtest: apartment is roughly 12 m × 9 m and the living room is unchanged
+ok 14 - apartment is roughly 12 m × 9 m and the living room is unchanged
+  ---
+  duration_ms: 1.3673
+  type: 'test'
+  ...
+# Subtest: bounds, walls and furniture reject a player footprint
+ok 15 - bounds, walls and furniture reject a player footprint
+  ---
+  duration_ms: 0.5949
+  type: 'test'
+  ...
+# Subtest: every doorway is walkable through its centre and at least 0.8 m wide
+ok 16 - every doorway is walkable through its centre and at least 0.8 m wide
+  ---
+  duration_ms: 0.3253
+  type: 'test'
+  ...
+# Subtest: each named room stance stands in its own room
+ok 17 - each named room stance stands in its own room
+  ---
+  duration_ms: 0.2683
+  type: 'test'
+  ...
+# Subtest: every stance and hotspot is reachable from every other without crossing furniture or walls
+ok 18 - every stance and hotspot is reachable from every other without crossing furniture or walls
+  ---
+  duration_ms: 961.7303
+  type: 'test'
+  ...
+# Subtest: floor walking rejects blocked straight lines while glides route around
+ok 19 - floor walking rejects blocked straight lines while glides route around
+  ---
+  duration_ms: 8.3526
+  type: 'test'
+  ...
+# Subtest: phones with a coarse pointer and a small viewport use the mobile shell
+ok 20 - phones with a coarse pointer and a small viewport use the mobile shell
+  ---
+  duration_ms: 0.7544
+  type: 'test'
+  ...
+# Subtest: desktop, a fine pointer, and Quest stay on the full scene
+ok 21 - desktop, a fine pointer, and Quest stay on the full scene
+  ---
+  duration_ms: 0.1245
+  type: 'test'
+  ...
+# Subtest: a phone-shaped Googlebot stays on the full site
+ok 22 - a phone-shaped Googlebot stays on the full site
+  ---
+  duration_ms: 0.1391
+  type: 'test'
+  ...
+# Subtest: an explicit choice is remembered
+ok 23 - an explicit choice is remembered
+  ---
+  duration_ms: 0.1091
+  type: 'test'
+  ...
+# Subtest: paths swap between the full site and /m/
+ok 24 - paths swap between the full site and /m/
+  ---
+  duration_ms: 0.1009
+  type: 'test'
+  ...
+# Subtest: the early script carries the same signals
+ok 25 - the early script carries the same signals
+  ---
+  duration_ms: 0.0986
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1079.0087
