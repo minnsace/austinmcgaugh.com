@@ -28,7 +28,7 @@ export const DOOR_HEIGHT = 2.3;
 export const ROOMS = {
   living: { minX: -2.7, maxX: 2.7, minZ: -2.4, maxZ: 4.2 },
   kitchen: { minX: 2.82, maxX: 6.3, minZ: -2.4, maxZ: 2.4 },
-  bedroom: { minX: 6.42, maxX: 9.3, minZ: -2.4, maxZ: 2.4 },
+  bedroom: { minX: 6.42, maxX: 10.35, minZ: -3.1, maxZ: 2.4 },
   hall: { minX: 2.82, maxX: 7.8, minZ: 2.52, maxZ: 4.2 },
   bathroom: { minX: 5.4, maxX: 9.3, minZ: 4.32, maxZ: 6.6 },
 } satisfies Record<string, FloorRect>;
@@ -43,8 +43,8 @@ export const DOORWAYS: Doorway[] = [
   { axis: "z", minX: 5.5, maxX: 6.3, minZ: 4.2, maxZ: 4.32 }, // bathroom ↔ hall
 ];
 
-/** Whole-apartment extent: 12.0 m × 9.0 m. */
-export const APARTMENT_BOUNDS = { minX: -2.7, maxX: 9.3, minZ: -2.4, maxZ: 6.6 };
+/** Whole-apartment extent: 13.05 m × 9.7 m. */
+export const APARTMENT_BOUNDS = { minX: -2.7, maxX: 10.35, minZ: -3.1, maxZ: 6.6 };
 /** v2 name, kept for callers that only need the living room. */
 export const ROOM_BOUNDS = ROOMS.living;
 
@@ -52,11 +52,11 @@ export const ROOM_BOUNDS = ROOMS.living;
 export const FURNITURE: FloorRect[] = [
   // Living room (v2 set, Mia's rug spot replaced by the cat tree)
   { minX: -1.85, maxX: 0.36, minZ: -2.4, maxZ: -1.62 }, // desk / PC
-  { minX: -0.81, maxX: -0.21, minZ: -1.54, maxZ: -0.94 }, // desk chair (v4), turned out from the desk
+  { minX: -0.66, maxX: -0.06, minZ: -1.54, maxZ: -0.94 }, // desk chair (v4), turned out from the desk
   { minX: -2.52, maxX: -1.48, minZ: -1.82, maxZ: -0.8 }, // chair
   { minX: -2.6, maxX: -2.04, minZ: -0.78, maxZ: -0.22 }, // Bible table
   { minX: 1.65, maxX: 2.65, minZ: -0.35, maxZ: 2.05 }, // sofa
-  { minX: 0.25, maxX: 1.2, minZ: 0.9, maxZ: 1.9 }, // coffee table
+  { minX: 0.23, maxX: 1.21, minZ: 0.335, maxZ: 1.365 }, // coffee table
   { minX: -2.65, maxX: -2.2, minZ: 0.85, maxZ: 1.88 }, // bookshelf
   { minX: -2.5, maxX: -2.12, minZ: 0.43, maxZ: 0.81 }, // plant
   { minX: -2.66, maxX: -1.98, minZ: 2.95, maxZ: 3.63 }, // Mia's cat tree
@@ -69,15 +69,15 @@ export const FURNITURE: FloorRect[] = [
   { minX: 3.6, maxX: 4.9, minZ: 0.3, maxZ: 0.92 }, // breakfast bar
   { minX: 3.78, maxX: 4.72, minZ: 1.08, maxZ: 1.5 }, // two stools
   // Bedroom
-  { minX: 7.12, maxX: 9.3, minZ: -1.2, maxZ: 0.62 }, // bed
-  { minX: 8.78, maxX: 9.3, minZ: -1.66, maxZ: -1.2 }, // north nightstand
-  { minX: 8.78, maxX: 9.3, minZ: 0.62, maxZ: 1.08 }, // south nightstand + lamp
-  { minX: 6.42, maxX: 7.32, minZ: -2.4, maxZ: -1.8 }, // wardrobe (north wall)
-  { minX: 8.84, maxX: 9.3, minZ: -2.4, maxZ: -1.94 }, // plant
+  { minX: 8.17, maxX: 10.35, minZ: -1.55, maxZ: 0.27 }, // bed
+  { minX: 9.83, maxX: 10.35, minZ: -2.01, maxZ: -1.55 }, // north nightstand
+  { minX: 9.83, maxX: 10.35, minZ: 0.27, maxZ: 0.73 }, // south nightstand + lamp
+  { minX: 6.42, maxX: 7.32, minZ: -3.1, maxZ: -2.5 }, // wardrobe (north wall)
+  { minX: 9.89, maxX: 10.35, minZ: -3.1, maxZ: -2.64 }, // plant
   // Bathroom
   { minX: 7.35, maxX: 9.3, minZ: 5.8, maxZ: 6.6 }, // tub + screen
   { minX: 5.7, maxX: 6.6, minZ: 6.08, maxZ: 6.6 }, // vanity
-  { minX: 8.62, maxX: 9.3, minZ: 4.42, maxZ: 5.1 }, // toilet
+  { minX: 8.57, maxX: 9.3, minZ: 4.42, maxZ: 5.1 }, // toilet
 ];
 
 const insideRoom = (p: FloorPoint, r: number) =>

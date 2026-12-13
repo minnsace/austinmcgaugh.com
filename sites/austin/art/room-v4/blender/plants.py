@@ -4,7 +4,7 @@ on real stems in lathed pots with soil.
 - Living window: fiddle-leaf fig in a cream ceramic pot at (-2.32, 0.62).
 - Hanging pothos over the Bible table at (-2.42, 0.0): ceramic pot on three jute
   cords, five trailing vines of heart-shaped leaves.
-- Bedroom window corner: snake plant in terracotta at (9.07, -2.17).
+- Bedroom window corner: snake plant in terracotta at (10.12, -2.87).
 - Bath, by the vanity: a small rubber plant in matte white at (5.58, 6.42).
 - Kitchen sill: three terracotta pots of basil at x 3.82 / 3.98 / 4.12, z -2.22.
 """
@@ -70,9 +70,9 @@ def leaf(col, name, base, az, el, L, W, mat, kind="ovate", droop=0.15, fold=0.25
 def pot(col, name, at, r_top, r_bot, h, mat, soil, rim=0.012):
     x, y, z = at
     prof = [(0.0, 0.0), (r_bot, 0.0), (r_bot + 0.004, 0.006), (r_top, h - rim), (r_top + 0.006, h - rim + 0.002),
-            (r_top + 0.006, h), (r_top - 0.008, h), (r_top - 0.012, h - 0.03), (0.0, h - 0.03)]
+            (r_top + 0.006, h), (r_top - 0.008, h), (r_top - 0.012, h - 0.045), (0.0, h - 0.045)]
     out = [lathe(col, name, prof, (x, y, z), segs=40, mat=mat, levels=0)]
-    out.append(cyl(col, name + "_soil", r_top - 0.012, r_top - 0.012, 0.01, (x, y + h - 0.035, z), segs=32,
+    out.append(cyl(col, name + "_soil", r_top - 0.013, r_top - 0.013, 0.024, (x, y + h - 0.033, z), segs=32,
                    mat=soil))
     return out
 
@@ -120,12 +120,12 @@ def build():
                               droop=rnd.uniform(0.15, 0.3), fold=0.3, twist=rnd.uniform(-0.25, 0.25)))
 
     # ---- hanging pothos over the Bible table ----
-    hx, hy, hz = -2.42, 2.765, 0.0
+    hx, hy, hz = -2.42, 2.52, 0.0
     parts += pot(col, "hang_pot", (hx, hy, hz), 0.13, 0.09, 0.19, cream, soil)
     for k in range(3):
         a = k * 2 * math.pi / 3 + 0.3
-        parts.append(tube(col, "hang_cord", [(hx + 0.14 * math.cos(a), hy + 0.17, hz + 0.14 * math.sin(a)),
-                                             (hx, 3.29, hz)], 0.003, mat=jute, segs=6, smooth=False))
+        parts.append(tube(col, "hang_cord", [(hx + 0.131 * math.cos(a), hy + 0.184, hz + 0.131 * math.sin(a)),
+                                             (hx, 3.015, hz)], 0.005, mat=jute, segs=6, smooth=False))
     for v in range(5):
         a = v * 2 * math.pi / 5 + 0.4
         pts, y = [], hy + 0.15
@@ -155,7 +155,7 @@ def build():
                                   droop=0.25, fold=0.2, twist=rnd.uniform(-0.5, 0.5), nu=6, nv=3))
 
     # ---- snake plant in the bedroom window corner ----
-    sx, sz = 9.07, -2.17
+    sx, sz = 10.12, -2.87
     parts += pot(col, "snake_pot", (sx, 0.0, sz), 0.15, 0.12, 0.32, terra, soil)
     for k in range(13):
         a = k * 2.4

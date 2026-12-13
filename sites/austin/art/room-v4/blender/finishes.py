@@ -29,7 +29,7 @@ def build():
     group('Note',[box((.21,.164,.006),(3.27,1.07,-1.683),bone),rod((3.27,1.137,-1.671),.017,.016,brass,'Z')])
     # Separate shelf walk beside the walnut unit, clear of its books.
     group('Steps',[box((.48,.055,.45),(-2.31,h,2.27),wood,.012) for h in [.84,1.52]]+
-          [box((.44,.03,.05),(-2.36,h,z),brass) for h in [.79,1.48] for z in [2.11,2.43]])
+          [box((.397,.03,.05),(-2.307,h,z),brass) for h in [.798,1.478] for z in [2.11,2.43]])
     # Suspension rails, hand-thrown cups and a stack of side plates.
     parts=[rod((4.96,1.56,-2.302),.015,1.23,brass,'X')]
     for x in [4.4,5.52]:parts.append(rod((x,1.56,-2.347),.021,.09,steel,'Z'))
@@ -50,9 +50,12 @@ def build():
         b.rotation_euler.x=.44
         parts.append(b)
     for x in [7.62,8.83]:parts.append(rod((x,2.36,-2.062),.004,.57,coal))
+    for part in parts:
+        part.location.x+=.52
+        part.location.y+=.7
     for z in [-1.06,-.82,-.56,-.3,-.04,.22,.48]:
-        parts.append(box((.03,1.55,.235),(9.27,2.005,z),wood,.008))
-    parts.append(box((.033,.016,1.79),(9.238,2.736,-.29),light))
+        parts.append(box((.03,1.55,.235),(10.32,2.005,z-.35),wood,.008))
+    parts.append(box((.033,.016,1.79),(10.288,2.736,-.64),light))
     group('Shutters',parts)
     parts=[box((.62,.04,.22),(6.99,1.32,6.476),oak),box((.59,.022,.012),(6.99,1.292,6.398),light)]
     for i,x in enumerate([6.79,6.89,7.01]):
@@ -61,9 +64,16 @@ def build():
         parts.append(rod((7.206,1.54,6.473),.003,.235,coal))
         parts[-1].rotation_euler.y=(i-3)*.103
     parts.append(rod((7.206,1.393,6.473),.055,.11,stone,'Y',.045))
-    for i in range(3):
-        parts.append(rod((8.846,.85+i*.119,6.353),.063,.39,cord,'X'))
-        for x in [8.696,8.994]:parts.append(rod((x,.85+i*.119,6.353),.064,.016,bone,'X'))
+    for i,m in enumerate([flat('terry green','#56776c',.99),flat('flax','#e3cdb0',.99),flat('terry blue','#678798',.98)]):
+        x,y,z=8.871-.009*i,.781+i*.077,6.439-.006*i
+        w=.421-.023*i
+        for level in range(2):
+            parts.append(box((w,.04,.237),(x,y+.02+.037*level,z+.004*level),m,.018))
+        parts.append(box((w,.073,.077),(x,y+.038,z-.089),m,.035))
+        for end in [-1,1]:
+            for dx in [.045,.054]:
+                xx=x+end*(w*.5-dx)
+                parts.append(tube(c,'hem',[(xx,y+.005,z-.1),(xx,y+.011,z-.12),(xx,y+.038,z-.128),(xx,y+.063,z-.12),(xx,y+.077,z-.095),(xx,y+.077,z+.093)],.0023,bone,segs=6))
     parts.append(box((.53,.04,.28),(8.87,.76,6.447),wood))
     group('BathShelf',parts)
     # Centered 2.16 m sign on a pair of rails and four turned spacers.
@@ -117,13 +127,13 @@ def build():
     # End-wall reading light and fluted bedroom feature wall.
     bar(7.68,2.161,3.36,.18,.256)
     for i in range(29):
-        thin((.042,2.75,.034),(6.444,1.49,-1.31+.074*i),wood if i%4 else oak)
+        thin((.041,2.75,.034),(6.444,1.49,-1.31+.074*i),wood if i%4 else oak)
     relief(6.48,1.65,-.33,1)
     for z in [-1.38,.839]:
         thin((.036,2.76,.045),(6.451,1.49,z),brass)
         thin((.022,2.62,.024),(6.48,1.49,z),light)
-    thin((2.88,.12,.13),(7.86,3.237,1.32),coal)
-    bar(7.86,3.15,1.32,2.38)
+    thin((3.93,.12,.13),(8.385,3.237,1.32),coal)
+    bar(8.385,3.15,1.32,3.37)
     # Kitchen return: two floating walnut boards on folded brackets,
     # turned jars with individual brass lids and a small framed relief.
     relief(6.277,2.036,1.525,-1)
@@ -173,5 +183,71 @@ def build():
     disk((-1.043,2.108,3.912),.085,.125,coal,'Y',.118)
     disk((-1.043,2.049,3.912),.119,.012,brass)
     disk((-1.043,2.04,3.912),.107,.014,light)
+    # Eye screw through a backing plate below the window beam. The three
+    # cords in plants.py terminate in this brass ring.
+    disk((-2.42,3.104,0),.068,.022,brass)
+    disk((-2.42,3.084,0),.013,.066,brass)
+    tube(c,"eye",[(-2.42,3.048+.034*math.cos(i*math.pi/10),.034*math.sin(i*math.pi/10)) for i in range(21)],.009,brass,segs=8)
+    # Sill-mounted standard, bolted crossrails and diagonal braces
+    thin((.098,1.108,.082),(-2.568,1.034,2.27),oak)
+    thin((.137,.034,.26),(-2.556,.515,2.27),brass)
+    for y in [.84,1.52]:
+        thin((.036,.091,.404),(-2.512,y-.067,2.27),steel)
+        thin((.037,.072,.391),(-2.515,y-.246,2.27),steel)
+        for z in [2.11,2.43]:
+            tube(c,"gusset",[(-2.508,y-.247,z),(-2.216,y-.052,z)],.019,brass,segs=8)
+            disk((-2.489,y-.248,z),.019,.023,brass,'X')
+    # Jamb returns, bronze stops, shoe and head. Catch light on the edges.
+    for z in [-2.13,3.73]:
+        thin((.155,3.293,.15),(-2.615,1.65,z),wood,.008)
+        thin((.012,3.146,.059),(-2.534,1.65,z),brass)
+        for y in [.067,.493,3.112,3.248]:
+            thin((.182,.088,.186),(-2.61,y,z),steel)
+            thin((.184,.013,.189),(-2.61,y+.039,z),brass)
+    for x in [-.097,1.197]:
+        thin((.082,2.385,.099),(x,1.192,4.141),wood,.007)
+        thin((.012,2.34,.012),(x,1.17,4.089),brass)
+    thin((1.382,.079,.094),(.55,2.415,4.141),wood,.006)
+    thin((1.305,.014,.013),(.55,2.399,4.09),brass)
+    for x,w in [(-1.415,2.55),(1.966,1.45)]:
+        thin((w,.127,.04),(x,.064,4.177),wood)
+        thin((w,.016,.051),(x,.13,4.175),oak)
+    thin((1.208,.012,.683),(.55,.006,3.737),coal)
+    for i in range(29):
+        thin((1.139,.009,.018),(.55,.013,3.434+i*.0216),stone if i in (2,3,25,26) else cord)
+    thin((.531,.102,.128),(.55,2.658,4.139),steel)
+    bar(.55,2.62,4.057,.61,.108)
+    # Positive shelf returns into the wet-room wall.
+    for x in [8.694,9.043]:
+        thin((.023,.213,.038),(x,.675,6.582),brass)
+        thin((.025,.021,.22),(x,.731,6.474),brass)
+    # Stand, foam gasket, ceramic shell, three recessed optical modules,
+    # head cradle and stitched crown strap beside the task lamp.
+    shell=flat('porcelain ABS','#eeeae1',.325)
+    glass=flat('lens glass','#182338',.11,.53)
+    def V(x,y,z):return (-1.522+x,.77+y,-1.779+z)
+    start=set(c.objects)
+    box((.151,.014,.155),V(0,.007,-.034),coal,.006)
+    rod(V(0,.083,-.052),.011,.157,steel)
+    box((.127,.024,.065),V(0,.136,-.021),steel,.009)
+    box((.193,.102,.064),V(0,.191,.005),coal,.032)
+    box((.206,.112,.075),V(0,.191,.032),shell,.034)
+    box((.18,.094,.042),V(0,.191,.049),shell,.019)
+    for side in [-1,1]:
+        x=side*.101
+        rod(V(x,.198,.011),.018,.012,shell,"X")
+        rod(V(x*1.065,.198,.011),.011,.003,steel,"X")
+        box((.013,.03,.103),V(x,.199,-.033),shell,.006)
+    for x in [-.061,0,.061]:
+        box((.021,.063,.012),V(x,.194,.068),coal,.006)
+        for y in [.176,.212]:
+            rod(V(x,y,.074),.008,.005,glass,'Z')
+            rod(V(x-.002,y+.003,.077),.0018,.0012,stone,'Z')
+    def strap(points,width):
+        for j in range(-2,3):
+            tube(c,'webbing',[(x+width[0]*j,y+width[1]*j,z) for x,y,z in points],.004,shell if abs(j)==2 else bone,segs=6)
+    strap([V(.101*math.cos(a*.15708),.2-.019*math.sin(a*.15708),-.076-.109*math.sin(a*.15708)) for a in range(21)],(0,.006))
+    strap([V(0,.234+.074*math.sin(a*.15708)-.052*a/20,-.003-.18*a/20) for a in range(21)],(.006,0))
+    lib.rotate_about(list(set(c.objects)-start),-1.522,-1.779,.235)
     group("Architecture",[ob for ob in list(c.objects) if ob.name not in {"GameRack","LetheFrame","Thermostat","Note"}])
     return c

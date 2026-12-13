@@ -18,3 +18,9 @@
 - 2026-12-12 19:26:26 -06:00 · df0f166 · feat: light the hall and adjoining rooms from modeled fixtures and tune the KC window spill
 - 2026-12-12 19:37:46 -06:00 · a030c96 · fix: soften the vanity reflection over the bathroom time display
 - 2026-12-12 19:42:26 -06:00 · Round 2 QA · check, test, build and route verifier passed. 22/22 destinations, 40/45 lighting grades, 563574 triangles and 9037484 bytes. See docs/room-v4/round2/REVIEW.md. No push or deploy.
+- 2026-12-12 21:26:34 -06:00 · Round 3 · Reviewed all 11 annotations. Clean fast-forward to remote main 20d330b via verified FETCH_HEAD, including the PR 14 browser gate.
+- 2026-12-12 21:31:57 -06:00 · aa8a3e9 · Lock the canvas on mouse entry and ground walking at 1.61 metres
+- 2026-12-12 21:37:50 -06:00 · d516429 · Rebuild fixtures, give the bedroom more floor and align the seating group
+- 2026-12-12 21:49:50 -06:00 · dbec646 · Project continuous wall courses and wood grain and open the drain through the sink
+- 2026-12-12 21:59:56 -06:00 · 3679448 · Refine Mia's blue-grey coat, face, limb articulation and distance-driven footfalls
+- 2026-12-12 22:04:55 -06:00 · Round 3 QA · 37 files clean, 19 tests, WebGPU and WebGL2 Enter, 22 destinations, 27 mapped rows. Walked from the entry to the desk and bedroom at 1.61 m. See docs/room-v4/ROUND-3.md.

@@ -1,7 +1,7 @@
 """Set 13 — frames: black-ash mouldings for the six project posters and the hall and
 bedroom prints. The art stays code-side as generated canvas textures; each frame
 sits around its art plane (posters 0.58 x 0.78 at z -2.36; hall print 0.50 x 0.66
-at x 7.768; bedroom print 0.84 x 0.54 at x 9.268). No cover glass: the room has no
+at x 7.768; bedroom print 0.84 x 0.54 at x 10.318). No cover glass: the room has no
 environment reflections for it to show, so it would add draw calls and nothing else.
 """
 import lib
@@ -47,7 +47,7 @@ def build():
     for (x, y) in POSTERS:
         parts += frame(col, (ash_h, ash_v, back), (x, y), 0.58, 0.78, "+z", -2.40, -2.36)
     parts += frame(col, (ash_z, ash_v, back), (3.36, 1.55), 0.50, 0.66, "-x", 7.80, 7.768)
-    parts += frame(col, (ash_z, ash_v, back), (-0.29, 1.72), 0.84, 0.54, "-x", 9.30, 9.268)
+    parts += frame(col, (ash_z, ash_v, back), (-0.64, 1.72), 0.84, 0.54, "-x", 10.35, 10.318)
     return col, parts
 
 

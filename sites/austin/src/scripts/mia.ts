@@ -1,3 +1,4 @@
+import { footfall, strideLength, pileHeight } from "./gait";
 import {
   Group,
   Vector3,
@@ -20,12 +21,12 @@ const tree: Spot = {
 };
 const sofa: Spot = {
   at: [1.96, 0.536, 0.76],
-  approach: [1.16, 0, 0.42],
+  approach: [1.43, 0, 0.72],
   yaw: -1.42,
 };
 const bed: Spot = {
-  at: [7.86, 0.61, 0.04],
-  approach: [7.88, 0, 1.13],
+  at: [8.91, 0.61, -0.31],
+  approach: [8.93, 0, 0.78],
   yaw: -0.63,
 };
 const shelf: Spot = {
@@ -83,11 +84,6 @@ const resting = (a: Act) =>
   ["loaf", "side", "cover", "drape", "sphinx"].includes(a);
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
-const key = (values: number[], f: number) => {
-  const t = (f % 1) * (values.length - 1),
-    i = Math.floor(t);
-  return values[i] + (values[i + 1] - values[i]) * smooth(t - i);
-};
 // Rest debt feeds back into the response curves. Transits count as activity.
 export function choose(
   needs: number[],
@@ -141,15 +137,18 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
   const head = joint("Head", 0.039, 0.098, 0.122),
     body = joint("Torso", 0, 0, 0);
   const ruff = joint("Ruff", 0.026, 0.101, 0.086);
+  const treated = new Set<string>();
   model.traverse((o: any) => {
     if (!o.isMesh) return;
-    if (/blue_|chin/.test(o.material.name)) {
+    if (/blue_|chin/.test(o.material.name) && !treated.has(o.material.uuid)) {
+      treated.add(o.material.uuid);
       if (o.material.sheenColor) {
-        o.material.sheen = 0.45;
+        o.material.sheen = 0.115;
         o.material.sheenColor.set(0x758090);
       }
+      o.material.color.multiplyScalar(0.79);
       o.material.emissive.set(0x30323c);
-      o.material.emissiveIntensity = 0.47;
+      o.material.emissiveIntensity = 0.16;
     }
   });
   const legs: any[] = [],
@@ -157,19 +156,23 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     eyes: any[] = [];
   for (const s of [-1, 1]) {
     const id = s < 0 ? "L" : "R";
-    ears.push(joint("Ear" + id, 0.0424 * s + 0.039, 0.1345, 0.122, head));
-    eyes.push(joint("Eye" + id, 0.02459 * s + 0.039, 0.10224, 0.1703, head));
+    ears.push(joint("Ear" + id, 0.0392 * s + 0.039, 0.1317, 0.122, head));
+    eyes.push(joint("Eye" + id, 0.0211 * s + 0.039, 0.10192, 0.1667, head));
     for (const rear of [false, true]) {
       const k = (rear ? "Hind" : "Fore") + id,
         z = rear ? -0.111 : 0.078,
         x = 0.052 * s;
+      const lower = joint(k + "Lower", x, 0.048, z + 0.021);
+      const metatarsal = rear ? lower.clone() : null;
+      if (metatarsal) model.add(metatarsal);
       legs.push({
         rear,
         s,
         x,
         z,
         upper: joint(k + "Upper", x, 0.076, z),
-        lower: joint(k + "Lower", x, 0.048, z + 0.021),
+        lower,
+        metatarsal,
         paw: joint(k + "Paw", x, 0.021, z + 0.039),
       });
     }
@@ -408,8 +411,11 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       if (p.y > 0.52 || Math.hypot(camera.x - p.x, camera.z - p.z) > 0.395) {
         paused = 0;
         phase = next;
+        if (!step.jump)
+          walk +=
+            Math.hypot(p.x - root.position.x, p.z - root.position.z) /
+            strideLength(act === "zoom");
         root.position.copy(p);
-        if (motion && !step.jump) walk += dt * (act === "zoom" ? 2.14 : 1.18);
         if (t >= 1) {
           steps.shift();
           phase = 0;
@@ -443,14 +449,14 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     const sway = motion && !hop ? Math.sin(2 * Math.PI * walk) : 0;
     const side = act === "side" ? settle : 0,
       drape = act === "drape" ? settle : 0;
-    const lift = 0.118 * up + 0.006 * Math.abs(sway);
-    body.position.set(0.009 * sway, lift + 0.005 * sway, 0);
+    const lift = 0.133 * up + 0.004 * Math.abs(sway);
+    body.position.set(0.004 * sway, lift + 0.002 * sway - 0.009 * settle, 0);
     body.scale.set(
       1 + 0.016 * breath - 0.075 * up,
-      1 + 0.031 * breath,
-      1 + 0.115 * up + 0.2 * side,
+      0.882 + 0.04 * up + 0.026 * breath,
+      0.91 + 0.21 * up + 0.14 * side,
     );
-    body.rotation.z = 0.05 * sway + 0.47 * side;
+    body.rotation.z = 0.036 * sway + 0.37 * side;
     const look = time < attention || act === "greet",
       awake =
         travel || !rest || act === "sphinx" || look || (age < 1.4 && time > 3);
@@ -461,20 +467,20 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           ? 0.6
           : 0;
     head.position.set(
-      0.039 * settle + 0.008 * sway,
-      0.088 +
-        (awake ? 0.027 : 0) * settle +
-        lift * 1.47 +
+      0.027 * settle + 0.004 * sway,
+      0.119 +
+        (awake ? 0.042 : 0) * settle +
+        lift * 1.29 +
         0.004 * breath -
         0.068 * drape -
         0.1 * bow,
-      0.137 + 0.071 * up + 0.144 * drape + 0.08 * side,
+      0.17 + 0.055 * up + 0.144 * drape + 0.08 * side,
     );
     ruff.position
       .copy(head.position)
-      .lerp(new Vector3(0.026 * settle, 0.107 + lift, 0.08), 0.48);
-    ruff.scale.set(0.92, 1 + 0.11 * up, 1 + 0.27 * up + 0.56 * drape);
-    ruff.rotation.x = -0.38 * up;
+      .lerp(new Vector3(0.018 * settle, 0.106 + lift, 0.073), 0.54);
+    ruff.scale.set(0.84, 0.76 + 0.14 * up, 0.77 + 0.39 * up + 0.58 * drape);
+    ruff.rotation.x = -0.36 - 0.04 * up;
     const toVisitor =
       Math.atan2(camera.x - root.position.x, camera.z - root.position.z) -
       root.rotation.y;
@@ -485,14 +491,14 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           0.72,
           look
             ? Math.atan2(Math.sin(toVisitor), Math.cos(toVisitor))
-            : -0.32 * settle + 0.05 * Math.sin(time * 0.65),
+            : -0.163 * settle + 0.05 * Math.sin(time * 0.65),
         ),
       ) -
         head.rotation.y) *
       dt *
       4;
     head.rotation.x +=
-      ((awake ? -0.12 : 0.19) +
+      ((awake ? 0.022 : 0.165) +
         bow +
         0.63 * drape -
         (look ? 0.14 : 0) -
@@ -515,14 +521,14 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
         Math.min(1, dt * 9);
       eye.visible = eye.scale.y > 0.045;
     }
-    // Stepping keys from video 2, 1.5–3.5 s. Long support, short paw recovery.
-    for (const { rear, s, x, z, upper, lower, paw } of legs) {
-      const f = walk + (s > 0 ? 0.5 : 0) + (rear ? 0.18 : 0),
-        stride = motion && !hop ? 1 : 0;
-      const reach =
-        key([0.088, 0.053, 0.007, -0.035, -0.082, -0.054, 0.04, 0.088], f) *
-        stride;
-      const raise = key([0, 0, 0, 0, 0.005, 0.047, 0.041, 0], f) * stride;
+    const floorLift = pileHeight(root.position);
+    body.position.y += floorLift;
+    head.position.y += floorLift;
+    ruff.position.y += floorLift;
+    for (const { rear, s, x, z, upper, lower, metatarsal, paw } of legs) {
+      const cycle = footfall(walk, rear, s, act === "zoom");
+      const reach = motion && !hop ? cycle.reach : 0;
+      const raise = motion && !hop ? cycle.height : 0;
       const pawAction =
         !travel && !rear
           ? act === "cover" && s < 0
@@ -536,45 +542,65 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
                   : 0
           : 0;
       const ankle = new Vector3(
-        x * (0.72 + 0.24 * up) + 0.022 * side,
-        0.017 + raise + pawAction + (hop ? 0.05 : 0),
+        x * (0.72 + 0.027 * up) + 0.022 * side,
+        0.017 + floorLift + raise + pawAction + (hop ? 0.05 : 0),
         z +
-          0.043 * settle +
+          (rear ? 0.055 : s > 0 ? 0.122 : 0.068) * settle +
           reach +
-          (rear ? -0.022 : 0.047) * up +
+          (rear ? 0.012 : 0.034) * up +
           0.13 * drape * (rear ? 0 : 1) +
           0.045 * side,
       );
       if (!travel && act === "cover" && !rear && s < 0)
         ankle.set(0.035, 0.102, 0.194);
       const hip = new Vector3(
-        x * (0.85 + 0.12 * up) + 0.009 * sway,
-        0.112 + lift,
-        z * 1.18,
+        x * 0.78 + 0.004 * sway,
+        0.084 + lift + floorLift,
+        z * (0.87 + 0.31 * up),
       );
-      const axis = ankle.clone().sub(hip),
-        length = axis.length(),
-        bend = Math.sqrt(Math.max(0, 0.111 ** 2 - length ** 2 / 4));
+      const heel = ankle.clone();
+      heel.y += 0.009;
+      heel.z -= 0.008;
+      const hock = heel.clone();
+      if (rear) {
+        hock.y += 0.065 * up;
+        hock.z -= up * (0.043 + 0.19 * reach);
+      }
+      const axis = hock.clone().sub(hip);
+      // Stifle points towards the head, elbow points back. Fold the limb
+      // under the chest as she settles. Keep the feet inside the shoulders.
+      const bend = Math.sqrt(
+        Math.max(0, (rear ? 0.086 : 0.112) ** 2 - axis.lengthSq() / 4),
+      );
       const knee = hip
         .clone()
-        .lerp(ankle, 0.5)
+        .lerp(hock, 0.5)
         .addScaledVector(
-          new Vector3(0, -axis.z, axis.y).normalize(),
-          (rear ? 1 : -1) * bend * up,
+          new Vector3(0, axis.z, -axis.y).normalize(),
+          (rear ? 1 : -1) * bend * (0.26 + 0.74 * up),
         );
-      for (const [j, a, b, h] of [
-        [upper, hip, knee, rear ? 0.132 : 0.132],
-        [lower, knee, ankle, 0.096],
-      ]) {
+      function connect(
+        j: Group,
+        a: Vector3,
+        b: Vector3,
+        length: number,
+        width = 1,
+      ) {
         j.position.lerpVectors(a, b, 0.5);
-        j.scale.y = Math.max(0.82, a.distanceTo(b) / h + 0.33);
+        j.scale.set(width, (a.distanceTo(b) + 0.019) / length, width);
         j.quaternion.setFromUnitVectors(
           new Vector3(0, 1, 0),
           a.clone().sub(b).normalize(),
         );
       }
+      connect(upper, hip, knee, 0.136);
+      connect(lower, knee, hock, 0.098, rear ? 1.18 : 1);
+      if (metatarsal) {
+        metatarsal.visible = up > 0.09;
+        if (metatarsal.visible) connect(metatarsal, hock, heel, 0.098, 0.86);
+      }
       paw.position.copy(ankle);
-      paw.rotation.x = hop ? 0.68 : 0;
+      paw.rotation.x = hop ? 0.68 : raise * 6;
     }
     if (!travel && act === "knock" && age > 1 && fall < 0) fall = time;
     if (mouse && fall >= 0) {
@@ -596,6 +622,11 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           ),
           up,
         );
+      if (i > 3 && place === "tree") {
+        goal.z += settle * (i - 3) * 0.019;
+        goal.x -= settle * (i - 3) * 0.009;
+        goal.y += settle * 0.009;
+      }
       goal.x += (0.008 * Math.sin(time * 1.28 - i * 0.35) * i) / 6;
       if (i) goal.lerp(chain[i - 1], 0.08 * up);
       speed[i]
@@ -626,6 +657,7 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     blocks: (p: Vector3) =>
       root.position.y < 0.46 &&
       Math.hypot(root.position.x - p.x, root.position.z - p.z) < 0.35,
+    paws: legs.map((l) => l.paw as Group),
     airborne: () => !!steps[0]?.jump,
     snapshot: () => ({
       time,

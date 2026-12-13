@@ -159,7 +159,8 @@ def build():
     cx = (x0 + x1) / 2
     W = x1 - x0
     C.append(rbox(col, "n_plinth", W, 0.10, 0.50, (cx, 0.05, -2.15), bevel=0.002, mat=plinth))
-    C.append(rbox(col, "n_carcass", W, 0.78, 0.58, (cx, 0.49, -2.11), bevel=0.003, mat=cab))
+    case = rbox(col, "n_carcass", W, 0.78, 0.58, (cx, 0.49, -2.11), bevel=0.003, mat=cab)
+    C.append(cut(case, rbox(col, "cut_sump", .594, .30, .445, (4.45,.79,-2.06), bevel=.014)))
     FRONT = -1.8095
     units = [(3.63, 4.15, "drawers"), (4.15, 4.75, "sink"), (4.75, 5.35, "drawers"), (5.35, 5.70, "door")]
     for (a, b, kind) in units:
@@ -189,21 +190,39 @@ def build():
     hole = rbox(col, "cut_sink", 0.54, 0.2, 0.38, (4.45, 0.90, -2.06), bevel=0.02, segs=4)
     cut(top, hole)
     C.append(top)
-    basin = rbox(col, "n_basin", 0.56, 0.21, 0.40, (4.45, 0.775, -2.06), bevel=0.025, segs=4, mat=steel)
-    inner = rbox(col, "cut_basin", 0.52, 0.22, 0.36, (4.45, 0.80, -2.06), bevel=0.02, segs=4)
-    cut(basin, inner)
+    # Deep-drawn open sink. Each rounded rectangle steps down from the
+    # undermount lip to the waste. No cutter caps across the opening.
+    brushed = material("basin_steel","metal","#b7bfc6","#929da3",rough=(.32,.48),metal=.53,bump=.006)
+    bm=bmesh.new()
+    prev=[]
+    for w,d,y,r in [(.292,.216,.884,.043),(.274,.194,.883,.029),
+                    (.273,.193,.873,.028),(.262,.182,.729,.036),
+                    (.258,.178,.713,.039),(.248,.168,.702,.044),
+                    (.231,.151,.698,.045),(.034,.034,.69,.033)]:
+        course=[]
+        for j,(sx,sz) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+            for k in range(8):
+                a=(j+k/7)*math.pi*.5
+                course.append(bm.verts.new(lib.T(4.45+sx*(w-r)+r*math.cos(a),y,-2.06+sz*(d-r)+r*math.sin(a))))
+        if prev:
+            for i in range(len(course)):
+                bm.faces.new((prev[i],prev[i-1],course[i-1],course[i])).smooth=True
+        prev=course
+    basin=lib._mesh_obj("n_basin",bm,col)
+    basin.data.materials.append(brushed)
     C.append(basin)
     C.append(cyl(col, "n_drain", 0.035, 0.035, 0.004, (4.45, 0.692, -2.06), segs=24, mat=steel))
     C.append(cyl(col, "n_drain_hole", 0.02, 0.02, 0.005, (4.45, 0.693, -2.06), segs=16, bevel=0, mat=black))
     # Mixer tap: gooseneck behind the basin.
-    C.append(cyl(col, "n_tap_base", 0.026, 0.028, 0.03, (4.45, 0.935, -2.32), segs=24, mat=steel))
+    C.append(cyl(col, "seal", .033, .032, .006, (4.45,.922,-2.32), segs=32, mat=black))
+    C.append(cyl(col, "n_tap_base", 0.026, 0.028, 0.03, (4.45, .938, -2.32), segs=24, mat=brushed))
     C.append(tube(col, "n_tap", [(4.45, 0.94, -2.32), (4.45, 1.20, -2.32), (4.45, 1.30, -2.26),
-                                 (4.45, 1.27, -2.18), (4.45, 1.18, -2.15)], 0.012, mat=steel, segs=16))
-    C.append(cyl(col, "n_tap_tip", 0.014, 0.014, 0.025, (4.45, 1.17, -2.15), segs=16, mat=steel))
-    lever = rbox(col, "n_tap_lever", 0.012, 0.012, 0.08, (4.49, 1.02, -2.30), bevel=0.004, mat=steel)
+                                 (4.45, 1.27, -2.18), (4.45, 1.18, -2.15)], 0.012, mat=brushed, segs=16))
+    C.append(cyl(col, "n_tap_tip", 0.014, 0.014, 0.025, (4.45, 1.17, -2.15), segs=16, mat=brushed))
+    lever = rbox(col, "n_tap_lever", 0.012, 0.012, 0.08, (4.49, 1.02, -2.30), bevel=0.004, mat=brushed)
     lever.rotation_euler[0] = -0.5
     C.append(lever)
-    C.append(cyl(col, "n_tap_lever_hub", 0.016, 0.016, 0.03, (4.475, 1.02, -2.32), segs=16, mat=steel, axis="X"))
+    C.append(cyl(col, "n_tap_lever_hub", 0.016, 0.016, 0.03, (4.475, 1.02, -2.32), segs=16, mat=brushed, axis="X"))
     # Mug with coffee and a handle.
     mug = lathe(col, "n_mug", [(0.0, 0.0), (0.036, 0.0), (0.04, 0.01), (0.041, 0.09), (0.037, 0.092),
                                (0.035, 0.012), (0.0, 0.012)], (4.86, 0.92, -1.94), segs=40, mat=ceramic, levels=0,

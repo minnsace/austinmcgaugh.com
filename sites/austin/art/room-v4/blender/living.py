@@ -100,6 +100,7 @@ def build():
     lib.rotate_about(bible, bx, bz, byaw)
 
     # ------------------------------------------------------- coffee table and clutter
+    start = len(main)
     ctx, ctz = 0.72, 1.4
     main.append(rbox(col, "ct_top", 0.98, 0.055, 1.03, (ctx, 0.42, ctz), bevel=0.008, segs=3, mat=oak))
     for x in (0.30, 1.13):
@@ -143,6 +144,9 @@ def build():
                         bevel=0, mat=steel))
     lib.rotate_about(main[-5:], 0.48, 1.68, -0.2)
 
+    # Set the entire vignette on the sofa centreline, Blender +Y is room -Z.
+    for obj in main[start:]:
+        obj.location.y += ctz - .85
     # ------------------------------------------------------- dumbbells
     for dz in (-0.12, 0.12):
         z = 2.38 + dz

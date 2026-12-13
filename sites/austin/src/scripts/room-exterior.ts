@@ -30,7 +30,7 @@ import {
  *   physics, one draw call per window.
  *
  * Coordinates: metres, x east, z south. The living-room glazing faces west
- * (plane x = -2.665); the bedroom window faces north (plane z = -2.47).
+ * (plane x = -2.665); the bedroom window faces north (plane z = -3.17).
  */
 
 type Mat = any;
@@ -193,7 +193,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
   }
   const blocks: Block[][] = [[], [], []];
   // West of the living-room glazing (plane x = -2.7) and north of the
-  // bedroom window (plane z = -2.4). Gaps between near blocks (side
+  // bedroom window (plane z = -3.1). Gaps between near blocks (side
   // streets) let the middle and far layers show through.
   const rand = random(1979);
   const row = (
@@ -215,7 +215,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       const cu = u + w / 2;
       if (facing === "west")
         blocks[layer].push({ x: -2.7 - front - d / 2, z: cu, w: d, d: w, h });
-      else blocks[layer].push({ x: cu, z: -2.4 - front - d / 2, w, d, h });
+      else blocks[layer].push({ x: cu, z: -3.1 - front - d / 2, w, d, h });
       u += w + gap;
     }
   };

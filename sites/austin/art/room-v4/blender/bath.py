@@ -4,7 +4,7 @@ Wall-hung oak vanity with a stone top, ceramic vessel basin and a tall mixer;
 soap pump and tumbler; the mirror's frame (glass and the Daily Verse overlay
 stay code-side, in front of it); built-in tub with a glazed-tile apron and
 real grout, shower rail, rain head and a glass screen (hook `bath_glass`);
-wall-hung toilet on an in-wall frame with a flush plate; towel rail with a
+floor-standing close-coupled toilet; towel rail with a
 cloth-draped towel; slatted oak bath mat.
 
 Split meshes: bath_mirror -> mirror group (hotspot "mirror"); bath_main.
@@ -137,25 +137,22 @@ def build():
     hooks.append(rbox(col, "bath_glass", 0.84, 1.37, 0.008, (8.8, 1.26, 5.85), bevel=0, mat=glass))
 
     # ------------------------------------------------------------ toilet
-    tox, toz = 8.92, 4.76
-    main.append(rbox(col, "wc_duct", 0.2, 1.1, 0.56, (9.20, 0.55, toz), bevel=0.004, mat=panel))
-    main.append(rbox(col, "wc_shelf", 0.22, 0.025, 0.58, (9.19, 1.1125, toz), bevel=0.003, mat=stone))
-    main.append(rbox(col, "wc_plate", 0.008, 0.16, 0.24, (9.096, 0.98, toz), bevel=0.003, mat=chrome))
-    for dz in (-0.055, 0.055):
-        main.append(rbox(col, "wc_button", 0.006, 0.12, 0.1, (9.092, 0.98, toz + dz), bevel=0.003, mat=chrome))
-    bowl = lathe(col, "wc_bowl", [(0.0, 0.0), (0.09, 0.0), (0.15, 0.04), (0.185, 0.12), (0.19, 0.16),
-                                  (0.182, 0.17), (0.15, 0.15), (0.08, 0.08), (0.0, 0.07)], (0, 0, 0), segs=48,
-                 mat=glaze, levels=1, caps=False)
-    bowl.scale = (1.42, 1.0, 1.0)  # elongated along x (three x = blender x)
-    bowl.location = lib.T(8.835, 0.25, toz)
-    main.append(bowl)
-    main.append(rbox(col, "wc_neck", 0.16, 0.16, 0.30, (9.03, 0.33, toz), bevel=0.05, segs=4, mat=glaze))
-    seat = lathe(col, "wc_seat", [(0.0, 0.0), (0.19, 0.0), (0.195, 0.012), (0.19, 0.024), (0.0, 0.026)],
-                 (0, 0, 0), segs=48, mat=glaze, levels=1)
-    seat.scale = (1.42, 1.0, 1.0)
-    seat.location = lib.T(8.835, 0.42, toz)
-    main.append(seat)
-
+    toz = 4.76
+    def oval(name, profile, x, h, scale=1.31):
+        body = lathe(col, name, profile, (0,0,0), segs=40, mat=glaze, levels=1)
+        body.scale.x = scale
+        body.location = lib.T(x,h,toz)
+        main.append(body)
+    oval("foot", [(.111,0),(.119,.004),(.12,.022),(.108,.04),(.085,.166),(.1,.235),(.126,.3)],8.96,0,1.55)
+    oval("bowl", [(.04,0),(.09,.012),(.151,.083),(.181,.153),(.187,.217),(.185,.228),(.158,.231),(.152,.19),(.102,.056),(.01,.023)],8.881,.171)
+    oval("seat", [(.149,0),(.179,0),(.183,.012),(.181,.022),(.148,.024),(.143,.014)],8.88,.406)
+    oval("lid", [(.001,0),(.18,0),(.185,.01),(.181,.019),(.147,.024),(.001,.026)],8.88,.434)
+    main.append(rbox(col,"neck",.322,.203,.298,(9.103,.296,toz),bevel=.036,segs=5,mat=glaze))
+    main.append(rbox(col,"cistern",.162,.382,.382,(9.2,.572,toz),bevel=.04,segs=6,mat=glaze))
+    main.append(rbox(col,"cap",.18,.041,.398,(9.198,.775,toz),bevel=.018,segs=5,mat=glaze))
+    main.append(cyl(col,"flush",.03,.029,.009,(9.188,.797,toz),segs=32,mat=chrome))
+    for dz in [-.082,.082]:
+        main.append(cyl(col,"hinge",.018,.018,.061,(9.073,.42,toz+dz),axis="Z",mat=chrome))
     # --------------------------------------------- towel rail, towel, mat
     main.append(cyl(col, "rail", 0.012, 0.012, 0.66, (8.0, 1.15, 4.38), segs=16, mat=chrome, axis="X"))
     for dx in (-0.31, 0.31):

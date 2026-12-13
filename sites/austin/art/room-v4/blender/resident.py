@@ -29,10 +29,10 @@ def coat(mat):
     streak=[0.0]*512
     for y in range(512):
         for x in range(512):
-            streak[x]=.78*streak[x]+rng.uniform(-.058,.058)
-            v=.33+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
+            streak[x]=.78*streak[x]+rng.uniform(-.034,.034)
+            v=.215+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
             i=4*(y*512+x)
-            a[i:i+4]=[v*.94,v*.985,v*1.06,1]
+            a[i:i+4]=[v*.89,v*.975,v*1.135,1]
     tex.pixels.foreach_set(a)
     tex.pack()
     nt=mat.node_tree
@@ -79,13 +79,13 @@ def face_coat(ob):
             def g(a,b,w,h):
                 return math.exp(-((x-a)/w)**2-((y-b)/h)**2)
             u=(i+int(.13*y*math.sin(.023*i)))%512
-            streak[u]=.75*streak[u]+rng.uniform(-.061,.061)
-            level=.33+streak[u]+.067*g(9,-35,25,17)
+            streak[u]=.75*streak[u]+rng.uniform(-.038,.038)
+            level=.217+streak[u]+.067*g(9,-35,25,17)
             level-=.099*g(29,4,19,12)+.039*g(0,-8,9,18)
             level+=.036*g(32,17,17,6)-.034*g(3+.16*y,39,3.7,18)
             level-=.031*g(13+.29*y,38,4,17)
             k=4*(j*512+i)
-            pixels[k:k+4]=[level*.955,level*.989,level*1.046,1]
+            pixels[k:k+4]=[level*.91,level*.974,level*1.119,1]
     im.pixels.foreach_set(pixels)
     im.pack()
     nt=mat.node_tree
@@ -107,8 +107,8 @@ def build():
     col=lib.clear_collection('MiaResident')
     fur=flat('blue_smoke','#666974',.91)
     coat(fur)
-    down=flat('blue_down','#565962',.91)
-    shadow=flat('earvelvet','#493c47',.95)
+    down=flat('blue_down','#343944',.91)
+    shadow=flat('earvelvet','#392f39',.95)
     dark=flat('kohl','#211e27',.78)
     nose=flat('slate','#3c3138',.5)
     pupil=flat('pupil','#090c11',.18)
@@ -120,16 +120,17 @@ def build():
     # Narrow flank behind the rib cage, arch the belly onto the haunch.
     for v in body.data.vertices:
         z=-v.co.y-.022
-        v.co.x*=1-.091*math.exp(-((z+.042)/.045)**2)
-        v.co.z+=.011*math.exp(-((z+.042)/.06)**2)*max(0,-v.co.z/.08)
-    neck=o((.026,.101,.086),(.065,.065,.085),fur,32)
+        v.co.x*=.78-.12*math.exp(-((z+.042)/.045)**2)
+        v.co.z*=.93
+        v.co.z+=.022*math.exp(-((z+.042)/.06)**2)*max(0,-v.co.z/.08)
+    neck=o((.026,.101,.086),(.054,.06,.085),fur,32)
     neck.name='Ruff'
     skin(neck)
     hx,hy,hz=.039,.098,.122
     def P(x,y,z):return (hx+x,hy+y,hz+z)
-    face=[o(P(0,0,0),(.071,.065,.066)),o(P(0,-.016,.02),(.064,.047,.054)),o(P(0,.003,.052),(.018,.029,.018))]
-    for s in [-1,1]: face.append(o(P(s*.039,-.013,.019),(.037,.039,.037)))
-    face.append(o(P(0,-.045,.054),(.024,.011,.019)))
+    face=[o(P(0,0,0),(.068,.063,.066)),o(P(0,-.016,.02),(.058,.045,.054)),o(P(0,.003,.052),(.018,.029,.018))]
+    for s in [-1,1]: face.append(o(P(s*.039,-.013,.019),(.029,.032,.037)))
+    face.append(o(P(0,-.045,.054),(.021,.011,.019)))
     for s in [-1,1]:
         face.append(o(P(.013*s,-.028,.061),(.022,.016,.019)))
     head=fuse(face,'Skull',.0025)
@@ -148,7 +149,7 @@ def build():
         for j in range(4):
             fs.append(line([P(.022*s,-.023-j*.003,.078),P(.056*s,-.019-j*.005,.085),P((.101+j*.006)*s,-.016-j*.01,.07-j*.006)],.00016,white))
         # Curved, dished ear with a rolled rim. A separate pivot per side.
-        outer=[(.005,.043,.036),(.034,.058,.019),(.058,.108,.012),(.063,.11,.01),(.07,.088,.007),(.072,.042,.002),(.064,.021,.032)]
+        outer=[(.005,.043,.036),(.031,.063,.019),(.066,.119,.016),(.072,.121,.014),(.078,.092,.007),(.075,.039,.002),(.058,.019,.032)]
         outer=[P(s*x,y,z) for x,y,z in outer]
         centre=Vector(P(.054*s,.051,-.006))
         verts=outer+[tuple(Vector(v).lerp(centre,.22)) for v in outer]+[centre,P(.05*s,.046,-.024)]
@@ -163,7 +164,7 @@ def build():
         lib.subsurf(ear,2)
         # The lid margins run obliquely across an almond, with a domed
         # cornea and limbal ring. The iris pigment varies along radial fibres.
-        fs.append(line([P(.014*s,.0005,.064),P(.024*s,-.001,.0628),P(.034*s,.0012,.060),P(.044*s,.005,.055)],.00086,dark))
+        fs.append(line([P(.014*s,.0005,.064),P(.024*s,-.001,.0628),P(.034*s,.0012,.060),P(.044*s,.008,.055)],.00086,dark))
         eyeMat=flat("hazel","#a5af68",.24,emit="#828a39",emit_strength=.033)
         if s==-1:
             tex=bpy.data.images.get("IrisFibres") or bpy.data.images.new("IrisFibres",128,128)
@@ -189,7 +190,7 @@ def build():
             r=.002+.998*j/8
             for i in range(40):
                 a=math.tau*i/40;u=r*math.cos(a);v=r*math.sin(a)
-                verts.append(P(s*(.029+u*.0145),.005+v*.0094*(1-.31*u*u)+.003*u,.0675-.00465*u-.006*r*r))
+                verts.append(P(s*(.029+u*.0145),.005+v*.0085*(1-.42*u*u)+.0046*u,.0675-.00465*u-.006*r*r))
                 coords.append((.5+.49*u,.5+.49*v))
                 if j:
                     a=(j-1)*40+i;b=(j-1)*40+(i+1)%40
@@ -207,7 +208,7 @@ def build():
             lid=[]
             for i in range(13):
                 a=math.pi*i/12;u=math.cos(a)
-                lid.append(P(s*(.029+u*.0145),.005+upper*math.sin(a)*.0094*(1-.31*u*u)+.003*u,.0617-.00465*u))
+                lid.append(P(s*(.029+u*.0145),.005+upper*math.sin(a)*.0085*(1-.42*u*u)+.0046*u,.0617-.00465*u))
             eyes.append(line(lid,.001 if upper>0 else .00063,dark))
         join(eyes,'EyeL' if s<0 else 'EyeR')
     leather=o(P(0,-.018,.078),(.010,.005,.005),nose)
@@ -222,23 +223,23 @@ def build():
             x=.052*s; z=-.111 if back else .078
             key=('Hind' if back else 'Fore')+('L' if s<0 else 'R')
             # The proximal limb is full at the hip and narrows into the knee.
-            limb=o((x,.076,z),(.036 if back else .028,.068,.048 if back else .033),fur)
+            limb=o((x,.076,z),(.033 if back else .026,.068,.044 if back else .031),fur)
             for v in limb.data.vertices:
                 t=v.co.z/.076
-                v.co.x*=.92+.29*t
-                v.co.y*=.88+.34*t
+                v.co.x*=.94+.19*t
+                v.co.y*=.9+.23*t
                 v.co.y+=(.007 if back else -.005)*(1-t*t)
             skin(limb);limb.name=key+'Upper'
-            shin=o((x,.048,z+.021),(.020,.049,.022),fur,24)
+            shin=o((x,.048,z+.021),(.0175,.049,.019),fur,24)
             for v in shin.data.vertices:
                 t=v.co.z/.049
                 v.co.x*=1+.14*t; v.co.y*=1+.09*t
             skin(shin);shin.name=key+'Lower'
             # Single continuous metacarpal silhouette, compressed plantar plane,
             # shallow fur furrows between toes, no bead-shaped toe meshes.
-            paw=o((x,.021,z+.039),(.021,.0185,.032),fur,32)
+            paw=o((x,.021,z+.039),(.019,.0185,.029),fur,32)
             for v in paw.data.vertices:
-                t=-v.co.y/.032
+                t=-v.co.y/.029
                 v.co.x*=1+.16*t
                 v.co.z=max(-.017,v.co.z-.003*t+.005*max(0,-t))
                 g=sum(math.exp(-((v.co.x-k)/.0016)**2) for k in [-.0105,0,.0105])*max(0,t)**2
@@ -250,8 +251,18 @@ def build():
     pivot=T(hx,hy,hz)
     for part in col.objects:
         if part.name.startswith(('Head','Ear','Eye')):
-            part.location=pivot+(part.location-pivot)*.848
-            part.scale*=.848
+            # Taper continuously from the brow to the chin. Transform the
+            # pads, kohl, irises and whisker roots with the same surface.
+            if not part.name.startswith('Ear'):
+                for point in part.data.vertices:
+                    h=(point.co.z+part.location.z-pivot.z)
+                    point.co.x*=.955-.259*min(1,max(0,(.009-h)/.054))
+                    forward=pivot.y-part.location.y-point.co.y
+                    chin=min(1,max(0,(-h-.004)/.02))
+                    point.co.y-=.011*chin*min(1,max(0,(forward-.025)/.043))
+                    point.co.z-=.005*chin*min(1,max(0,forward/.064))
+            part.location=pivot+(part.location-pivot)*.784
+            part.scale*=.784
         if part.name.startswith('Eye'): part.hide_render=True
     bpy.context.view_layer.update()
     return col

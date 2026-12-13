@@ -10,51 +10,132 @@ function random(seed: number) {
     return seed / 4294967296;
   };
 }
-export const brick: Painter = (c, w, h) => {
-  const r = random(71);
-  c.fillStyle = "#876960";
-  c.fillRect(0, 0, w, h);
-  const bh = h / 32,
-    bw = w / 19;
-  for (let row = 0; row < 32; row++)
-    for (let col = -1; col < 20; col++) {
-      const x = col * bw + ((row % 2) * bw) / 2,
-        y = row * bh,
-        tint = r();
-      c.fillStyle = `rgb(${107 + tint * 63},${47 + tint * 36},${29 + tint * 21})`;
-      c.fillRect(x + 2, y + 2, bw - 4, bh - 4);
-      c.fillStyle = "rgba(231,157,110,.18)";
-      c.fillRect(x + 3, y + 2, bw - 6, 2);
-      c.fillStyle = "rgba(19,12,14,.5)";
-      c.fillRect(x + 2, y + bh - 4, bw - 3, 2);
-      for (let n = 0; n < 75; n++) {
-        c.fillStyle =
-          r() > 0.5 ? "rgba(255,195,154,.11)" : "rgba(15,10,14,.19)";
-        c.fillRect(
-          x + 3 + r() * (bw - 6),
-          y + 4 + r() * (bh - 8),
-          1 + r() * 6,
-          1 + r() * 2,
-        );
+// Periodic value noise, sampled on the same physical grid as the joints.
+// The largest wall fits inside one field. Wrap the staggered half brick too.
+function field(nx: number, ny: number, r: () => number) {
+  const a = Float32Array.from({ length: nx * ny }, () => r() - 0.5);
+  return (u: number, v: number) => {
+    const x = u * nx,
+      y = v * ny,
+      i = Math.floor(x),
+      j = Math.floor(y);
+    const s = x - i,
+      t = y - j,
+      f = s * s * (3 - 2 * s),
+      g = t * t * (3 - 2 * t);
+    const k = (i + 1) % nx,
+      l = ((j + 1) % ny) * nx,
+      m = j * nx;
+    return (
+      (a[m + i] * (1 - f) + a[m + k] * f) * (1 - g) +
+      (a[l + i] * (1 - f) + a[l + k] * f) * g
+    );
+  };
+}
+
+export const BRICK_SPAN = 7.14; // 34 stretchers x 210 mm
+export function masonryField() {
+  let relief: ImageData | undefined;
+  const brick: Painter = (c) => {
+    const { width: w, height: h } = c.canvas;
+    const img = c.createImageData(w, h),
+      d = img.data;
+    relief = c.createImageData(w, h);
+    const p = relief.data,
+      r = random(4381);
+    const firing = field(9, 7, r),
+      clay = field(87, 53, r),
+      grit = field(457, 283, r);
+    const units = Array.from({ length: 34 * 44 }, () => ({
+      value: (r() + r() - 1) * 43,
+      ash: r() ** 4 * 21,
+      depth: r() * 22,
+      shift: r() * 0.046,
+      rust: r() * 15,
+      lean: (r() - 0.5) * 0.07,
+    }));
+    for (let y = 0; y < h; y++) {
+      const v = (y + 0.5) / h,
+        row = Math.floor(v * 44),
+        fy = v * 44 - row;
+      for (let x = 0; x < w; x++) {
+        const u = (x + 0.5) / w,
+          course = u * 34 + (row % 2) * 0.5;
+        const i = Math.floor(course),
+          b = units[row * 34 + (i % 34)];
+        const a = clay(u, v),
+          n = grit(u, v),
+          sand = r() + r() - 1;
+        const fx = course - i;
+        const dx = Math.min(fx, 1 - fx) * 210 - 3.75 - b.shift * 18;
+        const dy = Math.min(fy, 1 - fy) * 75 - 3.85 + (fx - 0.5) * b.lean * 44;
+        const edge =
+          Math.min(dx, dy) -
+          Math.max(0, 4 - Math.max(dx, dy)) * 0.47 +
+          n * 2.4 +
+          a * 1.95 +
+          sand * 2;
+        const face = Math.min(1, Math.max(0, 0.45 + edge * 0.35));
+        const patina = firing(u, v) * 20 + a * 29 + n * 35 + sand * 34;
+        const mortar = 133 + patina * 0.57;
+        const shade =
+          b.value + patina - Math.max(0, 1 - Math.abs(edge - 1) * 0.21) * 17;
+        const k = (y * w + x) * 4;
+        d[k] = mortar * (1 - face) + (142 + shade + b.rust) * face;
+        d[k + 1] =
+          (mortar - 15) * (1 - face) + (72 + shade * 0.83 + b.ash) * face;
+        d[k + 2] =
+          (mortar - 27) * (1 - face) + (50 + shade * 0.71 + b.ash) * face;
+        d[k + 3] = 255;
+        // Joint depth in red, independent roughness in green.
+        p[k] = 45 + face * (121 + b.depth) + a * 27 + n * 38 + sand * 19;
+        p[k + 1] = 247 - face * (31 + b.depth) + sand * 11;
+        p[k + 2] = 0;
+        p[k + 3] = 255;
       }
     }
-  const pixels=c.getImageData(0,0,c.canvas.width,c.canvas.height);
-  for(let i=0;i<pixels.data.length;i+=4){
-    const noise=(r()+r()-1)*46;
-    for(let k=0;k<3;k++)pixels.data[i+k]+=noise;
-  }
-  c.putImageData(pixels,0,0);
-  // Broad soot and age variation breaks the masonry rhythm at room scale.
-  for (let i = 0; i < 28; i++) {
-    const x = r() * w,
-      y = r() * h,
-      g = c.createRadialGradient(x, y, 0, x, y, 30 + r() * 150);
-    g.addColorStop(0, "rgba(14,12,20,.26)");
-    g.addColorStop(1, "rgba(14,12,20,0)");
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-  }
+    c.putImageData(img, 0, 0);
+  };
+  const height: Painter = (c) => {
+    if (relief) c.putImageData(relief, 0, 0);
+    relief = undefined;
+  };
+  return { brick, height };
+}
+
+// Quarter-sawn staves with long pores and slowly changing growth rings.
+export const walnut: Painter = (c) => {
+  const { width: w, height: h } = c.canvas,
+    img = c.createImageData(w, h),
+    d = img.data;
+  const r = random(828),
+    curl = field(17, 3, r),
+    pore = field(829, 43, r);
+  const stock = Array.from({ length: 36 }, () => [
+    r() * 29,
+    r() * 13,
+    7 + r() * 10,
+  ]);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w,
+        v = (y + 0.5) / h,
+        b = u * 36,
+        t = b % 1;
+      const [tone, offset, pace] = stock[Math.floor(b)];
+      const ring = (t + curl(u, v) * 0.32) * pace + offset;
+      const growth = Math.sin(ring * 6.283) + 0.4 * Math.sin(ring * 13);
+      const joint = Math.min(t, 1 - t) < 0.021 ? -52 : t < 0.047 ? 21 : 0;
+      const s = joint + tone + growth * 9 + pore(u, v) * 41 + (r() - 0.5) * 11;
+      const k = (y * w + x) * 4;
+      d[k] = 191 + s;
+      d[k + 1] = 158 + s;
+      d[k + 2] = 129 + s;
+      d[k + 3] = 255;
+    }
+  c.putImageData(img, 0, 0);
 };
+
 export const timber: Painter = (c, w, h) => {
   const r = random(235);
   c.fillStyle = "#1b1210";
@@ -158,50 +239,51 @@ export const neon: Painter = (c, w, h) => {
 };
 
 /** v3: matte painted plaster, a little trowel mottling so dark walls never read flat. */
-export const plaster: Painter = (c, w, h) => {
-  const r = random(907);
-  c.fillStyle = "#8c8a8a";
-  c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 140; i++) {
-    const x = r() * w,
-      y = r() * h,
-      g = c.createRadialGradient(x, y, 0, x, y, 12 + r() * 70);
-    const light = r() > 0.5;
-    g.addColorStop(0, light ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.09)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
+export const plaster: Painter = (c) => {
+  const { width: w, height: h } = c.canvas,
+    img = c.createImageData(w, h),
+    r = random(51);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const p = 236 + (r() + r() - 1) * 9;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = p;
+    img.data[i + 3] = 255;
   }
-  for (let i = 0; i < 2400; i++) {
-    c.fillStyle = r() > 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.06)";
-    c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
-  }
+  c.putImageData(img, 0, 0);
 };
 
-/** v3: glazed bathroom tile, 8 × 8 with uneven glaze and dark grout. */
-export const tile: Painter = (c, w, h) => {
-  const r = random(523);
-  c.fillStyle = "#5a6264";
-  c.fillRect(0, 0, w, h);
-  const n = 8,
-    s = w / n,
-    grout = Math.max(1, w / 256);
-  for (let row = 0; row < n; row++)
-    for (let col = 0; col < n; col++) {
-      const t = r();
-      const v = 168 + Math.round(t * 34);
-      c.fillStyle = `rgb(${v - 8},${v + 4},${v + 8})`;
-      c.fillRect(col * s + grout, row * s + grout, s - grout * 2, s - grout * 2);
-      const g = c.createLinearGradient(col * s, row * s, col * s + s, row * s + s);
-      g.addColorStop(0, "rgba(255,255,255,.16)");
-      g.addColorStop(0.5, "rgba(255,255,255,0)");
-      g.addColorStop(1, "rgba(0,0,0,.12)");
-      c.fillStyle = g;
-      c.fillRect(col * s + grout, row * s + grout, s - grout * 2, s - grout * 2);
+// 300 x 150 mm glazed ceramic with a softly eased edge and matte grout.
+export const tile: Painter = (c) => {
+  const { width: w, height: h } = c.canvas,
+    img = c.createImageData(w, h),
+    d = img.data;
+  const r = random(678),
+    ripple = field(85, 66, r);
+  const tones = Array.from({ length: 16 * 22 }, () => r() * 13);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w,
+        v = (y + 0.5) / h,
+        a = u * 16,
+        b = v * 22;
+      const gap = Math.min(
+        Math.min(a % 1, 1 - (a % 1)) * 300,
+        Math.min(b % 1, 1 - (b % 1)) * 150,
+      );
+      const k = (y * w + x) * 4;
+      const mix = Math.min(1, gap / 3.6);
+      const p =
+        94 +
+        mix * (124 + tones[Math.floor(b) * 16 + Math.floor(a)]) +
+        ripple(u, v) * 6 +
+        r() * 3;
+      d[k] = p - 4;
+      d[k + 1] = p;
+      d[k + 2] = p - 1;
+      d[k + 3] = 255;
     }
+  c.putImageData(img, 0, 0);
 };
 
-/** v3: honed dark stone for counters and the vanity top. */
 export const stone: Painter = (c, w, h) => {
   const r = random(311);
   c.fillStyle = "#6e6c6a";
