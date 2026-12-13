@@ -26,3 +26,5 @@
 - 2026-12-12 22:04:55 -06:00 · Round 3 QA · 37 files clean, 19 tests, WebGPU and WebGL2 Enter, 22 destinations, 27 mapped rows. Walked from the entry to the desk and bedroom at 1.61 m. See docs/room-v4/ROUND-3.md.
 - 2026-12-13 07:40:13 -06:00 · Round 4 · Reviewed seven owner annotations. Fast-forwarded the rebuild branch to PR #15, d07c655.
 - 2026-12-13 08:15:30 -06:00 · 0cd6a0c · Wait for a live canvas before Explore and prioritize mouse lock on first press
+- 2026-12-13 08:26:01 -06:00 · 1cb00eb · Fit the apartment and model a braced perch, feeding stations and continuous leg skins
+- 2026-12-13 08:27:54 -06:00 · Round 4 QA · 40 files clean, 21 tests, WebGPU and replacement WebGL2 Enter, 12 mouse routes, 22 destinations, 27 mapped entries, production walkthrough and private review checked.
