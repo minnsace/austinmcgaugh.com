@@ -445,6 +445,19 @@ input {
   height: 42px;
   border-radius: 50%;
 }
+#room-stage[data-look="locked"]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffeed9;
+  box-shadow: 0 0 2px 1px #141318aa;
+}
 #pins {
   position: absolute;
   inset: 0;

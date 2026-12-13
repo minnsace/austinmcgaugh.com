@@ -1,4 +1,4 @@
-export const EYE_HEIGHT = 1.7;
+export const EYE_HEIGHT = 1.61;
 export type QualityTier = "standard" | "high" | "quest";
 export function smoothstep(t: number) {
   const x = Math.min(1, Math.max(0, t));

@@ -2036,6 +2036,39 @@ async function initialize(
     velocity.setScalar(0);
     drag = false;
   };
+  // Pointer capture only keeps drag events on a target. Pointer lock
+  // provides unbounded relative deltas and must start in a user gesture.
+  const locked = () => document.pointerLockElement === canvas;
+  const unlock = () => { if (locked()) document.exitPointerLock(); };
+  const requestLook = () => {
+    if (blocked() || locked() || !canvas.requestPointerLock) return;
+    canvas.focus({ preventScroll: true });
+    try {
+      const request = canvas.requestPointerLock();
+      request?.catch(() => { host.dataset.look = "drag"; });
+    } catch { host.dataset.look = "drag"; }
+  };
+  document.addEventListener("pointerlockchange", () => {
+    stop();
+    pointer = false;
+    keyboard = true;
+    if (locked()) {
+      if (blocked()) return unlock();
+      cancelGlide();
+      host.dataset.look = "locked";
+    } else host.dataset.look = "free";
+  }, {signal});
+  document.addEventListener("pointerlockerror", () => {
+    if(!locked()) host.dataset.look="drag";
+  }, {signal});
+  document.addEventListener("mousemove", e => {
+    if (!locked() || blocked()) return;
+    if(!e.movementX && !e.movementY)return;
+    cancelGlide();
+    current.yaw -= e.movementX * .0025;
+    current.pitch = clamp(current.pitch - e.movementY * .0025, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+  }, {signal});
+  cleanup.push(unlock);
   function close() {
     if (panel.open) panel.close();
     if (index.open) index.close();
@@ -2047,6 +2080,7 @@ async function initialize(
   }
   function open(id: string) {
     if (!byId.has(id)) return;
+    unlock();
     stop();
     cancelGlide();
     if (index.open) index.close();
@@ -2071,9 +2105,10 @@ async function initialize(
     }
     get("copy").textContent = "Copy link";
     if (id === "door")
-      get("begin").onclick = () => {
+      get("begin").onclick = (e) => {
         close();
         teleport(roomStance("living"));
+        if (e.detail && (e as PointerEvent).pointerType === 'mouse') requestLook();
         save();
       };
     panelExtras();
@@ -2122,6 +2157,7 @@ async function initialize(
     open(id);
   }
   function showIndex() {
+    unlock();
     close();
     stop();
     cancelGlide();
@@ -2199,6 +2235,7 @@ async function initialize(
   window.addEventListener(
     "blur",
     () => {
+      unlock();
       stop();
       save();
     },
@@ -2229,6 +2266,7 @@ async function initialize(
       if (blocked()) return;
       keyboard = true;
       if (e.code === "Escape") {
+        unlock();
         cancelGlide();
         return;
       }
@@ -2259,7 +2297,12 @@ async function initialize(
   );
   window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || blocked()) return;
+    if(locked()){
+      const id = hit(host.clientWidth/2,host.clientHeight/2);
+      if(id) open(id);
+      return;
+    }
     drag = true;
     canvas.focus();
     keyboard = false;
@@ -2268,6 +2311,7 @@ async function initialize(
     clientY = downY = e.clientY;
   };
   canvas.onpointermove = (e) => {
+    if(locked())return;
     keyboard = false;
     pointer = true;
     if (drag) {
@@ -2289,6 +2333,10 @@ async function initialize(
     const id = hit(e.clientX, e.clientY);
     if (id) {
       open(id);
+      return;
+    }
+    if(e.pointerType === "mouse" && canvas.requestPointerLock) {
+      requestLook();
       return;
     }
     const p = rays(e.clientX, e.clientY)?.point;
@@ -2361,7 +2409,7 @@ async function initialize(
       lastX = clientX;
       lastY = clientY;
       lastPick = now;
-      const mouse = !keyboard && pointer && !drag;
+      const mouse = !locked() && !keyboard && pointer && !drag;
       const id = hit(mouse ? clientX : w / 2, mouse ? clientY : h / 2);
       const match = markers.find((m) => m.item.id === id);
       target =
@@ -2370,7 +2418,7 @@ async function initialize(
           : "";
       for (const m of markers)
         m.pin.classList.toggle("hot", m.item.id === target);
-      canvas.style.cursor = drag ? "grabbing" : id ? "pointer" : "grab";
+      canvas.style.cursor = drag ? "grabbing" : id ? "pointer" : locked() ? "none" : "grab";
       prompt.hidden = !target;
       if (target)
         prompt.textContent =
@@ -2445,7 +2493,7 @@ async function initialize(
   if (!auditing) {
     if (saved && saved.hash === location.hash) {
       teleport({
-        position: new Vector3(...saved.xyz),
+        position: new Vector3(saved.xyz[0], EYE_HEIGHT, saved.xyz[2]),
         yaw: saved.yaw,
         pitch: saved.pitch,
       });
@@ -2561,7 +2609,7 @@ async function initialize(
       }
       const yaw = current.yaw + lookYaw,
         speed = 1.65,
-        ease = 1 - Math.exp(-dt * (length ? 9 : 13));
+        ease = 1 - Math.exp(-dt * (length ? 18 : 32));
       velocity.x +=
         ((side * Math.cos(yaw) - forward * Math.sin(yaw)) * speed -
           velocity.x) *
