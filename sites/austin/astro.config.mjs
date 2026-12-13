@@ -14,7 +14,7 @@ export default defineConfig({
   integrations: [
     mdx(),
     sitemap({
-      filter: page=> !/\.(?:ico|png|xml|svg|pdf)$|\/404\.html$/.test(page),
+      filter: (page) => !/\.(?:ico|png|xml|svg|pdf)$|\/404\.html$/.test(page),
       serialize(item) {
         return { ...item, lastmod: item.lastmod ?? new Date().toISOString() };
       },
@@ -24,28 +24,35 @@ export default defineConfig({
       hooks: {
         "astro:build:done": async ({ dir }) => {
           const root = fileURLToPath(dir);
-          await copyFile(join(root, "sitemap-index.xml"), join(root, "sitemap.xml"));
+          await copyFile(
+            join(root, "sitemap-index.xml"),
+            join(root, "sitemap.xml"),
+          );
         },
       },
     },
   ],
-  markdown:{
-    rehypePlugins:[function outbound(){
-      return (tree)=>{
-        function visit(node){
-          if(node.tagName==="a"){
-            const url=node.properties?.href;
-            if(url?.startsWith("/journal/"))node.properties.href="/work/#journal";
-            if(url?.startsWith("https://")){
-              node.properties.rel=["noopener","noreferrer"];node.properties.target="_blank";
-              node.children.push({type:"text",value:" ↗ (new tab)"});
+  markdown: {
+    rehypePlugins: [
+      function outbound() {
+        return (tree) => {
+          function visit(node) {
+            if (node.tagName === "a") {
+              const url = node.properties?.href;
+              if (url?.startsWith("/journal/"))
+                node.properties.href = "/work/#journal";
+              if (url?.startsWith("https://")) {
+                node.properties.rel = ["noopener", "noreferrer"];
+                node.properties.target = "_blank";
+                node.children.push({ type: "text", value: " ↗ (new tab)" });
+              }
             }
+            node.children?.forEach(visit);
           }
-          node.children?.forEach(visit);
-        }
-        visit(tree)
-      }
-    }]
+          visit(tree);
+        };
+      },
+    ],
   },
   build: {
     format: "directory",

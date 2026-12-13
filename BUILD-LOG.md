@@ -6,3 +6,4 @@
 - 2026-12-12 16:46:12 -06:00 · 750e0ce · feat: fit all four rooms with finish carpentry, game prints and batched surfaces
 - 2026-12-12 17:48:28 -06:00 · 5dc4af9 · feat: replace front door, object panels, touch and keyboard navigation and semantic directory
 - 2026-12-12 17:49:58 -06:00 · 41efad1 · feat: drive sky, lights, glass, clocks and feline activity with Kansas City sun and NWS
+- 2026-12-12 18:05:05 -06:00 · fa0db68 · refactor: retire plaza, fold articles into directory, verify routes and refine Mia after motion review
