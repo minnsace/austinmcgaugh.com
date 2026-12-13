@@ -22,3 +22,5 @@
 - 2026-12-12 21:31:57 -06:00 · aa8a3e9 · Lock the canvas on mouse entry and ground walking at 1.61 metres
 - 2026-12-12 21:37:50 -06:00 · d516429 · Rebuild fixtures, give the bedroom more floor and align the seating group
 - 2026-12-12 21:49:50 -06:00 · dbec646 · Project continuous wall courses and wood grain and open the drain through the sink
+- 2026-12-12 21:59:56 -06:00 · 3679448 · Refine Mia's blue-grey coat, face, limb articulation and distance-driven footfalls
+- 2026-12-12 22:04:55 -06:00 · Round 3 QA · 37 files clean, 19 tests, WebGPU and WebGL2 Enter, 22 destinations, 27 mapped rows. Walked from the entry to the desk and bedroom at 1.61 m. See docs/room-v4/ROUND-3.md.
