@@ -41,6 +41,7 @@ import type { QualityTier } from "@digital-forge/runtime";
 
 export interface RoomOptions {
   canvas: HTMLCanvasElement;
+  forceWebGL: boolean;
   tier: QualityTier;
   reducedMotion: boolean;
 }
@@ -187,6 +188,28 @@ export async function startRoom(
   host: HTMLElement,
   options: RoomOptions,
 ): Promise<RoomHandle> {
+  const cleanup: Array<() => void> = [];
+  const dispose = () => {
+    for (const f of cleanup.splice(0).reverse())
+      try {
+        f();
+      } catch (e) {
+        console.warn("Room cleanup", e);
+      }
+  };
+  try {
+    await initialize(host, options, cleanup);
+    return { dispose };
+  } catch (e) {
+    dispose();
+    throw e;
+  }
+}
+async function initialize(
+  host: HTMLElement,
+  options: RoomOptions,
+  cleanup: Array<() => void>,
+) {
   const { canvas } = options;
   let reducedMotion = options.reducedMotion;
   // Bundle one small licensed script face; wait before baking the neon atlas.
@@ -205,6 +228,7 @@ export async function startRoom(
   // the renderer's own WebGL2 fallback if it does not.
   const renderer = new WebGPURenderer({
     canvas,
+    forceWebGL: options.forceWebGL,
     antialias: true,
     powerPreference: "high-performance",
   });
@@ -213,6 +237,10 @@ export async function startRoom(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
+  cleanup.push(
+    () => document.fonts.delete(scriptFace),
+    () => renderer.dispose(),
+  );
   await renderer.init();
   host.dataset.renderer = renderer.backend.isWebGPUBackend
     ? "webgpu"
@@ -1803,6 +1831,7 @@ export async function startRoom(
   const velocity = new Vector3();
   const listeners = new AbortController();
   const signal = listeners.signal;
+  cleanup.push(() => listeners.abort());
   const cancelGlide = () => {
     animStart = -1;
     current.yaw += lookYaw;
@@ -1965,6 +1994,7 @@ export async function startRoom(
       sessionStorage.setItem(
         "apartment",
         JSON.stringify({
+          schema: 2,
           xyz: current.position.toArray(),
           yaw: current.yaw + lookYaw,
           pitch: current.pitch + lookPitch,
@@ -2343,11 +2373,23 @@ export async function startRoom(
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  cleanup.push(() => observer.disconnect());
   host.dataset.quality = options.tier;
   let saved: any;
   try {
     saved = JSON.parse(sessionStorage.getItem("apartment") ?? "null");
   } catch {}
+  if (
+    saved &&
+    (saved.schema !== 2 ||
+      !Array.isArray(saved.xyz) ||
+      saved.xyz.length !== 3 ||
+      !saved.xyz.every(Number.isFinite) ||
+      !Number.isFinite(saved.pitch) ||
+      !Number.isFinite(saved.yaw) ||
+      !Array.isArray(saved.seen))
+  )
+    saved = null;
   const deep = location.hash.slice(1);
   let auditing = false;
   if (import.meta.env.DEV) {
@@ -2401,6 +2443,7 @@ export async function startRoom(
     (entries) => (visible = entries[0].isIntersecting),
   );
   intersection.observe(canvas);
+  cleanup.push(() => intersection.disconnect());
   let awakeSeconds = 0,
     thermal = false;
   let last = performance.now(),
@@ -2411,6 +2454,21 @@ export async function startRoom(
     if (o.isLight) lightCount++;
   });
   if (lightCount > 10) throw new Error(`Light budget exceeded: ${lightCount}`);
+  cleanup.push(
+    () => {
+      scene.traverse((o: any) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) {
+          for (const tex of Object.values(m) as any[])
+            if (tex?.isTexture) tex.dispose();
+          m.dispose();
+        }
+      });
+      for (const item of disposables) item.dispose();
+    },
+    () => renderer.setAnimationLoop(null),
+  );
   // Keep the front door up through the first frame and shader preparation.
   camera.position.copy(current.position);
   camera.rotation.set(current.pitch, current.yaw, 0, "YXZ");
@@ -2550,24 +2608,4 @@ export async function startRoom(
       host.dataset.room = roomAt(current.position) ?? "";
     }
   });
-  return {
-    dispose() {
-      listeners.abort();
-      observer.disconnect();
-      renderer.setAnimationLoop(null);
-      document.fonts.delete(scriptFace);
-      intersection.disconnect();
-      scene.traverse((o: any) => {
-        if (!o.isMesh) return;
-        o.geometry.dispose();
-        for (const m of [o.material].flat()) {
-          for (const tex of Object.values(m) as any[])
-            if (tex?.isTexture) tex.dispose();
-          m.dispose();
-        }
-      });
-      for (const item of disposables) item.dispose();
-      renderer.dispose();
-    },
-  };
 }

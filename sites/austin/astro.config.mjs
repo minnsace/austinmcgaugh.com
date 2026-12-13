@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,6 +7,12 @@ import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
 
+const models = fileURLToPath(new URL("./public/models/room/", import.meta.url));
+const hash = createHash("sha256");
+for (const file of readdirSync(models)
+  .filter((f) => f.endsWith(".glb"))
+  .sort())
+  hash.update(file).update(readFileSync(join(models, file)));
 export default defineConfig({
   site: "https://austinmcgaugh.com",
   trailingSlash: "always",
@@ -58,6 +66,11 @@ export default defineConfig({
     format: "directory",
   },
   vite: {
+    define: {
+      "import.meta.env.PUBLIC_ROOM_ASSETS": JSON.stringify(
+        hash.digest("hex").slice(0, 16),
+      ),
+    },
     ssr: {
       noExternal: ["@digital-forge/ui"],
     },

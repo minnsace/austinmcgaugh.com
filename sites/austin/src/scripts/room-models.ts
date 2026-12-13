@@ -63,7 +63,8 @@ export async function loadModels(
   const seen = new Set<unknown>();
 
   const shrink = async (texture: any) => {
-    const image = texture.image as { width: number; height: number } | undefined;
+    const image = texture.image as
+      { width: number; height: number } | undefined;
     if (!image || scale === 1) return;
     const w = Math.max(64, Math.round(image.width * scale));
     const h = Math.max(64, Math.round(image.height * scale));
@@ -80,13 +81,46 @@ export async function loadModels(
   await Promise.all(
     names.map(async (name) => {
       try {
-        const gltf = await loader.loadAsync(`/models/room/${name}.glb`);
+        // Model files are also available at their old stable paths on Pages.
+        // Include a build fingerprint so an older rig cannot be paired with new code.
+        const url =
+          "/models/room/" +
+          name +
+          ".glb?v=" +
+          import.meta.env.PUBLIC_ROOM_ASSETS;
+        async function fetchSet(path: string) {
+          const asset = await loader.loadAsync(path);
+          if (name === "mia")
+            for (const part of [
+              "Head",
+              "Torso",
+              "Ruff",
+              "Tip",
+              "Tail",
+              "EyeL",
+              "EyeR",
+              "EarL",
+              "EarR",
+              ...["ForeL", "ForeR", "HindL", "HindR"].flatMap((l) =>
+                ["Upper", "Lower", "Paw"].map((p) => l + p),
+              ),
+            ]) {
+              if (!asset.scene.getObjectByName(part))
+                throw Error("Incompatible Mia model, missing " + part);
+            }
+          return asset;
+        }
+        const gltf = await fetchSet(url).catch((e) => {
+          console.warn("Retrying model " + name, e);
+          return fetchSet(url + "&retry=" + Date.now());
+        });
         const jobs: Promise<void>[] = [];
         gltf.scene.traverse((child: any) => {
           if (!child.isMesh) return;
           const index = child.geometry.index;
           result.triangles +=
-            (index ? index.count : child.geometry.attributes.position.count) / 3;
+            (index ? index.count : child.geometry.attributes.position.count) /
+            3;
           const material = child.material;
           if (tier === "quest" && material.normalMap) {
             material.normalMap.dispose();

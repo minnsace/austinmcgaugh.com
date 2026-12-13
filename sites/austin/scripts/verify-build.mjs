@@ -84,6 +84,25 @@ for (const leftover of leftovers) {
 
 check(existsSync(dist), "dist/ was not built");
 const files = existsSync(dist) ? walk(dist) : [];
+const retired = [
+  "you're in the plaza",
+  "the apartment is gone",
+  "boot-forge",
+  "forge-plaza",
+];
+for (const file of files) {
+  const text = readFileSync(file)
+    .toString("latin1")
+    .toLowerCase()
+    .replaceAll("â\x80\x99", "'");
+  for (const token of retired)
+    check(!text.includes(token), "Retired scene text in " + file);
+}
+console.log(
+  "Searched all " +
+    files.length +
+    " shipped files for legacy scene strings and module names",
+);
 const htmlFiles = files
   .filter((file) => file.endsWith(".html"))
   .map((file) => relative(dist, file).replaceAll("\\", "/"));
