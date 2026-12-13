@@ -80,12 +80,13 @@ export function environment(
   };
   const hemi = scene.children.find((o: any) => o.isHemisphereLight);
   const lamps = scene.children
-    .filter((o: any) => o.isPointLight||o.isSpotLight)
+    .filter((o: any) => o.isPointLight || o.isSpotLight)
     .map((o: any) => ({
       o,
       v: o.intensity,
-      window: o.position.x === -1.95 || o.position.x === 7.85,
+      window: o.userData.glazing,
     }));
+  const pools = scene.children.filter((o: any) => o.userData.daylight);
   const light = new DirectionalLight(0xffe1bb, 0);
   scene.add(light, light.target);
   light.target.position.set(2.6, 0, 1.2);
@@ -113,8 +114,25 @@ export function environment(
       .lerp(new Color(0xffecce), l.day * 0.45 + l.warm * 0.45);
     hemi.intensity = l.ambient;
     renderer.toneMappingExposure = l.exposure;
-    for (const { o, v, window } of lamps)
-      o.intensity = v * (window ? 1 + l.day * 1.85 : l.lamp);
+    const throughGlass = new Color(0x9ec5ff)
+      .lerp(new Color(0xe5f5ff), l.day)
+      .lerp(new Color(0xffb081), l.warm);
+    for (const pool of pools) {
+      pool.material.color.copy(throughGlass);
+      pool.material.opacity =
+        pool.userData.daylight * (0.32 + l.day * 0.7 + l.warm * 0.32);
+    }
+    for (const { o, v, window } of lamps) {
+      if (window) o.color.copy(throughGlass);
+      // Keep interior circuits on in the windowless passage and bath.
+      o.intensity =
+        v *
+        (window
+          ? 1 + l.day * (2.08 - weather.cloud)
+          : o.position.x > 3 && o.position.z > 2.52
+            ? 1
+            : 0.54 + 0.46 * l.lamp);
+    }
     const az = l.azimuth,
       cos = Math.cos(l.elevation);
     light.position

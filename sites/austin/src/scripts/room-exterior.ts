@@ -160,6 +160,20 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
             c.fillStyle = g;
             c.fillRect(wx, wy, ww, wh);
           }
+          // Aluminum jambs, transoms, deep sills and the reflection of
+          // adjacent towers break up the flat grid of illuminated panes.
+          c.fillStyle = "rgba(6,9,20,.76)";
+          c.fillRect(wx + ww * 0.49, wy, 1, wh);
+          c.fillRect(wx, wy + wh * 0.26, ww, 1);
+          c.fillRect(wx - 1, wy + wh, ww + 2, 2);
+          c.fillStyle = "rgba(153,202,239,.18)";
+          c.fillRect(wx - 1, wy, 1, wh);
+          c.fillRect(x + 1, y, 2, ch);
+          c.fillRect(x, y + ch * 0.86, cw, 1);
+          if (x > 0 && Math.round(x / cw) % 5 === 1) {
+            c.fillStyle = lit > 0.42 ? "#76c7dd" : "#325679";
+            c.fillRect(x + 1, y, 1, ch);
+          }
         }
       // Column 0..2px stays facade: roof faces sample it.
       c.fillStyle = "#11161f";
@@ -216,6 +230,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
 
   // Aerial perspective: the deeper the layer, the more it takes the haze colour.
   const tint = [0xffffff, 0xb4bfd6, 0x8f9cbc];
+  const facades: Mat[] = [];
   blocks.forEach((layer, i) => {
     const geometry = mergeBlocks(layer, CELL_W * CELLS, CELL_H * CELLS, rand);
     k.disposables.push(geometry);
@@ -223,6 +238,7 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       geometry,
       k.basic({ map: windowMap, color: tint[i] }),
     );
+    facades.push(mesh.material);
     mesh.userData.exterior = true;
     root.add(mesh);
   });
@@ -793,6 +809,10 @@ export function buildExterior(k: ExteriorKit, windows: WindowSpec[]) {
       c.fillRect(0, 0, width, height);
       c.fillStyle = "rgba(147,151,160," + w.cloud * 0.65 + ")";
       c.fillRect(0, 0, width, height);
+      facades.forEach((mat, i) => {
+        mat.color.set(tint[i]).multiplyScalar(0.89 + light.day * 0.48);
+        mat.fog = true;
+      });
       skyMap.needsUpdate = true;
       sky.material.fog = false;
       for (const r of rainSheets) {

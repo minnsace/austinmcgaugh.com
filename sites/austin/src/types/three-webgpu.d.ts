@@ -56,6 +56,7 @@ declare module "three/webgpu" {
   export const PlaneGeometry: any;
   export type PointLight = any;
   export const PointLight: any;
+  export const SpotLight: any;
   export const RepeatWrapping: number;
   export type Raycaster = any;
   export const Raycaster: any;

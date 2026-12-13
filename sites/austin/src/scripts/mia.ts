@@ -462,7 +462,12 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           : 0;
     head.position.set(
       0.039 * settle + 0.008 * sway,
-      0.088 + lift * 1.47 + 0.004 * breath - 0.068 * drape - 0.1 * bow,
+      0.088 +
+        (awake ? 0.027 : 0) * settle +
+        lift * 1.47 +
+        0.004 * breath -
+        0.068 * drape -
+        0.1 * bow,
       0.137 + 0.071 * up + 0.144 * drape + 0.08 * side,
     );
     ruff.position
@@ -505,7 +510,9 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       ears[i].rotation.z =
         (i ? 1 : -1) * 0.36 * Math.sin(11 * pulse) * Math.exp(-pulse * 3);
       const eye = eyes[i];
-      eye.scale.y += ((awake ? lid : 0) - eye.scale.y) * Math.min(1, dt * 9);
+      eye.scale.y +=
+        ((awake ? lid * (look || travel ? 1 : 0.81) : 0) - eye.scale.y) *
+        Math.min(1, dt * 9);
       eye.visible = eye.scale.y > 0.045;
     }
     // Stepping keys from video 2, 1.5–3.5 s. Long support, short paw recovery.
@@ -530,9 +537,9 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           : 0;
       const ankle = new Vector3(
         x * (0.72 + 0.24 * up) + 0.022 * side,
-        0.021 + raise + pawAction + (hop ? 0.05 : 0),
+        0.017 + raise + pawAction + (hop ? 0.05 : 0),
         z +
-          0.032 * settle +
+          0.043 * settle +
           reach +
           (rear ? -0.022 : 0.047) * up +
           0.13 * drape * (rear ? 0 : 1) +
@@ -638,7 +645,39 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       destination,
     }),
     restore: (s: any) => {
-      if (!s || !Object.hasOwn(spots,s.place) || !Array.isArray(s.position) || !Array.isArray(s.steps) || !Array.isArray(s.needs) || !s.destination?.at || !s.destination?.approach || !Number.isFinite(s.time)) return;
+      const xyz = (p: any) =>
+        Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+      if (
+        !s ||
+        !Object.hasOwn(spots, s.place) ||
+        !xyz(s.position) ||
+        !xyz(s.destination?.at) ||
+        !xyz(s.destination?.approach) ||
+        !Array.isArray(s.steps) ||
+        !s.steps.every(
+          (r: any) =>
+            xyz(r?.a) &&
+            xyz(r.b) &&
+            Number.isFinite(r.duration) &&
+            r.duration > 0,
+        ) ||
+        !Array.isArray(s.needs) ||
+        s.needs.length !== 5 ||
+        !s.needs.every(Number.isFinite) ||
+        ![
+          s.destination.yaw,
+          s.time,
+          s.age,
+          s.until,
+          s.restDebt,
+          s.fall,
+          s.walk,
+          s.phase,
+          s.standing,
+          s.yaw,
+        ].every(Number.isFinite)
+      )
+        return;
       ({
         time,
         act,

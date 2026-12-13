@@ -62,12 +62,20 @@ export async function loadModels(
   const result: LoadedModels = { sets: {}, textureBytes: 0, triangles: 0 };
   const seen = new Set<unknown>();
 
-  const shrink = async (texture: any) => {
+  const shrink = async (texture: any, slot: string) => {
+    // The packed roughness/metallic fields are low-frequency. Keep fine
+    // color plates at full resolution on desktop.
+    const ratio =
+      slot === "roughnessMap" || slot === "metalnessMap"
+        ? scale * 0.5
+        : slot === "normalMap"
+          ? scale * 0.5625
+          : scale;
     const image = texture.image as
       { width: number; height: number } | undefined;
-    if (!image || scale === 1) return;
-    const w = Math.max(64, Math.round(image.width * scale));
-    const h = Math.max(64, Math.round(image.height * scale));
+    if (!image || ratio === 1) return;
+    const w = Math.max(64, Math.round(image.width * ratio));
+    const h = Math.max(64, Math.round(image.height * ratio));
     texture.image = await createImageBitmap(image as ImageBitmapSource, {
       resizeWidth: w,
       resizeHeight: h,
@@ -133,7 +141,7 @@ export async function loadModels(
             seen.add(texture);
             texture.anisotropy = anisotropy;
             jobs.push(
-              shrink(texture).then(() => {
+              shrink(texture, slot).then(() => {
                 const img = texture.image as { width: number; height: number };
                 result.textureBytes += (img.width * img.height * 4 * 4) / 3;
               }),
