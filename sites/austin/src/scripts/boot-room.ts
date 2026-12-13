@@ -87,7 +87,7 @@ export function bootRoom() {
         .then(() => (screen.orientation as any).lock?.("landscape"))
         .catch(() => {});
     }
-    progress.textContent = "Opening the apartment…";
+    progress.textContent = "Opening my cyber space…";
     host.hidden = false;
     host.style.visibility = "hidden";
     try {
@@ -121,7 +121,7 @@ export function bootRoom() {
       console.error(e);
       host.hidden = true;
       progress.textContent =
-        "The room couldn’t load. The building directory is open below.";
+        "My cyber space couldn’t load. The building directory is open below.";
       starting = false;
       failed = true;
       enter.disabled = false;

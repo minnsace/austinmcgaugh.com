@@ -87,8 +87,8 @@ add(
   "fridge",
   "kitchen",
   "about",
-  "Fridge · about Austin",
-  "Austin McGaugh",
+  "Fridge · about Austin Hunter McGaugh",
+  brand.name,
   brand.tagline +
     " On my fridge you’ll find a grocery list, coffee and a reminder about Mia’s vet visit.",
   [email, studio],
@@ -253,7 +253,7 @@ add(
   "about",
   "Clock · Kansas City",
   "Kansas City",
-  "The apartment follows Kansas City time. Weather data can occasionally be wrong or unavailable.",
+  "My cyber space follows Kansas City time. Weather data can occasionally be wrong or unavailable.",
 );
 add(
   "door",

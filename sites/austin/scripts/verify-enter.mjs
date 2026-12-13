@@ -130,7 +130,7 @@ try {
         .locator("article a.into")
         .evaluateAll((links) => links.map((a) => a.hash.slice(1)));
       for (const id of ids) {
-        await p.locator('article a[href="/#' + id + '"]').click();
+        await p.locator('article a[href="/?space=2#' + id + '"]').click();
         await p.waitForSelector(".room-live canvas", { timeout: 60000 });
         await p.waitForSelector("#title");
         const title = await p.locator("#title").innerText();
@@ -138,8 +138,8 @@ try {
           await p.locator("#item-" + id + " h2").textContent(),
           title,
         );
-        assert.equal(p.url(), base + "/#" + id);
-        console.log("PASS /" + slug + "/ → /#" + id + " → " + title);
+        assert.equal(p.url(), base + "/?space=2#" + id);
+        console.log("PASS /" + slug + "/ → /?space=2#" + id + " → " + title);
         visited++;
         await p.goto(base + "/" + slug + "/");
       }

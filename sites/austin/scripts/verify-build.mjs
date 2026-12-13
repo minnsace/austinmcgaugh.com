@@ -121,7 +121,9 @@ for (const page of htmlFiles) {
   const ld = JSON.parse(
     doc.querySelector('[type="application/ld+json"]').textContent,
   );
-  check(ld.mainEntity?.name === "Austin McGaugh", "Person schema " + page);
+  check(ld.mainEntity?.name === "Austin Hunter McGaugh", "Person schema " + page);
+  check(doc.title.includes("Austin Hunter McGaugh") && doc.querySelector('[property="og:title"]')?.getAttribute("content")===doc.title && doc.querySelector('[name="twitter:title"]')?.getAttribute("content")===doc.title,"Display name "+page);
+  check(!/Austin McGaugh|Kansas City apartment|Visit in the apartment/i.test(read(page)),"Stale identity "+page);
   if (page !== "404.html") {
     check(
       sitemap.includes("<loc>" + pageUrl(page) + "</loc>"),

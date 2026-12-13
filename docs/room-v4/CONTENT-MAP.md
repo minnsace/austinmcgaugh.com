@@ -30,7 +30,9 @@ Sources refer to 68388fa in sites/austin/src. The last column is a literal witne
 | owner brief · shared city clock | clock | Living | about | Kansas City |
 | about and workshop · résumé summary | desk | Living | work | Résumé |
 | room-apartment.ts · grocery note | fridge | Kitchen | about | coffee |
-| entry and controls | door | Living | about | apartment |
+| entry and controls | door | Living | about | cyber space |
+
+Round 2 display overrides from the owner apply to all rows. Austin Hunter McGaugh is the full public name. The place is his cyber space. Kansas City supplies time and weather. The source URL and social handles are unchanged.
 
 ## Findings before teardown
 

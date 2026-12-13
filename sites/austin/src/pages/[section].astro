@@ -14,13 +14,13 @@ const content=await Promise.all((section==="games"?projects:section==="work"?pos
 ---
 <Door title={sections[section]} description={entries[0].body}>
 <main class="page">
-<header><a href="/">← Austin McGaugh</a><Directory/></header>
-<h1>{sections[section]}</h1>
+<header><a href="/">← Austin Hunter McGaugh</a><Directory/></header>
+<h1>{sections[section]}{(section==="contact"||section==="about")&&" Austin Hunter McGaugh"}</h1>
 {entries.map(e=><article id={e.id}>
  <small>{e.label}</small>
  <h2>{e.title}</h2><p>{e.body}</p>{e.more&&<p>{e.more}</p>}
  <Links links={e.links}/>
- <a class="into" href={"/#"+e.id}>Visit in the apartment →</a>
+ <a class="into" href={"/?space=2#"+e.id}>Visit my cyber space →</a>
 </article>)}
 {content.map(({p,Content})=><article class="prose" id={p.collection==="journal"?"journal":p.id}>
  <small>{p.collection==="journal"?"Journal · "+p.data.tags.join(" · "):p.data.platform+" · "+p.data.status} {p.data.date?.toISOString().slice(0,10)}</small>
