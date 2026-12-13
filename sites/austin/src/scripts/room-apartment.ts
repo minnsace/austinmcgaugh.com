@@ -10,7 +10,7 @@ import {
   RepeatWrapping,
 } from "three/webgpu";
 import { DOOR_HEIGHT, DOORWAYS, ROOMS, WALL_HEIGHT } from "./room-navigation";
-import { plaster, tile, stone, rope } from "./room-surfaces";
+import { BRICK_SPAN, plaster, tile, stone, rope } from "./room-surfaces";
 
 /**
  * The v3 rooms around the v2 living room: kitchen, hall, bedroom, bathroom,
@@ -78,6 +78,7 @@ export interface Kit {
   glowMap: any;
   rugMap: any;
   masonry: any;
+  walnutMap: any;
   woodMap: any;
   /** v4 modeled sets that loaded (room-models.ts); a missing set keeps its v3 build. */
   models: Partial<Record<string, Group>>;
@@ -126,7 +127,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.woodMap.wrapS = k.woodMap.wrapT = RepeatWrapping;
   const plasterMap = k.canvasTexture(plaster, S, S);
   plasterMap.wrapS = plasterMap.wrapT = RepeatWrapping;
-  const tileMap = k.canvasTexture(tile, S, S);
+  const tileMap = k.canvasTexture(tile, 1536, 1056);
   tileMap.wrapS = tileMap.wrapT = RepeatWrapping;
   const tileRough = k.canvasTexture(
     (c, w, h) => {
@@ -134,13 +135,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
       const px = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
       // Grout lines (dark) are rough, glazed faces are glossy.
       for (let i = 0; i < px.data.length; i += 4) {
-        const v = px.data[i] < 120 ? 235 : 95 + ((px.data[i + 1] * 13) % 45);
+        const v = px.data[i] < 182 ? 235 : 92 + (px.data[i + 1] - 207);
         px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
       }
       c.putImageData(px, 0, 0);
     },
-    S,
-    S,
+    1536,
+    1056,
   );
   tileRough.colorSpace = "";
   tileRough.wrapS = tileRough.wrapT = RepeatWrapping;
@@ -164,8 +165,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
 
   const kitchenPlaster = k.std(0xc4aca1, { map: plasterMap, roughness: 0.94 });
   const hallPlaster = k.std(0xb8b1ac, { map: plasterMap, roughness: 0.95 });
-  const bedPlaster = k.std(0xa0a1bb, { map: plasterMap, roughness: 0.96 });
-  const tileWall = k.std(0x9aaead, {
+  const bedPlaster = k.std(0xb8ada9, { map: plasterMap, roughness: 0.96 });
+  const tileWall = k.std(0xb6c7c3, {
     map: tileMap,
     bumpMap: tileMap,
     bumpScale: 0.003,
@@ -174,7 +175,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     metalness: 0.05,
   });
   const floorTileMap = tileMap.clone();
-  floorTileMap.repeat.set(3.9 / 1.6, 2.28 / 1.6);
+  floorTileMap.repeat.set(3.9 / 4.8, 2.28 / 3.3);
   floorTileMap.needsUpdate = true;
   k.disposables.push(floorTileMap);
   const floorTileRough = tileRough.clone();
@@ -192,11 +193,11 @@ export function buildApartment(k: Kit): ApartmentHandle {
     roughness: 1,
   });
   const cabinet = k.std(0x1c1f24, { roughness: 0.62 });
-  const darkWood = k.std(0x4a3322, { map: k.woodMap, roughness: 0.72 });
+  const darkWood = k.std(0x805d44, { map: k.walnutMap, roughness: 0.72 });
   const steel = k.std(0x9aa0a6, { metalness: 0.78, roughness: 0.34 });
   const blackGlass = k.std(0x07090c, { metalness: 0.3, roughness: 0.12 });
   const ceramic = k.std(0xd9d6cf, { roughness: 0.32 });
-  const ceiling = k.std(0x4c4648);
+  const ceiling = k.std(0x625b59, { map: plasterMap, roughness: 0.94 });
 
   /** Box with per-face materials and UVs scaled so brick/plaster/wood tile at world scale. */
   const wall = (
@@ -208,18 +209,23 @@ export function buildApartment(k: Kit): ApartmentHandle {
     y1: number,
     faces: Mat[],
   ) => {
-    // Bathroom tile repeats every 1.2 m; brick, plaster and wood at room scale.
-    const tiled = faces.includes(tileWall);
-    const tileW = tiled ? 1.2 : 5.4,
-      tileH = tiled ? 1.2 : 3.3;
     const w = x1 - x0,
       d = z1 - z0,
       h = y1 - y0;
     const geometry = new BoxGeometry(w, h, d);
-    const uv = geometry.attributes.uv;
-    const span = Math.max(w, d);
-    for (let i = 0; i < uv.count; i++)
-      uv.setXY(i, (uv.getX(i) * span) / tileW, (uv.getY(i) * h + y0) / tileH);
+    const { uv, position, normal } = geometry.attributes;
+    // Project the actual wall, including the lintels. A doorway must never
+    // restart a course. Keep different scales on opposite partition faces.
+    for (let i = 0; i < uv.count; i++) {
+      const mat = faces[Math.floor(i / 4)];
+      const span =
+        mat === k.brickMat ? BRICK_SPAN : mat === tileWall ? 4.8 : 2.3;
+      const x = position.getX(i) + (x0 + x1) / 2,
+        z = position.getZ(i) + (z0 + z1) / 2;
+      const u = normal.getX(i) ? z : x;
+      const v = normal.getY(i) ? z : position.getY(i) + (y0 + y1) / 2;
+      uv.setXY(i, (u + 3.5) / span, v / WALL_HEIGHT);
+    }
     k.disposables.push(geometry);
     const mesh = new Mesh(geometry, faces);
     mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -394,6 +400,33 @@ export function buildApartment(k: Kit): ApartmentHandle {
   skirt(bedroom.maxX - 0.02, bedroom.maxX, -3.1, 2.4);
   skirt(bedroom.minX, bedroom.minX + 0.02, -2.5, 2.4);
 
+  // Narrow shadow reveals at the wall/ceiling junctions.
+  for (const r of [kitchen, hall, bedroom, ROOMS.bathroom]) {
+    const cx = (r.minX + r.maxX) / 2,
+      cz = (r.minZ + r.maxZ) / 2;
+    for (const sign of [-1, 1]) {
+      k.box(
+        root,
+        r.maxX - r.minX,
+        0.048,
+        0.034,
+        k.metal,
+        cx,
+        WALL_HEIGHT - 0.023,
+        cz + sign * ((r.maxZ - r.minZ) / 2 - 0.016),
+      );
+      k.box(
+        root,
+        0.035,
+        0.046,
+        r.maxZ - r.minZ - 0.068,
+        k.metal,
+        cx + sign * ((r.maxX - r.minX) / 2 - 0.016),
+        WALL_HEIGHT - 0.022,
+        cz,
+      );
+    }
+  }
   // Door frames: black steel jambs make every open frame read as a doorway.
   for (const d of DOORWAYS) {
     const cx = (d.minX + d.maxX) / 2,
@@ -936,7 +969,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     3.36,
   );
   sconceWash.rotation.y = -Math.PI / 2;
-  decal(root, 7.2, 0.012, 3.36, 1.6, 1.4, 0xffa95a, 0.12);
+  decal(root, 7.2, 0.016, 3.36, 1.6, 1.4, 0xffa95a, 0.12);
   decal(root, 3.4, 0.012, 3.36, 1.4, 1.4, 0xffa95a, 0.06);
 
   // ---- Bedroom: lamplight only ----------------------------------------------
@@ -1043,8 +1076,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   if (k.models.wardrobe) {
     k.models.wardrobe.position.z -= 0.7;
     root.add(k.models.wardrobe);
-  }
-  else {
+  } else {
     const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
     k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.8);
     k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -2.505);
@@ -1378,7 +1410,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     [8.33, 5.8, 2.1, 0.5],
     [6.15, 6.06, 1.0, 0.4],
   ] as const)
-    decal(root, x, 0.014, z, w, h, 0x000000, 0.55, false);
+    decal(root, x, 0.017, z, w, h, 0x000000, 0.55, false);
 
   // Ambient occlusion along every wall base: a dark gradient up the wall and
   // across the floor edge, skipped where a doorway opens the wall.

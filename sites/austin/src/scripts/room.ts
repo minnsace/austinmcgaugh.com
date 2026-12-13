@@ -8,6 +8,8 @@ import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
+  RepeatWrapping,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -32,7 +34,15 @@ import {
   WebGPURenderer,
 } from "three/webgpu";
 import { color, mix, normalView, positionViewDirection } from "three/tsl";
-import { brick, timber, hide, carpet, neon } from "./room-surfaces";
+import {
+  BRICK_SPAN,
+  masonryField,
+  walnut,
+  timber,
+  hide,
+  carpet,
+  neon,
+} from "./room-surfaces";
 import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
 import { buildApartment } from "./room-apartment";
 import { buildExterior } from "./room-exterior";
@@ -307,7 +317,7 @@ async function initialize(
   // occlusion of the baked desk, cables, keyboard, mug and peripherals.
   const task = new SpotLight(0xffc082, 1.23, 1.46, 1.13, 0.6, 2);
   task.position.set(-1.43, 1.11, -2.01);
-  task.target.position.set(-1.25, 0.773, -1.91);
+  task.target.position.set(-1.394, 0.811, -1.852);
   task.castShadow = true;
   task.shadow.mapSize.setScalar(options.tier === "high" ? 768 : 384);
   task.shadow.camera.near = 0.025;
@@ -322,11 +332,10 @@ async function initialize(
   light(0x79afe9, 0.48, 1.42, -0.88, 1.19, -2.288);
   light(0xffbc72, 8.8, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
   light(0xffdcb9, 2.32, 2.94, -1.043, 2.001, 3.912);
-  light(0x9ec5ff, 4.28, 3.8, -1.95, 2.0, 2.43).userData.glazing = true;
+  light(0xc4dcff, 5.1, 3.8, -1.49, 1.98, 2.27).userData.glazing = true;
   light(0x9ec5ff, 4.35, 3.85, -2.31, 1.86, -0.79).userData.glazing = true;
   for (const [x, y, z] of [
     [-0.7, 2.67, 1.7],
-    [0.15, 2.42, 2.45],
     [1, 2.79, 0.5],
   ])
     light(0xffce9c, 3.97, 4.36, x, y, z);
@@ -449,7 +458,15 @@ async function initialize(
   ) => {
     const el = document.createElement("canvas");
     const cap =
-      options.tier === "high" ? 1024 : options.tier === "quest" ? 384 : 512;
+      options.tier === "high"
+        ? w > 1024
+          ? 2048
+          : 1024
+        : options.tier === "quest"
+          ? 384
+          : w > 1024
+            ? 1024
+            : 512;
     const scale = Math.min(1, cap / Math.max(w, h));
     el.width = Math.round(w * scale);
     el.height = Math.round(h * scale);
@@ -466,35 +483,27 @@ async function initialize(
     return texture;
   };
 
-  const masonry = canvasTexture(brick, 1024, 1024);
+  const { brick, height: brickDepth } = masonryField();
+  const masonry = canvasTexture(brick, 2048, 1024);
+  const relief = canvasTexture(brickDepth, 2048, 1024);
+  relief.colorSpace = "";
+  const walnutMap = canvasTexture(walnut, 2048, 768);
+  for (const map of [relief, walnutMap, masonry])
+    map.wrapS = map.wrapT = RepeatWrapping;
+  const panelMat = std(0xc08e67, {
+    map: walnutMap,
+    bumpMap: walnutMap,
+    bumpScale: 0.004,
+    roughness: 0.47,
+  });
   const woodMap = canvasTexture(timber, 1024, 1024);
   const leatherMap = canvasTexture(hide, 512, 512);
   const rugMap = canvasTexture(carpet, 768, 1024);
-  const brickRoughness = canvasTexture(
-    (ctx, w, h) => {
-      brick(ctx, w, h);
-      const pixels = ctx.getImageData(
-        0,
-        0,
-        ctx.canvas.width,
-        ctx.canvas.height,
-      );
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const roughness = 205 + Math.round(pixels.data[i] * 0.23);
-        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = roughness;
-      }
-      ctx.putImageData(pixels, 0, 0);
-    },
-    1024,
-    1024,
-  );
-  brickRoughness.colorSpace = "";
-  // A step deeper than v2 toward the references' mood.
-  const brickMat = std(0xf0ddd1, {
+  const brickMat = std(0xf8ede5, {
     map: masonry,
-    bumpMap: masonry,
-    bumpScale: 0.019,
-    roughnessMap: brickRoughness,
+    bumpMap: relief,
+    bumpScale: 0.012,
+    roughnessMap: relief,
     roughness: 1,
   });
   // Floor roughness varies with the grain: worn boards shine, seams don't.
@@ -532,11 +541,21 @@ async function initialize(
   scene.add(roomGroup);
   const floor = plane(roomGroup, 5.4, 6.6, woodMat, 0, 0, 0.9);
   floor.rotation.x = -Math.PI / 2;
-  plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, -2.4);
+  function projectWall(o: Mesh, side: number, span = BRICK_SPAN) {
+    const { position, uv } = o.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) {
+      const u =
+        (o.position.x === 0 ? o.position.x : o.position.z) +
+        position.getX(i) * side;
+      uv.setXY(i, (u + 3.5) / span, (o.position.y + position.getY(i)) / 3.3);
+    }
+  }
+  projectWall(plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, -2.4), 1);
   // The east wall is built by room-apartment.ts, with the kitchen and hall
   // doorways cut through it.
   const frontWall = plane(roomGroup, 5.4, 3.3, brickMat, 0, 1.65, 4.2);
   frontWall.rotation.y = Math.PI;
+  projectWall(frontWall, -1);
   // Window wall: brick only around the glazing opening (z -2.1…3.7,
   // y 0.51…3.17), so the real exterior shows through the glass.
   for (const [w, h, y, z] of [
@@ -545,10 +564,19 @@ async function initialize(
     [0.3, 2.66, 1.84, -2.25],
     [0.5, 2.66, 1.84, 3.95],
   ]) {
-    const strip = plane(roomGroup, w, h, brickMat, -2.7, y, z);
+    const strip = plane(
+      roomGroup,
+      w,
+      h,
+      y < 0.51 ? panelMat : brickMat,
+      -2.7,
+      y,
+      z,
+    );
+    projectWall(strip, -1, y < 0.51 ? 6.6 : BRICK_SPAN);
     strip.rotation.y = Math.PI / 2;
   }
-  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x42414b), 0, 3.3, 0.9);
+  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x504b50), 0, 3.3, 0.9);
   ceiling.rotation.x = Math.PI / 2;
   for (const z of [-2.25, 0, 2.25, 4.05])
     box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
@@ -591,11 +619,37 @@ async function initialize(
   for (const y of [0.5, 1.65, 3.18])
     box(windowGroup, 0.08, 0.055, 5.9, frameMat, -2.62, y, 0.8);
   for (const z of [-2.13, -0.66, 0.8, 2.26, 3.73])
-    box(windowGroup, 0.08, 2.75, 0.055, frameMat, -2.62, 1.84, z);
-  box(windowGroup, 0.23, 0.09, 5.95, woodMat, -2.57, 0.48, 0.8);
+    box(windowGroup, 0.084, 2.75, 0.055, frameMat, -2.62, 1.84, z);
+  box(windowGroup, 0.23, 0.09, 5.95, panelMat, -2.57, 0.48, 0.8);
   register(windowGroup, HOTSPOTS.window);
 
+  for (const z of [-2.38, 4.18])
+    box(roomGroup, 5.39, 0.063, 0.046, metal, 0, 3.268, z);
+  for (const x of [-2.68, 2.68])
+    box(roomGroup, 0.044, 0.057, 6.508, metal, x, 3.27, 0.9);
   const models = await modelsReady;
+  // Generate grain in metres on the bevelled solid wood
+  // pieces. The articulated props and baked upholstery keep their own UVs.
+  models.sets.finishes?.updateMatrixWorld(true);
+  models.sets.finishes?.traverse((o: any) => {
+    if (!o.isMesh || !["oiled", "oak"].includes(o.material.name)) return;
+    const { position, normal } = o.geometry.attributes;
+    const uv = new BufferAttribute(new Float32Array(position.count * 2), 2);
+    const p = new Vector3(),
+      n = new Vector3();
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      n.fromBufferAttribute(normal, i).transformDirection(o.matrixWorld);
+      const u = Math.abs(n.x) > 0.6 ? p.z : p.x;
+      uv.setXY(i, u / 4.6, (Math.abs(n.y) > 0.6 ? p.z : p.y) / 2.31);
+    }
+    o.geometry.setAttribute("uv", uv);
+    Object.assign(o.material, {
+      map: walnutMap,
+      bumpMap: walnutMap,
+      bumpScale: 0.003,
+    });
+  });
   textureBytes += models.textureBytes;
   /** Move a loaded set's meshes named `prefix…` into `group` (world transform kept). */
   const adoptModel = (set: ModelSet, group: Group, prefix: string) => {
@@ -1117,7 +1171,7 @@ async function initialize(
         blending: AdditiveBlending,
       }),
       x,
-      0.012,
+      0.016,
       z,
     );
     p.rotation.x = -Math.PI / 2;
@@ -1552,6 +1606,7 @@ async function initialize(
     glowMap,
     rugMap,
     masonry,
+    walnutMap,
     woodMap,
     models: models.sets,
   });
@@ -1820,7 +1875,7 @@ async function initialize(
       0.26,
       (m) => {
         m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-        m.position.set((bw.x0 + bw.x1) / 2, 0.014, bw.z + 0.02 + 1.1);
+        m.position.set((bw.x0 + bw.x1) / 2, 0.016, bw.z + 0.02 + 1.1);
       },
     );
   }
@@ -2042,35 +2097,57 @@ async function initialize(
   // Pointer capture only keeps drag events on a target. Pointer lock
   // provides unbounded relative deltas and must start in a user gesture.
   const locked = () => document.pointerLockElement === canvas;
-  const unlock = () => { if (locked()) document.exitPointerLock(); };
+  const unlock = () => {
+    if (locked()) document.exitPointerLock();
+  };
   const requestLook = () => {
     if (blocked() || locked() || !canvas.requestPointerLock) return;
     canvas.focus({ preventScroll: true });
     try {
       const request = canvas.requestPointerLock();
-      request?.catch(() => { host.dataset.look = "drag"; });
-    } catch { host.dataset.look = "drag"; }
+      request?.catch(() => {
+        host.dataset.look = "drag";
+      });
+    } catch {
+      host.dataset.look = "drag";
+    }
   };
-  document.addEventListener("pointerlockchange", () => {
-    stop();
-    pointer = false;
-    keyboard = true;
-    if (locked()) {
-      if (blocked()) return unlock();
+  document.addEventListener(
+    "pointerlockchange",
+    () => {
+      stop();
+      pointer = false;
+      keyboard = true;
+      if (locked()) {
+        if (blocked()) return unlock();
+        cancelGlide();
+        host.dataset.look = "locked";
+      } else host.dataset.look = "free";
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "pointerlockerror",
+    () => {
+      if (!locked()) host.dataset.look = "drag";
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!locked() || blocked()) return;
+      if (!e.movementX && !e.movementY) return;
       cancelGlide();
-      host.dataset.look = "locked";
-    } else host.dataset.look = "free";
-  }, {signal});
-  document.addEventListener("pointerlockerror", () => {
-    if(!locked()) host.dataset.look="drag";
-  }, {signal});
-  document.addEventListener("mousemove", e => {
-    if (!locked() || blocked()) return;
-    if(!e.movementX && !e.movementY)return;
-    cancelGlide();
-    current.yaw -= e.movementX * .0025;
-    current.pitch = clamp(current.pitch - e.movementY * .0025, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
-  }, {signal});
+      current.yaw -= e.movementX * 0.0025;
+      current.pitch = clamp(
+        current.pitch - e.movementY * 0.0025,
+        -LOOK_PITCH_LIMIT,
+        LOOK_PITCH_LIMIT,
+      );
+    },
+    { signal },
+  );
   cleanup.push(unlock);
   function close() {
     if (panel.open) panel.close();
@@ -2111,7 +2188,8 @@ async function initialize(
       get("begin").onclick = (e) => {
         close();
         teleport(roomStance("living"));
-        if (e.detail && (e as PointerEvent).pointerType === 'mouse') requestLook();
+        if (e.detail && (e as PointerEvent).pointerType === "mouse")
+          requestLook();
         save();
       };
     panelExtras();
@@ -2301,9 +2379,9 @@ async function initialize(
   window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || blocked()) return;
-    if(locked()){
-      const id = hit(host.clientWidth/2,host.clientHeight/2);
-      if(id) open(id);
+    if (locked()) {
+      const id = hit(host.clientWidth / 2, host.clientHeight / 2);
+      if (id) open(id);
       return;
     }
     drag = true;
@@ -2314,7 +2392,7 @@ async function initialize(
     clientY = downY = e.clientY;
   };
   canvas.onpointermove = (e) => {
-    if(locked())return;
+    if (locked()) return;
     keyboard = false;
     pointer = true;
     if (drag) {
@@ -2338,7 +2416,7 @@ async function initialize(
       open(id);
       return;
     }
-    if(e.pointerType === "mouse" && canvas.requestPointerLock) {
+    if (e.pointerType === "mouse" && typeof canvas.requestPointerLock === "function") {
       requestLook();
       return;
     }
@@ -2421,7 +2499,13 @@ async function initialize(
           : "";
       for (const m of markers)
         m.pin.classList.toggle("hot", m.item.id === target);
-      canvas.style.cursor = drag ? "grabbing" : id ? "pointer" : locked() ? "none" : "grab";
+      canvas.style.cursor = drag
+        ? "grabbing"
+        : id
+          ? "pointer"
+          : locked()
+            ? "none"
+            : "grab";
       prompt.hidden = !target;
       if (target)
         prompt.textContent =

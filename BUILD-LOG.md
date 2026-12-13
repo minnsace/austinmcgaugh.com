@@ -20,3 +20,4 @@
 - 2026-12-12 19:42:26 -06:00 · Round 2 QA · check, test, build and route verifier passed. 22/22 destinations, 40/45 lighting grades, 563574 triangles and 9037484 bytes. See docs/room-v4/round2/REVIEW.md. No push or deploy.
 - 2026-12-12 21:26:34 -06:00 · Round 3 · Reviewed all 11 annotations. Clean fast-forward to remote main 20d330b via verified FETCH_HEAD, including the PR 14 browser gate.
 - 2026-12-12 21:31:57 -06:00 · aa8a3e9 · Lock the canvas on mouse entry and ground walking at 1.61 metres
+- 2026-12-12 21:37:50 -06:00 · d516429 · Rebuild fixtures, give the bedroom more floor and align the seating group
