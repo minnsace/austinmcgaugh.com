@@ -177,3 +177,4 @@ See rebuild/mia for the three pre-export Cycles angles. The sleep pose is the bi
 The final head uses a second 512² fur projection to shade the remeshed chin, whisker pads and brow. This raises the original one-map allowance by one 512² texture.
 
 Finish carpentry and smalls · 24,856 triangles · 749,132 raw bytes · 191,036 optimized bytes. Case lettering and poster prints share artwork.
+Round 2 · Mia · 78,140 triangles · 3,182,376 raw bytes · 848,036 shipped bytes. The head and its pivots scale by 0.848. Two 512² coat maps and a 128² radial iris. The torso now has a narrower waist and a maximum hindquarter width of 192 mm. The feet are continuous, furrowed surfaces.
