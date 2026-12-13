@@ -26,6 +26,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Install browser for checks
+        run: npx playwright-core install --with-deps chrome
       - name: Test and build
         run: npm test
       - name: Typecheck

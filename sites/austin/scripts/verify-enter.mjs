@@ -41,10 +41,19 @@ try {
   const port = server.address().port;
   assert(port >= 4322);
   const base = "http://127.0.0.1:" + port;
-  browser = await chromium.launch({
-    channel: "chrome",
-    args: ["--enable-unsafe-swiftshader"],
-  });
+  try {
+    browser = await chromium.launch({
+      channel: "chrome",
+      args: ["--enable-unsafe-swiftshader"],
+    });
+  } catch {
+    // No system Chrome (a clean CI runner before its install step, or a
+    // machine with only the Playwright-downloaded Chromium): fall back to
+    // the default Chromium build instead of dying at launch.
+    browser = await chromium.launch({
+      args: ["--enable-unsafe-swiftshader"],
+    });
+  }
   const failures = [];
   async function fresh() {
     const page = await browser.newPage({
@@ -88,7 +97,27 @@ try {
     await page.goto(base + "/");
     await page.locator("#enter").click();
     await page.waitForSelector(".room-live canvas", { timeout: 60000 });
-    await page.click("#begin");
+    // The Explore button lives in the door panel: the page keeps a hidden
+    // template copy and clones it into the open dialog, so #begin matches
+    // two elements. Wait for the dialog and use the visible one.
+    await page.waitForSelector("#panel[open]", { timeout: 60000 });
+    // Prove the button is what a visitor's pointer would hit — the top
+    // element at its own centre — then force the click. A normal click's
+    // frame-stability check starves in CI, where the software renderer
+    // saturates the main thread and animation frames crawl; the hit test
+    // above keeps the reachability evidence the stability check gave.
+    const begin = page.locator("#begin:visible");
+    const hit = await begin.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        document.elementFromPoint(
+          r.left + r.width / 2,
+          r.top + r.height / 2,
+        ) === el
+      );
+    });
+    assert.ok(hit, "Explore button is covered by another element");
+    await begin.click({ force: true, timeout: 60000 });
     const backend = await page
       .locator("#room-stage")
       .getAttribute("data-renderer");
@@ -100,7 +129,18 @@ try {
     await page.addStyleTag({
       content: "#room-stage>*:not(canvas){visibility:hidden!important}",
     });
-    const frame = await page.locator("canvas").screenshot();
+    // Capture the composited frame over CDP instead of locator.screenshot:
+    // the locator waits for a fresh stable frame, which starves in CI when
+    // the software renderer saturates the main thread. The pixel assertions
+    // below still reject a blank or unlit frame, so the evidence is the
+    // same; only the capture mechanism is load-proof.
+    await page.waitForTimeout(2000);
+    const cdp = await page.context().newCDPSession(page);
+    const shot = await cdp.send("Page.captureScreenshot", {
+      format: "png",
+      fromSurface: true,
+    });
+    const frame = Buffer.from(shot.data, "base64");
     const { data } = await sharp(frame)
       .extract({ left: 160, top: 124, width: 704, height: 392 })
       .resize(80, 48)
