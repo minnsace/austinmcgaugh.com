@@ -1,10 +1,12 @@
+import {isPhone} from "@digital-forge/ui";
+import {mobileTier} from "@digital-forge/runtime";
 import {byId} from "../lib/directory";
 const el=(id:string)=>document.getElementById(id)!;
 export function bootRoom(){
  const landing=el("landing"),host=el("room-stage"),enter=el("enter") as HTMLButtonElement,rotate=el("rotate"),pocket=el("pocket"),progress=el("progress");
  const pref=matchMedia("(prefers-reduced-motion: reduce)");
  const portrait=matchMedia("(orientation: portrait)");
- const phone=()=>matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height,innerWidth,innerHeight)<600 && Math.min(screen.width,screen.height)<600;
+ const phone=()=>isPhone(matchMedia("(pointer:coarse)").matches,screen.width,screen.height);
  let opt=false,shown=false,starting=false,ready=false,timer=0,returning=false;
  const record=(key:string)=>{
     try{const k="door.count."+key;localStorage.setItem(k,String((Number(localStorage.getItem(k))||0)+1))}catch{}
@@ -36,7 +38,7 @@ export function bootRoom(){
    host.hidden=false;host.style.visibility="hidden";
    try{
      const {startRoom}=await import("./room");
-     const handle=await startRoom(host,{canvas:el("room-canvas") as HTMLCanvasElement,tier:phone()||matchMedia("(pointer:coarse)").matches?"standard":"high",reducedMotion:pref.matches});
+     const handle=await startRoom(host,{canvas:el("room-canvas") as HTMLCanvasElement,tier:mobileTier(matchMedia("(pointer:coarse)").matches,phone()),reducedMotion:pref.matches});
      window.addEventListener("pagehide",e=>{if(!e.persisted)handle.dispose()});
      ready=true;host.classList.add("room-live");host.style.visibility="";refresh();
      if(!host.querySelector("dialog[open]"))el("room-canvas").focus();

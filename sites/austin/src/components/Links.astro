@@ -1,12 +1,12 @@
 ---
+import {destination} from "@digital-forge/ui";
 import type {Link} from "../lib/directory";
 const {links}=Astro.props as {links:Link[]};
 const icon=(name:string)=>({GitHub:"◉",X:"𝕏",LinkedIn:"in",YouTube:"▶",Instagram:"◎","itch.io":"▦",Minnsace:"M",TikTok:"♪",Facebook:"f",Bluesky:"🦋"} as Record<string,string>)[name.split(" · ")[0]];
 ---
 <div class="destinations">
 {links.map(([label,url])=>{
- const mail=url.startsWith("mailto:");
- const domain=new URL(url,Astro.url).hostname.replace(/^www\./,"");
+ const {mail,domain}=destination(url);
  return <a href={url} rel="noopener noreferrer" target="_blank">
  {icon(label)&&<b aria-hidden="true">{icon(label)}</b>}
  <span>{mail?"Email "+label:label==="Steam"?"Open on Steam":"Open "+label} ↗ (new tab)

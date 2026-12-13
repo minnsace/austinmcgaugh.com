@@ -30,7 +30,7 @@ def coat(mat):
     for y in range(512):
         for x in range(512):
             streak[x]=.78*streak[x]+rng.uniform(-.058,.058)
-            v=.395+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
+            v=.363+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
             i=4*(y*512+x)
             a[i:i+4]=[v*.94,v*.985,v*1.06,1]
     tex.pixels.foreach_set(a)
@@ -74,14 +74,17 @@ def build():
     shadow=flat('earvelvet','#493c47',.95)
     dark=flat('kohl','#211e27',.78)
     nose=flat('slate','#3c3138',.5)
-    iris=flat('chartreuse','#b7c75d',.27,emit='#879040',emit_strength=.32)
+    iris=flat('chartreuse','#9fa95c',.27,emit='#879040',emit_strength=.32)
     pupil=flat('pupil','#090c11',.18)
     glint=flat('catchlight','#fcfff2',.17,emit='#fcfff2',emit_strength=.97)
     white=flat('guardhair','#adacaa',.85)
     def o(p,a,m=fur,n=28,r=0): return oval(col,'form',p,a,m,n,r)
     def line(ps,r,m): return tube(col,'line',ps,r,mat=m,segs=8,radii=[1]*(len(ps)-1)+[.22])
-    body=fuse([o((0,.096,-.02),(.116,.093,.168)),o((-.015,.101,-.09),(.116,.1,.118)),o((.022,.092,.064),(.10,.09,.094)),o((.043,.105,.094),(.081,.08,.078))],'Torso',.0042)
-    hx,hy,hz=.051,.098,.119
+    body=fuse([o((0,.096,-.02),(.116,.093,.168)),o((-.015,.101,-.09),(.116,.1,.118)),o((.022,.092,.064),(.10,.09,.094)),o((.034,.096,.094),(.087,.077,.08))],'Torso',.0042)
+    neck=o((.026,.101,.086),(.076,.068,.082),fur,32)
+    neck.name='Ruff'
+    skin(neck)
+    hx,hy,hz=.039,.098,.122
     def P(x,y,z):return (hx+x,hy+y,hz+z)
     face=[o(P(0,0,0),(.071,.065,.066)),o(P(0,-.016,.02),(.064,.047,.054)),o(P(0,.003,.052),(.019,.031,.022))]
     for s in [-1,1]: face.append(o(P(s*.039,-.013,.019),(.037,.039,.037)))
@@ -96,7 +99,7 @@ def build():
         outer=[(.012,.043,.036),(.034,.058,.019),(.061,.10,.012),(.066,.102,.01),(.07,.088,.007),(.072,.042,.002),(.064,.021,.032)]
         outer=[P(s*x,y,z) for x,y,z in outer]
         centre=Vector(P(.054*s,.051,-.006))
-        verts=outer+[tuple(Vector(v).lerp(centre,.22)) for v in outer]+[centre,P(.05*s,.046,-.031)]
+        verts=outer+[tuple(Vector(v).lerp(centre,.22)) for v in outer]+[centre,P(.05*s,.046,-.024)]
         faces=[(i,(i+1)%7,7+(i+1)%7,7+i) for i in range(7)]+[(7+i,7+(i+1)%7,14) for i in range(7)]+[((i+1)%7,i,15) for i in range(7)]
         me=bpy.data.meshes.new('pinna')
         me.from_pydata([T(*v) for v in verts],[],faces)
@@ -108,7 +111,7 @@ def build():
         lib.subsurf(ear,2)
         # Closed lids stay in the face. Eye groups open around the lid.
         fs.append(line([P(.012*s,.001,.065),P(.028*s,0,.064),P(.046*s,.009,.055)],.00165,dark))
-        eyes=[o(P(.029*s,.005,.056),(.017,.010,.007),dark,32,-s*.19),o(P(.029*s,.005,.057),(.014,.008,.007),iris,32,-s*.19),o(P(.029*s,.005,.063),(.006,.008,.0018),pupil),o(P(.026*s,.008,.065),(.0022,.0022,.001),glint,12)]
+        eyes=[o(P(.029*s,.005,.056),(.017,.010,.007),dark,32,-s*.19),o(P(.029*s,.005,.058),(.015,.009,.007),iris,32,-s*.19),o(P(.029*s,.005,.0651),(.0058,.008,.0019),pupil),o(P(.026*s,.008,.0672),(.0016,.0016,.001),glint,12)]
         join(eyes,'EyeL' if s<0 else 'EyeR')
     fs.append(o(P(0,-.018,.079),(.010,.005,.005),nose))
     for s in [-1,1]:
@@ -119,6 +122,7 @@ def build():
             x=.07*s; z=-.111 if back else .078
             key=('Hind' if back else 'Fore')+('L' if s<0 else 'R')
             limb=o((x,.076,z),(.048 if back else .034,.066,.061 if back else .035),down)
+            limb.data.materials[0]=fur; skin(limb)
             limb.name=key+'Upper'
             o((x,.042,z+.016),(.024,.048,.024),down).name=key+'Lower'
             toes=[o((x,.021,z+.054),(.028,.019,.039),down)]

@@ -14,14 +14,7 @@ export default defineConfig({
   integrations: [
     mdx(),
     sitemap({
-      filter: (page) =>
-        !/\.(png|xml|svg|jpg|jpeg|webp|avif|ico)$/.test(page) &&
-        !/\/(404|work|writing|knowledge|contact)(\/|\.html)?$/.test(page) &&
-        !page.includes("/writing/") &&
-        !page.includes("/knowledge/") &&
-        !page.includes("/m/") &&
-        !page.includes("/home3d") &&
-        !page.includes("/projects/lethecary/"),
+      filter: page=> !/\.(?:ico|png|xml|svg|pdf)$|\/404\.html$/.test(page),
       serialize(item) {
         return { ...item, lastmod: item.lastmod ?? new Date().toISOString() };
       },
@@ -36,13 +29,23 @@ export default defineConfig({
       },
     },
   ],
-  redirects: {
-    "/work/": "/projects/",
-    "/writing/": "/journal/",
-    "/knowledge/": "/journal/",
-    "/knowledge/rss.xml": "/journal/rss.xml",
-    "/writing/rss.xml": "/journal/rss.xml",
-    "/projects/lethecary/": "/projects/the-lethecary/",
+  markdown:{
+    rehypePlugins:[function outbound(){
+      return (tree)=>{
+        function visit(node){
+          if(node.tagName==="a"){
+            const url=node.properties?.href;
+            if(url?.startsWith("/journal/"))node.properties.href="/work/#journal";
+            if(url?.startsWith("https://")){
+              node.properties.rel=["noopener","noreferrer"];node.properties.target="_blank";
+              node.children.push({type:"text",value:" ↗ (new tab)"});
+            }
+          }
+          node.children?.forEach(visit);
+        }
+        visit(tree)
+      }
+    }]
   },
   build: {
     format: "directory",

@@ -1447,6 +1447,8 @@ export async function startRoom(
   }
   batchShell(scene,disposables);
   const mia=resident(apartment.mia,models.sets.lounge,host);
+  const contactShadow=plane(scene,.51,.64,basic({map:glowMap,color:0x000000,transparent:true,opacity:.74,depthWrite:false}),0,.016,0);
+  contactShadow.rotation.x=-Math.PI/2;
   // ---- Stage 2: exterior, rain, and water on the glass ----
   const streakCount = (high: number, standard: number, quest: number) =>
     options.tier === "high" ? high : options.tier === "quest" ? quest : standard;
@@ -1959,6 +1961,9 @@ export async function startRoom(
     camera.updateMatrixWorld();
     mia.update(dt,camera.position,climate.update(now),thermal);
     if(panel.open&&now-lastPick>1000){panelExtras();lastPick=now}
+    contactShadow.position.copy(apartment.mia.position);
+    contactShadow.position.y+=.013;
+    contactShadow.visible=!mia.airborne();
     cues(now);
     apartment.update(now);
     exterior.update(dt);

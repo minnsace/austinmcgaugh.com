@@ -170,8 +170,9 @@ Replace set 6 with an articulated short-haired blue-gray loaf, 0.38 m curled len
 
 | Resident assets | Triangles | Raw bytes | Meshopt bytes |
 | --- | ---: | ---: | ---: |
-| Mia, 512² coat | 95,292 | 3,066,004 | 879,468 |
+| Mia, 512² coat | 95,936 | 3,097,136 | 897,172 |
 | Lounge and striped toy | 3,668 | 135,520 | 36,208 |
 
 See rebuild/mia for the three pre-export Cycles angles. The sleep pose is the bind pose. The runtime poses the individual mesh nodes around local pivots.
 Finish carpentry and smalls · 24,856 triangles · 749,132 raw bytes · 191,036 optimized bytes. Case lettering and poster prints share artwork.
+

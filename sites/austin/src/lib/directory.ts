@@ -35,7 +35,7 @@ add("poster-daily-verse","living","games","Daily Verse · poster","Daily Verse",
 add("window","living","work","Window · writing","At the window","The city stays awake while I write in the journal.",[["FreeSnakeGame","https://freesnakegame.com/"]]);
 add("chair","living","about","Reading chair","The reading chair","Most mornings start here before I head to the desk.");
 add("bible","living","about","Bible · mornings","My Bible","The day starts with morning prayer. Then comes code.");
-add("cross","living","about","Cross · faith","The cross","The center of the room, and of everything else in it.");
+add("cross","living","about","Cross · faith","The cross","The cross is the center of the room, and of everything else in it.");
 add("clock","living","about","Clock · Kansas City","Kansas City","The apartment follows Kansas City time. Weather data can occasionally be wrong or unavailable.");
 add("door","living","about","Front door · controls","Welcome in","Select a lit dot or press E to open an object. Drag to look around, or use the arrow keys. Walk with W A S D. Open the index with M or Tab.",[],"On a phone, move with the left thumb and drag with the right. Tap a clear spot on the floor to walk there. Escape closes a panel.");
 export const directory=entries;
