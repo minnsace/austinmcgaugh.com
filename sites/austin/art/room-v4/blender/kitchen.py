@@ -315,27 +315,20 @@ def build():
     hl = flat("hood_light", "#fff3dc", rough=0.6, emit="#ffe1b8", emit_strength=3.0)
     for dz in (-0.2, 0.2):
         hooks.append(cyl(col, "hood_light", 0.03, 0.03, 0.004, (6.02, 1.868, -0.45 + dz), segs=24, bevel=0, mat=hl))
-    # Open oak shelf with brackets, jars and two leaning plates.
+    # Open oak shelf with brackets, four sealed glass canisters.
     E.append(rbox(col, "shelf", 0.24, 0.03, 0.90, (6.18, 1.62, -1.45), bevel=0.003, mat=oak_z))
     for z in (-1.8, -1.1):
         E.append(rbox(col, "shelf_bracket", 0.18, 0.012, 0.02, (6.21, 1.596, z), bevel=0.002, mat=black))
         E.append(rbox(col, "shelf_bracket", 0.012, 0.12, 0.02, (6.294, 1.545, z), bevel=0.002, mat=black))
     jar_glass = flat("jar_glass", "#c9dad8", rough=0.05, alpha=0.22, double_sided=False)
-    for (i, z), fill in zip(enumerate((-1.78, -1.62, -1.46)), (pasta, beans, grains)):
-        h = 0.14 + i * 0.03
+    for (i, z), fill in zip(enumerate((-1.768, -1.57, -1.372, -1.174)), (pasta, beans, grains, pasta)):
+        h = (.15,.19,.225,.165)[i]
         hooks.append(cyl(col, "jar_glass", 0.045, 0.045, h, (6.18, 1.635 + h / 2, z), segs=32, bevel=0.003,
                          mat=jar_glass))
-        fh = h * (0.55 + 0.15 * i)
+        fh = h * ((.55,.72,.81,.65)[i])
         E.append(cyl(col, "jar_fill", 0.041, 0.041, fh, (6.18, 1.637 + fh / 2, z), segs=24, bevel=0.004, mat=fill))
         E.append(cyl(col, "jar_lid", 0.047, 0.047, 0.022, (6.18, 1.635 + h + 0.011, z), segs=32, bevel=0.003,
                      mat=oak))
-    for z in (-1.22, -1.15):
-        pl = lathe(col, "plate", [(0.0, 0.0), (0.08, 0.0), (0.1, 0.008), (0.13, 0.018), (0.128, 0.022),
-                                  (0.098, 0.012), (0.078, 0.006), (0.0, 0.006)], (6.235, 1.765, z), segs=48,
-                   mat=ceramic, levels=0, caps=False)
-        pl.rotation_euler = (math.pi / 2 - 0.12, 0, math.pi / 2)
-        pl.location = lib.T(6.235, 1.765, z)
-        E.append(pl)
     # Dish towel over the oven bar.
     bar_col = cyl(col, "tw_bar_proxy", 0.012, 0.012, 0.5, (5.645, 0.72, -0.45), segs=16, bevel=0, axis="Z")
     door_col = rbox(col, "tw_door_proxy", 0.04, 0.8, 0.6, (5.69, 0.42, -0.45), bevel=0)

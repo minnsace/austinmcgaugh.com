@@ -45,7 +45,7 @@ def build():
     chair, bible, main = [], [], []
 
     # ------------------------------------------------------- armchair (local, facing +z)
-    cx, cz, yaw = -2.0, -1.3, 0.6
+    cx, cz, yaw = -2.0, -.863, 1.065
     def L(x, y, z):
         return (cx + x, y, cz + z)
     for (x, z) in ((-0.28, -0.24), (0.28, -0.24), (-0.28, 0.24), (0.28, 0.24)):
@@ -74,17 +74,17 @@ def build():
     lib.rotate_about(chair, cx, cz, yaw)
 
     # ------------------------------------------------------- side table and cup
-    tx, tz = -2.32, -0.5
-    main.append(cyl(col, "st_top", 0.27, 0.27, 0.035, (tx, 0.56, tz), segs=56, bevel=0.006, mat=walnut_x))
+    tx, tz = -2.32, -.032
+    main.append(cyl(col, "st_top", .234, .234, 0.035, (tx, 0.56, tz), segs=56, bevel=0.006, mat=walnut_x))
     main.append(lathe(col, "st_column", [(0.0, 0.0), (0.04, 0.0), (0.03, 0.06), (0.026, 0.3), (0.032, 0.48),
                                          (0.05, 0.54), (0.0, 0.54)], (tx, 0.0, tz), segs=24, mat=walnut, levels=0))
     main.append(cyl(col, "st_foot", 0.16, 0.18, 0.025, (tx, 0.0125, tz), segs=48, bevel=0.006, mat=walnut_x))
     main.append(lathe(col, "st_cup", [(0.0, 0.0), (0.03, 0.0), (0.035, 0.065), (0.031, 0.067), (0.027, 0.006),
-                                      (0.0, 0.006)], (-2.1, 0.578, -0.64), segs=28, mat=cup, levels=1, caps=False))
-    main.append(cyl(col, "st_tea", 0.03, 0.03, 0.002, (-2.1, 0.628, -0.64), segs=24, bevel=0, mat=coffee))
+                                      (0.0, 0.006)], (-2.16, 0.578, -.118), segs=28, mat=cup, levels=1, caps=False))
+    main.append(cyl(col, "st_tea", 0.03, 0.03, 0.002, (-2.16, 0.628, -.118), segs=24, bevel=0, mat=coffee))
 
     # ------------------------------------------------------- the Bible (local, then turned 0.4)
-    bx, by, bz, byaw = -2.34, 0.578, -0.46, 0.4
+    bx, by, bz, byaw = -2.363, 0.578, -.018, 0.4
     def B(x, y, z):
         return (bx + x, by + y, bz + z)
     for y in (0.002, 0.043):

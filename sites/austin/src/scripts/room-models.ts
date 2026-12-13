@@ -109,9 +109,7 @@ export async function loadModels(
               "EyeR",
               "EarL",
               "EarR",
-              ...["ForeL", "ForeR", "HindL", "HindR"].flatMap((l) =>
-                ["Upper", "Lower", "Paw"].map((p) => l + p),
-              ),
+              ...["ForeL", "ForeR", "HindL", "HindR"].map((l) => l + "Skin"),
             ]) {
               if (!asset.scene.getObjectByName(part))
                 throw Error("Incompatible Mia model, missing " + part);

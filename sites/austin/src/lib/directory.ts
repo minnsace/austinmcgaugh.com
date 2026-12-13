@@ -261,7 +261,7 @@ add(
   "about",
   "Front door · controls",
   "Welcome in",
-  "Click Explore to lock the mouse. Look around and walk with W A S D. Click or press E to interact. Esc frees the mouse. Click an empty spot to lock again. M or Tab opens the index. On touch, drag to look and tap to move.",
+  "Click Explore to lock the mouse. Look around and walk with W A S D. Click or press E to interact. Esc frees the mouse. Click anywhere in the room to lock again. Alt-click opens an object directly. M or Tab opens the index. On touch, drag to look and tap to move.",
   [],
   "On a phone, move with the left thumb and drag with the right. Tap a clear spot on the floor to walk there. Escape closes a panel.",
 );

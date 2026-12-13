@@ -29,7 +29,8 @@ def build():
     group('Note',[box((.21,.164,.006),(3.27,1.07,-1.683),bone),rod((3.27,1.137,-1.671),.017,.016,brass,'Z')])
     # Separate shelf walk beside the walnut unit, clear of its books.
     group('Steps',[box((.48,.055,.45),(-2.31,h,2.27),wood,.012) for h in [.84,1.52]]+
-          [box((.397,.03,.05),(-2.307,h,z),brass) for h in [.798,1.478] for z in [2.11,2.43]])
+          [box((.427,.02,.417),(-2.31,h,2.27),cord,.009) for h in [.8775,1.5575]]+
+          [box((.526,.03,.05),(-2.415,h,z),brass) for h in [.798,1.478] for z in [2.11,2.43]])
     # Suspension rails, hand-thrown cups and a stack of side plates.
     parts=[rod((4.96,1.56,-2.302),.015,1.23,brass,'X')]
     for x in [4.4,5.52]:parts.append(rod((x,1.56,-2.347),.021,.09,steel,'Z'))
@@ -209,9 +210,6 @@ def build():
         thin((.012,2.34,.012),(x,1.17,4.089),brass)
     thin((1.382,.079,.094),(.55,2.415,4.141),wood,.006)
     thin((1.305,.014,.013),(.55,2.399,4.09),brass)
-    for x,w in [(-1.415,2.55),(1.966,1.45)]:
-        thin((w,.127,.04),(x,.064,4.177),wood)
-        thin((w,.016,.051),(x,.13,4.175),oak)
     thin((1.208,.012,.683),(.55,.006,3.737),coal)
     for i in range(29):
         thin((1.139,.009,.018),(.55,.013,3.434+i*.0216),stone if i in (2,3,25,26) else cord)
@@ -249,5 +247,66 @@ def build():
     strap([V(.101*math.cos(a*.15708),.2-.019*math.sin(a*.15708),-.076-.109*math.sin(a*.15708)) for a in range(21)],(0,.006))
     strap([V(0,.234+.074*math.sin(a*.15708)-.052*a/20,-.003-.18*a/20) for a in range(21)],(.006,0))
     lib.rotate_about(list(set(c.objects)-start),-1.522,-1.779,.235)
+    # Double dresser on tapered legs. Three pairs of recessed drawer fronts.
+    x,z=8.96,2.106
+    for a in [-.805,.805]:
+        for b in [-.18,.18]:
+            disk((x+a,.069,z+b),.037,.138,wood,'Y',.022)
+            disk((x+a,.016,z+b),.027,.032,brass)
+    thin((1.79,.655,.44),(x,.454,z),coal)
+    for side in [-1,1]:
+        thin((.027,.669,.468),(x+.902*side,.453,z),wood)
+        for i in range(3):
+            h=.241+i*.214
+            dx=x+.447*side
+            box((.883,.205,.03),(dx,h,1.877),wood,.007)
+            thin((.84,.165,.008),(dx,h,1.861),oak)
+            for u in [-.092,.092]:
+                disk((dx+u,h+.023,1.844),.009,.03,brass,'Z')
+            disk((dx,h+.023,1.831),.008,.211,brass,'X')
+    box((1.856,.045,.494),(x,.808,z),wood,.011)
+    # Glazed urn lamp, brass foot and warm linen shade.
+    x=9.55
+    rod((x,.847,z),.093,.029,brass)
+    rod((x,.93,z),.104,.143,stone,'Y',.064)
+    rod((x,1.044,z),.038,.086,stone,'Y',.104)
+    rod((x,1.134,z),.018,.117,brass)
+    rod((x,1.287,z),.128,.215,bone,'Y',.174)
+    disk((x,1.18,z),.173,.009,light)
+    disk((x,1.395,z),.129,.009,brass)
+    for i,m in enumerate((stone,cord,bone)):
+        thin((.31-.018*i,.036,.22),(8.325,.849+.036*i,z),m)
+        thin((.24,.022,.217),(8.326,.849+.036*i,z-.004),bone)
+    disk((8.742,.85,z),.114,.039,brass)
+    disk((8.742,.871,z),.103,.006,coal)
+    # Framed diptych, the same sun over two different horizons.
+    for i,x in enumerate((8.46,9.25)):
+        thin((.691,.915,.046),(x,1.811,2.352),wood)
+        thin((.645,.87,.01),(x,1.811,2.327),bone)
+        thin((.514,.728,.009),(x,1.811,2.319),[stone,cord][i])
+        disk((x+(.055 if i else -.063),1.898+.088*i,2.311),.13,.006,[oak,bone][i],'Z')
+        for j in range(9):
+            thin((.51,.018,.004),(x,1.48+.031*j,2.31),[coal,wood][i])
+    # Low reading bench. Leave a gap at the east end to reach the planter.
+    x,z=8.36,-2.832
+    for y in [.087,.386]:
+        box((1.81,.041,.448),(x,y,z),wood,.008)
+    for a in [-.864,-.291,.291,.864]:
+        thin((.035,.375,.417),(x+a,.189,z),wood)
+    for a in [-.575,.575]:
+        box((.487,.202,.374),(x+a,.209,z),cord,.015)
+        for i in range(7):
+            thin((.474,.009,.01),(x+a,.13+i*.026,z+.188),oak)
+        box((.104,.028,.012),(x+a,.259,z+.194),coal,.006)
+    for i in range(11):
+        h=.16+.07*math.sin(i*2)**2
+        thin((.039,h,.207),(x-.223+.044*i,.107+h/2,z+.072),[coal,stone,bone,wood][i%4])
+        thin((.039,.009,.004),(x-.223+.044*i,.151,z+.176),brass)
+    for a in [-.441,.441]:
+        box((.873,.098,.415),(x+a,.453,z),bone,.042)
+    for a in [-.77,.77]:
+        rod((x+a,.579,z),.081,.365,stone,'Z')
+        disk((x+a,.579,z+.184),.063,.008,cord,'Z')
+        disk((x+a,.579,z+.19),.013,.009,brass,'Z')
     group("Architecture",[ob for ob in list(c.objects) if ob.name not in {"GameRack","LetheFrame","Thermostat","Note"}])
     return c

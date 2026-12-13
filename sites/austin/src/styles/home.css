@@ -445,13 +445,31 @@ input {
   height: 42px;
   border-radius: 50%;
 }
+#mouse-look {
+  display: none;
+}
+@media (pointer: fine) {
+  #room-stage.room-live:is([data-look="free"], [data-look="drag"]):not(
+      :has(dialog[open])
+    )
+    #mouse-look:enabled {
+    position: absolute;
+    display: block;
+    bottom: var(--b);
+    left: var(--l);
+    padding: 0.55rem 0.8rem;
+    font-size: 0.84rem;
+    background: var(--glass);
+    color: var(--warm);
+  }
+}
 #room-stage[data-look="locked"]::after {
   content: "";
   pointer-events: none;
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%,-50%);
+  transform: translate(-50%, -50%);
   width: 4px;
   height: 4px;
   border-radius: 50%;

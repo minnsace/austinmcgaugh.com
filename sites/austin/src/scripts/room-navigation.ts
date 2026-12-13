@@ -53,8 +53,8 @@ export const FURNITURE: FloorRect[] = [
   // Living room (v2 set, Mia's rug spot replaced by the cat tree)
   { minX: -1.85, maxX: 0.36, minZ: -2.4, maxZ: -1.62 }, // desk / PC
   { minX: -0.66, maxX: -0.06, minZ: -1.54, maxZ: -0.94 }, // desk chair (v4), turned out from the desk
-  { minX: -2.52, maxX: -1.48, minZ: -1.82, maxZ: -0.8 }, // chair
-  { minX: -2.6, maxX: -2.04, minZ: -0.78, maxZ: -0.22 }, // Bible table
+  { minX: -2.52, maxX: -1.48, minZ: -1.39, maxZ: -0.337 }, // chair
+  { minX: -2.56, maxX: -2.08, minZ: -0.27, maxZ: 0.203 }, // Bible table
   { minX: 1.65, maxX: 2.65, minZ: -0.35, maxZ: 2.05 }, // sofa
   { minX: 0.23, maxX: 1.21, minZ: 0.335, maxZ: 1.365 }, // coffee table
   { minX: -2.65, maxX: -2.2, minZ: 0.85, maxZ: 1.88 }, // bookshelf
@@ -62,6 +62,8 @@ export const FURNITURE: FloorRect[] = [
   { minX: -2.66, maxX: -1.98, minZ: 2.95, maxZ: 3.63 }, // Mia's cat tree
   { minX: 2.2, maxX: 2.62, minZ: 2.18, maxZ: 2.6 }, // dumbbells (moved off the hall doorway)
   { minX: 1.5, maxX: 1.9, minZ: 2.15, maxZ: 2.55 }, // floor lamp
+  { minX: -2.515, maxX: -2.125, minZ: 2.533, maxZ: 2.923 }, // food
+  { minX: 1.415, maxX: 1.805, minZ: 3.693, maxZ: 4.083 }, // water
   // Kitchen
   { minX: 2.82, maxX: 3.62, minZ: -2.4, maxZ: -1.66 }, // fridge
   { minX: 3.62, maxX: 6.3, minZ: -2.4, maxZ: -1.76 }, // north counter run (sink)
@@ -74,6 +76,8 @@ export const FURNITURE: FloorRect[] = [
   { minX: 9.83, maxX: 10.35, minZ: 0.27, maxZ: 0.73 }, // south nightstand + lamp
   { minX: 6.42, maxX: 7.32, minZ: -3.1, maxZ: -2.5 }, // wardrobe (north wall)
   { minX: 9.89, maxX: 10.35, minZ: -3.1, maxZ: -2.64 }, // plant
+  { minX: 8.03, maxX: 9.89, minZ: 1.82, maxZ: 2.36 }, // dresser
+  { minX: 7.45, maxX: 9.27, minZ: -3.06, maxZ: -2.608 }, // window seat
   // Bathroom
   { minX: 7.35, maxX: 9.3, minZ: 5.8, maxZ: 6.6 }, // tub + screen
   { minX: 5.7, maxX: 6.6, minZ: 6.08, maxZ: 6.6 }, // vanity

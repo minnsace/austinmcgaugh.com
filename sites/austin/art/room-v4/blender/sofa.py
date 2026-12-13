@@ -4,9 +4,9 @@ Three-seat leather sofa 2.30 (z) x 0.95 (x) x 0.82 (y), centre (2.16, 0.85),
 seat height 0.45. Worn cognac leather, walnut legs, a teal wool pillow and a
 folded oat throw over the north arm.
 """
-import lib
+import math, lib
 from lib import T, rbox, cyl, material
-from soft import cushion, pillow, drape
+from soft import cushion, pillow
 
 
 def build():
@@ -39,19 +39,31 @@ def build():
         # Back cushions lean back about 12 degrees.
         parts.append(cushion(col, f"backc{i}", 0.19, 0.40, seat_len - 0.02, (x1 - 0.31, 0.74, zc),
                              crown=0.03, bulge=0.015, cuts=6, levels=1, wrinkle=0.003, mat=leather,
-                             rot=(0.0, 0.0, -0.21), seed=21 + i))
+                             rot=(0.0, 0.0, -0.16), seed=21 + i))
     # Legs: tapered walnut.
     for x in (x0 + 0.08, x1 - 0.08):
         for z in (z0 + 0.08, z1 - 0.08):
             parts.append(cyl(col, "leg", 0.016, 0.022, 0.12, (x, 0.06, z), segs=16, mat=walnut))
-    # Teal wool pillow, leaning into the south arm and the back cushion.
-    parts.append(pillow(col, "pillow", 0.44, 0.44, 0.15, (x1 - 0.40, 0.78, z1 - 0.40),
-                        rot=(0.0, 0.3, 1.22), mat=wool, seed=31))
-    # Oat wool throw, cloth-simulated over the north arm.
-    arm_n = next(p for p in parts if p.name.startswith("arm"))
-    colliders = [arm_n] + [p for p in parts if p.name.startswith(("seat0", "base", "backc0", "back"))]
-    parts.append(drape(col, "throw", 0.62, 1.15, (x0 + 0.45, 0.86, z0 + 0.22), colliders, frames=60,
-                       thickness=0.012, mat=throw, mass=0.3, bend=0.35))
+    # The pillow face is local XY. Turn its thickness towards the seat,
+    # then lean the crown onto the back, keeping its edge inside the arm.
+    from mathutils import Matrix
+    pad = pillow(col, "pillow", .394, .382, .155, (2.126,.716,1.575), mat=wool, seed=31)
+    pad.rotation_euler=(Matrix.Rotation(.245,3,'Y') @ Matrix.Rotation(math.pi/2,3,'Z') @
+                        Matrix.Rotation(math.pi/2-.084,3,'X')).to_euler()
+    parts.append(pad)
+    # Three folds on the north seat. Rounded spines join alternating edges.
+    edge = material("selvedge","fabric","#674731","#79583b",rough=(.83,.96),bump=.18)
+    for i in range(3):
+        h=.551+i*.029
+        parts.append(cushion(col,"fold",.386-.006*i,.032,.455-.006*i,
+            (1.982+i*.004,h,.18+i*.005),crown=.004,bulge=.004,cuts=6,levels=1,
+            wrinkle=.002,mat=throw,seed=47+i))
+        if i<2:
+            parts.append(cyl(col,"turn",.029,.029,.373,(1.984,h+.014,.392 if not i else -.029),
+                             segs=20,bevel=.009,mat=throw,axis="X"))
+    for z in [.321,.340]:
+        parts.append(lib.tube(col,"hem",[(1.807,.623,z),(1.88,.628,z),(1.99,.629,z),
+                            (2.12,.627,z),(2.17,.621,z)],.003,edge,segs=6))
     return col, parts
 
 
