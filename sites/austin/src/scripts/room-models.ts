@@ -62,11 +62,20 @@ export async function loadModels(
   const result: LoadedModels = { sets: {}, textureBytes: 0, triangles: 0 };
   const seen = new Set<unknown>();
 
-  const shrink = async (texture: any) => {
-    const image = texture.image as { width: number; height: number } | undefined;
-    if (!image || scale === 1) return;
-    const w = Math.max(64, Math.round(image.width * scale));
-    const h = Math.max(64, Math.round(image.height * scale));
+  const shrink = async (texture: any, slot: string) => {
+    // The packed roughness/metallic fields are low-frequency. Keep fine
+    // color plates at full resolution on desktop.
+    const ratio =
+      slot === "roughnessMap" || slot === "metalnessMap"
+        ? scale * 0.5
+        : slot === "normalMap"
+          ? scale * 0.5625
+          : scale;
+    const image = texture.image as
+      { width: number; height: number } | undefined;
+    if (!image || ratio === 1) return;
+    const w = Math.max(64, Math.round(image.width * ratio));
+    const h = Math.max(64, Math.round(image.height * ratio));
     texture.image = await createImageBitmap(image as ImageBitmapSource, {
       resizeWidth: w,
       resizeHeight: h,
@@ -80,13 +89,46 @@ export async function loadModels(
   await Promise.all(
     names.map(async (name) => {
       try {
-        const gltf = await loader.loadAsync(`/models/room/${name}.glb`);
+        // Model files are also available at their old stable paths on Pages.
+        // Include a build fingerprint so an older rig cannot be paired with new code.
+        const url =
+          "/models/room/" +
+          name +
+          ".glb?v=" +
+          import.meta.env.PUBLIC_ROOM_ASSETS;
+        async function fetchSet(path: string) {
+          const asset = await loader.loadAsync(path);
+          if (name === "mia")
+            for (const part of [
+              "Head",
+              "Torso",
+              "Ruff",
+              "Tip",
+              "Tail",
+              "EyeL",
+              "EyeR",
+              "EarL",
+              "EarR",
+              ...["ForeL", "ForeR", "HindL", "HindR"].flatMap((l) =>
+                ["Upper", "Lower", "Paw"].map((p) => l + p),
+              ),
+            ]) {
+              if (!asset.scene.getObjectByName(part))
+                throw Error("Incompatible Mia model, missing " + part);
+            }
+          return asset;
+        }
+        const gltf = await fetchSet(url).catch((e) => {
+          console.warn("Retrying model " + name, e);
+          return fetchSet(url + "&retry=" + Date.now());
+        });
         const jobs: Promise<void>[] = [];
         gltf.scene.traverse((child: any) => {
           if (!child.isMesh) return;
           const index = child.geometry.index;
           result.triangles +=
-            (index ? index.count : child.geometry.attributes.position.count) / 3;
+            (index ? index.count : child.geometry.attributes.position.count) /
+            3;
           const material = child.material;
           if (tier === "quest" && material.normalMap) {
             material.normalMap.dispose();
@@ -99,7 +141,7 @@ export async function loadModels(
             seen.add(texture);
             texture.anisotropy = anisotropy;
             jobs.push(
-              shrink(texture).then(() => {
+              shrink(texture, slot).then(() => {
                 const img = texture.image as { width: number; height: number };
                 result.textureBytes += (img.width * img.height * 4 * 4) / 3;
               }),

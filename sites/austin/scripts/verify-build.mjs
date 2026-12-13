@@ -84,6 +84,25 @@ for (const leftover of leftovers) {
 
 check(existsSync(dist), "dist/ was not built");
 const files = existsSync(dist) ? walk(dist) : [];
+const retired = [
+  "you're in the plaza",
+  "the apartment is gone",
+  "boot-forge",
+  "forge-plaza",
+];
+for (const file of files) {
+  const text = readFileSync(file)
+    .toString("latin1")
+    .toLowerCase()
+    .replaceAll("â\x80\x99", "'");
+  for (const token of retired)
+    check(!text.includes(token), "Retired scene text in " + file);
+}
+console.log(
+  "Searched all " +
+    files.length +
+    " shipped files for legacy scene strings and module names",
+);
 const htmlFiles = files
   .filter((file) => file.endsWith(".html"))
   .map((file) => relative(dist, file).replaceAll("\\", "/"));
@@ -102,7 +121,9 @@ for (const page of htmlFiles) {
   const ld = JSON.parse(
     doc.querySelector('[type="application/ld+json"]').textContent,
   );
-  check(ld.mainEntity?.name === "Austin McGaugh", "Person schema " + page);
+  check(ld.mainEntity?.name === "Austin Hunter McGaugh", "Person schema " + page);
+  check(doc.title.includes("Austin Hunter McGaugh") && doc.querySelector('[property="og:title"]')?.getAttribute("content")===doc.title && doc.querySelector('[name="twitter:title"]')?.getAttribute("content")===doc.title,"Display name "+page);
+  check(!/Austin McGaugh|Kansas City apartment|Visit in the apartment/i.test(read(page)),"Stale identity "+page);
   if (page !== "404.html") {
     check(
       sitemap.includes("<loc>" + pageUrl(page) + "</loc>"),

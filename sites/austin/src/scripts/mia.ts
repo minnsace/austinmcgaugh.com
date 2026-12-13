@@ -157,20 +157,20 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     eyes: any[] = [];
   for (const s of [-1, 1]) {
     const id = s < 0 ? "L" : "R";
-    ears.push(joint("Ear" + id, 0.05 * s + 0.039, 0.141, 0.122, head));
-    eyes.push(joint("Eye" + id, 0.029 * s + 0.039, 0.103, 0.179, head));
+    ears.push(joint("Ear" + id, 0.0424 * s + 0.039, 0.1345, 0.122, head));
+    eyes.push(joint("Eye" + id, 0.02459 * s + 0.039, 0.10224, 0.1703, head));
     for (const rear of [false, true]) {
       const k = (rear ? "Hind" : "Fore") + id,
         z = rear ? -0.111 : 0.078,
-        x = 0.07 * s;
+        x = 0.052 * s;
       legs.push({
         rear,
         s,
         x,
         z,
         upper: joint(k + "Upper", x, 0.076, z),
-        lower: joint(k + "Lower", x, 0.042, z + 0.016),
-        paw: joint(k + "Paw", x, 0.021, z + 0.054),
+        lower: joint(k + "Lower", x, 0.048, z + 0.021),
+        paw: joint(k + "Paw", x, 0.021, z + 0.039),
       });
     }
   }
@@ -448,7 +448,7 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     body.scale.set(
       1 + 0.016 * breath - 0.075 * up,
       1 + 0.031 * breath,
-      1 + 0.15 * up + 0.2 * side,
+      1 + 0.115 * up + 0.2 * side,
     );
     body.rotation.z = 0.05 * sway + 0.47 * side;
     const look = time < attention || act === "greet",
@@ -462,8 +462,13 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
           : 0;
     head.position.set(
       0.039 * settle + 0.008 * sway,
-      0.096 + lift * 1.42 + 0.004 * breath - 0.068 * drape - 0.1 * bow,
-      0.122 + 0.076 * up + 0.144 * drape + 0.08 * side,
+      0.088 +
+        (awake ? 0.027 : 0) * settle +
+        lift * 1.47 +
+        0.004 * breath -
+        0.068 * drape -
+        0.1 * bow,
+      0.137 + 0.071 * up + 0.144 * drape + 0.08 * side,
     );
     ruff.position
       .copy(head.position)
@@ -494,7 +499,7 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
         head.rotation.x) *
       dt *
       5;
-    head.rotation.z = 0.14 * settle + 0.49 * side;
+    head.rotation.z = 0.076 * settle + 0.49 * side;
     const lid = smooth(Math.abs(time - blink - 0.62) / 0.56);
     for (let i = 0; i < 2; i++) {
       const pulse = (time + 1.37 * i + 3.6) % 7.4;
@@ -505,7 +510,9 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       ears[i].rotation.z =
         (i ? 1 : -1) * 0.36 * Math.sin(11 * pulse) * Math.exp(-pulse * 3);
       const eye = eyes[i];
-      eye.scale.y += ((awake ? lid : 0) - eye.scale.y) * Math.min(1, dt * 9);
+      eye.scale.y +=
+        ((awake ? lid * (look || travel ? 1 : 0.81) : 0) - eye.scale.y) *
+        Math.min(1, dt * 9);
       eye.visible = eye.scale.y > 0.045;
     }
     // Stepping keys from video 2, 1.5–3.5 s. Long support, short paw recovery.
@@ -529,19 +536,19 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
                   : 0
           : 0;
       const ankle = new Vector3(
-        x * (0.62 + 0.38 * up) + 0.022 * side,
-        0.021 + raise + pawAction + (hop ? 0.05 : 0),
+        x * (0.72 + 0.24 * up) + 0.022 * side,
+        0.017 + raise + pawAction + (hop ? 0.05 : 0),
         z +
-          0.032 * settle +
+          0.043 * settle +
           reach +
-          (rear ? -0.04 : 0.07) * up +
+          (rear ? -0.022 : 0.047) * up +
           0.13 * drape * (rear ? 0 : 1) +
           0.045 * side,
       );
       if (!travel && act === "cover" && !rear && s < 0)
         ankle.set(0.035, 0.102, 0.194);
       const hip = new Vector3(
-        x * (0.73 + 0.27 * up) + 0.009 * sway,
+        x * (0.85 + 0.12 * up) + 0.009 * sway,
         0.112 + lift,
         z * 1.18,
       );
@@ -638,7 +645,39 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       destination,
     }),
     restore: (s: any) => {
-      if (!s || !spots[s.place]) return;
+      const xyz = (p: any) =>
+        Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+      if (
+        !s ||
+        !Object.hasOwn(spots, s.place) ||
+        !xyz(s.position) ||
+        !xyz(s.destination?.at) ||
+        !xyz(s.destination?.approach) ||
+        !Array.isArray(s.steps) ||
+        !s.steps.every(
+          (r: any) =>
+            xyz(r?.a) &&
+            xyz(r.b) &&
+            Number.isFinite(r.duration) &&
+            r.duration > 0,
+        ) ||
+        !Array.isArray(s.needs) ||
+        s.needs.length !== 5 ||
+        !s.needs.every(Number.isFinite) ||
+        ![
+          s.destination.yaw,
+          s.time,
+          s.age,
+          s.until,
+          s.restDebt,
+          s.fall,
+          s.walk,
+          s.phase,
+          s.standing,
+          s.yaw,
+        ].every(Number.isFinite)
+      )
+        return;
       ({
         time,
         act,

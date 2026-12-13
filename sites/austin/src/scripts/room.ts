@@ -2,6 +2,7 @@ import { directory, byId, rooms } from "../lib/directory";
 import { environment } from "./climate";
 import { print } from "./print";
 import { batchShell } from "./batch";
+import { workstation, profiler, keyboard as keyLegends } from "./displays";
 import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
@@ -20,6 +21,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
+  SpotLight,
   Raycaster,
   Scene,
   SphereGeometry,
@@ -41,6 +43,7 @@ import type { QualityTier } from "@digital-forge/runtime";
 
 export interface RoomOptions {
   canvas: HTMLCanvasElement;
+  forceWebGL: boolean;
   tier: QualityTier;
   reducedMotion: boolean;
 }
@@ -101,7 +104,7 @@ const HOTSPOTS: Record<string, HotspotDef> = {
   },
   cross: {
     id: "cross",
-    focusPosition: [-0.95, 1.85, -1.0],
+    focusPosition: [-0.95, 1.85, -0.68],
     focusTarget: [-0.95, 2.12, -2.37],
   },
   chair: {
@@ -187,6 +190,28 @@ export async function startRoom(
   host: HTMLElement,
   options: RoomOptions,
 ): Promise<RoomHandle> {
+  const cleanup: Array<() => void> = [];
+  const dispose = () => {
+    for (const f of cleanup.splice(0).reverse())
+      try {
+        f();
+      } catch (e) {
+        console.warn("Room cleanup", e);
+      }
+  };
+  try {
+    await initialize(host, options, cleanup);
+    return { dispose };
+  } catch (e) {
+    dispose();
+    throw e;
+  }
+}
+async function initialize(
+  host: HTMLElement,
+  options: RoomOptions,
+  cleanup: Array<() => void>,
+) {
   const { canvas } = options;
   let reducedMotion = options.reducedMotion;
   // Bundle one small licensed script face; wait before baking the neon atlas.
@@ -205,6 +230,7 @@ export async function startRoom(
   // the renderer's own WebGL2 fallback if it does not.
   const renderer = new WebGPURenderer({
     canvas,
+    forceWebGL: options.forceWebGL,
     antialias: true,
     powerPreference: "high-performance",
   });
@@ -213,6 +239,10 @@ export async function startRoom(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = SRGBColorSpace;
+  cleanup.push(
+    () => document.fonts.delete(scriptFace),
+    () => renderer.dispose(),
+  );
   await renderer.init();
   host.dataset.renderer = renderer.backend.isWebGPUBackend
     ? "webgpu"
@@ -257,14 +287,8 @@ export async function startRoom(
   const camera = new PerspectiveCamera(68, 1, 0.05, 220);
 
   // Lighting first: separate warm practical pools and cool window/screen spill.
-  // Apartment light budget, hard cap 9: this hemisphere + four living-room
-  // practicals here + kitchen pendant, bedroom lamp, bathroom vanity light and
-  // bedroom window fill (added in room-apartment.ts). Every other glow is
-  // emissive or a decal. The v4 reference pass (docs/room-v4/REFERENCE-PASS.md)
-  // sets the balance: warm 2700–3000K practicals are the key wherever a person
-  // sits; each window throws a cool cast that falls off within about 2 m of
-  // the glass, so the hand-off to warm happens mid-room.
-  // Ambient pulled down from v2's 0.22: the practicals carry each room.
+  // Ceiling, fixture and daylight samples are world-fixed. The count below
+  // includes the sky pair and the sources built in room-apartment.ts.
   scene.add(new HemisphereLight(0xc6d7ff, 0x997362, 0.49));
   const light = (
     color: number,
@@ -279,10 +303,36 @@ export async function startRoom(
     scene.add(lamp);
     return lamp;
   };
-  light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
-  light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
-  light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
-  light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
+  // The bulb's opening is 354 mm above the desktop. Cache the static
+  // occlusion of the baked desk, cables, keyboard, mug and peripherals.
+  const task = new SpotLight(0xffc082, 1.23, 1.46, 1.13, 0.6, 2);
+  task.position.set(-1.43, 1.11, -2.01);
+  task.target.position.set(-1.25, 0.773, -1.91);
+  task.castShadow = true;
+  task.shadow.mapSize.setScalar(options.tier === "high" ? 768 : 384);
+  task.shadow.camera.near = 0.025;
+  task.shadow.normalBias = 0.0012;
+  task.shadow.bias = -0.00035;
+  task.shadow.autoUpdate = false;
+  task.shadow.needsUpdate = true;
+  renderer.shadowMap.enabled = true;
+  scene.add(task, task.target);
+  // Cool display light on the mat, and the monitor's bias strip on brick.
+  light(0x86caff, 0.56, 1.41, -0.96, 1.073, -2.035);
+  light(0x79afe9, 0.48, 1.42, -0.88, 1.19, -2.288);
+  light(0xffbc72, 8.8, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
+  light(0xffdcb9, 2.32, 2.94, -1.043, 2.001, 3.912);
+  light(0x9ec5ff, 4.28, 3.8, -1.95, 2.0, 2.43).userData.glazing = true;
+  light(0x9ec5ff, 4.35, 3.85, -2.31, 1.86, -0.79).userData.glazing = true;
+  for (const [x, y, z] of [
+    [-0.7, 2.67, 1.7],
+    [0.15, 2.42, 2.45],
+    [1, 2.79, 0.5],
+  ])
+    light(0xffce9c, 3.97, 4.36, x, y, z);
+  for (const x of [-1.193, 1.3]) light(0xffd5a7, 3.31, 3.9, x, 2.72, -1.757);
+  // Two short-range emitters approximate the two halves of the pink tube.
+  for (const x of [-0.48, 0.48]) light(0xff388e, 2.4, 2.62, x, 2.676, -2.1);
 
   // ---- Build helpers ----
   const disposables: { dispose(): void }[] = [];
@@ -404,7 +454,7 @@ export async function startRoom(
     el.width = Math.round(w * scale);
     el.height = Math.round(h * scale);
     textureBytes += (el.width * el.height * 4 * 4) / 3;
-    const ctx = el.getContext("2d");
+    const ctx = el.getContext("2d", { willReadFrequently: true });
     if (ctx) {
       ctx.scale(scale, scale);
       draw(ctx, w, h);
@@ -443,7 +493,7 @@ export async function startRoom(
   const brickMat = std(0xf0ddd1, {
     map: masonry,
     bumpMap: masonry,
-    bumpScale: 0.035,
+    bumpScale: 0.019,
     roughnessMap: brickRoughness,
     roughness: 1,
   });
@@ -498,7 +548,7 @@ export async function startRoom(
     const strip = plane(roomGroup, w, h, brickMat, -2.7, y, z);
     strip.rotation.y = Math.PI / 2;
   }
-  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x161a20), 0, 3.3, 0.9);
+  const ceiling = plane(roomGroup, 5.4, 6.6, std(0x42414b), 0, 3.3, 0.9);
   ceiling.rotation.x = Math.PI / 2;
   for (const z of [-2.25, 0, 2.25, 4.05])
     box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
@@ -509,11 +559,7 @@ export async function startRoom(
     [3.95, 4.2],
   ])
     box(roomGroup, 0.06, 0.12, z1 - z0, woodMat, 2.67, 0.06, (z0 + z1) / 2);
-  // Industrial conduit (the front door follows once the models load).
-  for (const y of [2.99, 3.06]) {
-    const pipe = cyl(roomGroup, 0.018, 0.018, 5.4, metal, 0, y, -2.29);
-    pipe.rotation.z = Math.PI / 2;
-  }
+  // The twin conduits and their brackets are in the finish carpentry.
 
   // ---- Hotspot registry ----
   const defs = new Map<string, HotspotDef>();
@@ -601,7 +647,15 @@ export async function startRoom(
   const setupGroup = new Group();
   scene.add(setupGroup);
   const deskModel = models.sets.desk;
-  if (deskModel) setupGroup.add(deskModel);
+  if (deskModel) {
+    setupGroup.add(deskModel);
+    deskModel.traverse((o: any) => {
+      if (o.name === "desk" && o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+  }
   // Primitive pieces only build when the modeled set is absent.
   const v3Setup = deskModel ? new Group() : setupGroup;
   const deskWood = woodMat;
@@ -610,43 +664,31 @@ export async function startRoom(
   box(v3Setup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
   const darkPlastic = std(0x1d1f26);
   box(v3Setup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
-  const screenTexture = canvasTexture(
-    (ctx, w, h) => {
-      ctx.fillStyle = "#0d1420";
-      ctx.fillRect(0, 0, w, h);
-      ctx.scale(w / 640, h / 400);
-      ctx.fillStyle = "#263142";
-      ctx.fillRect(0, 0, 640, 36);
-      ctx.fillStyle = "#dbb98c";
-      ctx.font = "15px monospace";
-      ctx.fillText("MINNSACE     /     forge     /     render.py", 22, 24);
-      const rows = [
-        "import pygame as pg",
-        "from math import sin, cos",
-        "",
-        "def draw_world(screen, camera):",
-        "    for point in world:",
-        "        x, y = camera.project(point)",
-        "        if screen.contains(x, y):",
-        "            draw_light(x, y)",
-        "",
-        "while running:",
-        "    scene.update(clock.tick(60))",
-        "    draw_world(screen, camera)",
-        "    pg.display.flip()",
-      ];
-      ctx.font = "18px monospace";
-      rows.forEach((line, i) => {
-        ctx.fillStyle = "#546984";
-        ctx.fillText(String(i + 1), 16, 68 + i * 24);
-        ctx.fillStyle = ["#abcdde", "#c8ace2", "#85dbbf", "#f2cb98"][i % 4];
-        ctx.fillText(line, 57, 68 + i * 24);
-      });
-    },
-    640,
-    400,
+  const screenTexture = canvasTexture(workstation, 1024, 576);
+  plane(
+    setupGroup,
+    0.598,
+    0.337,
+    basic({ map: screenTexture, toneMapped: false }),
+    -1,
+    1.13,
+    -2.207,
   );
-  plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
+  const labels = plane(
+    setupGroup,
+    0.3048,
+    0.1143,
+    basic({
+      map: canvasTexture(keyLegends, 768, 288),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.78,
+    }),
+    -1.015,
+    0.7983,
+    -1.839,
+  );
+  labels.rotation.x = -Math.PI / 2;
   box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
   box(v3Setup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
   box(v3Setup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
@@ -1079,9 +1121,9 @@ export async function startRoom(
   };
   pool(-1.35, -1.5, 2.1, 1.6, 0xff953d, 0.15);
   pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
-  pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
+  pool(0, -1.6, 2, 1.3, 0xf0328e, 0.08);
   // The PC's cyan interior spills onto the floor beside its glass side panel.
-  if (deskModel) pool(0.5, -2.0, 0.75, 0.85, 0x5fd8ea, 0.2);
+  if (deskModel) pool(-0.12, -1.86, 0.75, 0.85, 0x5fd8ea, 0.27);
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
     [0.72, 1.4, 1.3, 1.5],
@@ -1107,19 +1149,19 @@ export async function startRoom(
   const neonMap = canvasTexture(neon, 1024, 256);
   plane(
     lounge,
-    2.7,
-    0.66,
+    2.24,
+    0.46,
     std(0xffffff, {
       map: neonMap,
       emissiveMap: neonMap,
       emissive: 0xffffff,
-      emissiveIntensity: 3,
+      emissiveIntensity: 0.86,
       transparent: true,
       depthWrite: false,
     }),
-    0.6,
-    2.82,
-    -2.34,
+    0,
+    2.676,
+    -2.318,
   );
   // Wall display, a second desk monitor, keyboard keys, speakers and a real headset arc.
   const display = plane(
@@ -1136,12 +1178,12 @@ export async function startRoom(
   box(v3Setup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
   plane(
     setupGroup,
-    0.33,
-    0.42,
-    basic({ map: screenTexture, color: 0x72bdde }),
-    -0.38,
+    0.299,
+    0.53,
+    basic({ map: canvasTexture(profiler, 576, 1024), toneMapped: false }),
+    -0.47,
     1.11,
-    -2.16,
+    -2.161,
   );
   for (let row = 0; row < 4; row++)
     for (let k = 0; k < 13; k++)
@@ -1756,6 +1798,7 @@ export async function startRoom(
     disposables.push(mesh.geometry);
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 1;
+    mesh.userData.daylight = opacity;
     place(mesh);
     scene.add(mesh);
   };
@@ -1803,6 +1846,7 @@ export async function startRoom(
   const velocity = new Vector3();
   const listeners = new AbortController();
   const signal = listeners.signal;
+  cleanup.push(() => listeners.abort());
   const cancelGlide = () => {
     animStart = -1;
     current.yaw += lookYaw;
@@ -1965,6 +2009,7 @@ export async function startRoom(
       sessionStorage.setItem(
         "apartment",
         JSON.stringify({
+          schema: 2,
           xyz: current.position.toArray(),
           yaw: current.yaw + lookYaw,
           pitch: current.pitch + lookPitch,
@@ -2343,11 +2388,23 @@ export async function startRoom(
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  cleanup.push(() => observer.disconnect());
   host.dataset.quality = options.tier;
   let saved: any;
   try {
     saved = JSON.parse(sessionStorage.getItem("apartment") ?? "null");
   } catch {}
+  if (
+    saved &&
+    (saved.schema !== 2 ||
+      !Array.isArray(saved.xyz) ||
+      saved.xyz.length !== 3 ||
+      !saved.xyz.every(Number.isFinite) ||
+      !Number.isFinite(saved.pitch) ||
+      !Number.isFinite(saved.yaw) ||
+      !Array.isArray(saved.seen))
+  )
+    saved = null;
   const deep = location.hash.slice(1);
   let auditing = false;
   if (import.meta.env.DEV) {
@@ -2392,7 +2449,7 @@ export async function startRoom(
         yaw: saved.yaw,
         pitch: saved.pitch,
       });
-      if (saved.focused) open(saved.focused);
+      if (byId.has(saved.focused)) open(saved.focused);
     } else if (byId.has(deep)) focus(deep);
     else focus("door");
   }
@@ -2401,6 +2458,7 @@ export async function startRoom(
     (entries) => (visible = entries[0].isIntersecting),
   );
   intersection.observe(canvas);
+  cleanup.push(() => intersection.disconnect());
   let awakeSeconds = 0,
     thermal = false;
   let last = performance.now(),
@@ -2410,7 +2468,22 @@ export async function startRoom(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 10) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 30) throw new Error(`Light budget exceeded: ${lightCount}`);
+  cleanup.push(
+    () => {
+      scene.traverse((o: any) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) {
+          for (const tex of Object.values(m) as any[])
+            if (tex?.isTexture) tex.dispose();
+          m.dispose();
+        }
+      });
+      for (const item of disposables) item.dispose();
+    },
+    () => renderer.setAnimationLoop(null),
+  );
   // Keep the front door up through the first frame and shader preparation.
   camera.position.copy(current.position);
   camera.rotation.set(current.pitch, current.yaw, 0, "YXZ");
@@ -2550,24 +2623,4 @@ export async function startRoom(
       host.dataset.room = roomAt(current.position) ?? "";
     }
   });
-  return {
-    dispose() {
-      listeners.abort();
-      observer.disconnect();
-      renderer.setAnimationLoop(null);
-      document.fonts.delete(scriptFace);
-      intersection.disconnect();
-      scene.traverse((o: any) => {
-        if (!o.isMesh) return;
-        o.geometry.dispose();
-        for (const m of [o.material].flat()) {
-          for (const tex of Object.values(m) as any[])
-            if (tex?.isTexture) tex.dispose();
-          m.dispose();
-        }
-      });
-      for (const item of disposables) item.dispose();
-      renderer.dispose();
-    },
-  };
 }

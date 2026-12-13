@@ -7,14 +7,14 @@ import {directory,rooms,sections} from "../lib/directory";
 <Door>
 <main id="landing">
  <div class="threshold">
- <h1>Austin McGaugh</h1>
- <p>Step inside my Kansas City apartment to explore my games and work.</p>
- <button id="enter" class="primary" hidden>Enter the apartment <span aria-hidden="true">→</span></button>
+ <h1>Austin Hunter McGaugh</h1>
+ <p>Step into my cyber space to explore my games and work.</p>
+ <button id="enter" class="primary" hidden>Enter my cyber space <span aria-hidden="true">→</span></button>
  <p role="status" id="progress"></p>
  </div>
  <section id="rotate" hidden>
  <svg viewBox="0 0 32 32" width="36" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>
- <p>Turn your phone sideways — the apartment needs the wide view.</p>
+ <p>Turn your phone sideways — my cyber space needs the wide view.</p>
  <small id="rescue" hidden>Rotation locked? Check your phone’s rotation lock.</small>
  <button id="portrait">Continue in portrait anyway</button>
  </section>
@@ -27,7 +27,7 @@ import {directory,rooms,sections} from "../lib/directory";
  <h2>Contact</h2><Links links={directory.find(e=>e.id==="contact")!.links}/>
  </div>
 </main>
-<section id="room-stage" hidden aria-label="Apartment">
+<section id="room-stage" hidden aria-label="Cyber space">
  <canvas tabindex="0" id="room-canvas" aria-label="Walk with W A S D. Arrow keys look around. E opens an object. M opens the index."></canvas>
  <div id="pins" aria-hidden="true"></div>
  <div id="hud">
@@ -41,7 +41,7 @@ import {directory,rooms,sections} from "../lib/directory";
  <div id="stick" aria-hidden="true"><span></span></div>
  <dialog id="index" aria-labelledby="index-title">
  <button class="close" aria-label="Close index">×</button>
- <h2 id="index-title">Apartment index</h2>
+ <h2 id="index-title">Cyber space index</h2>
  <div class="columns">
  <div>
  <div class="plan">{Object.entries(rooms).map(([room,label])=><button class={room} data-room={room}>{label}</button>)}</div>
@@ -66,7 +66,7 @@ import {directory,rooms,sections} from "../lib/directory";
  <h2 class="panel-heading">{e.title}</h2><p>{e.body}</p>
  {e.id==="clock"&&<p class="forecast"></p>}
  {e.id==="fridge"&&<p class="alerts"></p>}
- {e.id==="door"&&<button id="begin" class="primary">Explore the apartment →</button>}
+ {e.id==="door"&&<button id="begin" class="primary">Explore the space →</button>}
  {e.more&&<details><summary>More</summary><p>{e.more}</p></details>}
  <Links links={e.links}/>
  {["poster-deadlight-tavern","games-shelf"].includes(e.id)&&<div class="widget"><small>Deadlight Tavern · store.steampowered.com · Store actions open a new tab</small></div>}

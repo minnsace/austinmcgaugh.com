@@ -22,7 +22,7 @@ const STANCES = {
 const HOTSPOT_FOCI = [
   { x: -1.45, z: 0.25 }, // bible
   { x: -0.95, z: -0.5 }, // setup
-  { x: -0.95, z: -1 }, // cross
+  { x: -0.95, z: -0.68 }, // cross, clear of the turned chair
   { x: -0.85, z: -0.25 }, // chair
   { x: -1.2, z: 3.29 }, // Mia on her cat tree
   { x: -1.1, z: -0.35 }, // window

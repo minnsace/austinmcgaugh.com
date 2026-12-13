@@ -36,7 +36,20 @@ export function bootRoom() {
     opt = sessionStorage.getItem("portrait") === "yes";
     returning = !!sessionStorage.getItem("apartment");
   } catch {}
-  const canRender = !!document.createElement("canvas").getContext("webgl2");
+  const canRender =
+    !!(navigator as any).gpu ||
+    !!document.createElement("canvas").getContext("webgl2");
+  const pristine = host.cloneNode(true) as HTMLElement;
+  let failed = false;
+  function resetStage() {
+    host
+      .querySelectorAll<HTMLDialogElement>("dialog[open]")
+      .forEach((d) => d.close());
+    const copy = pristine.cloneNode(true) as HTMLElement;
+    host.replaceChildren(...Array.from(copy.childNodes));
+    delete host.dataset.renderer;
+    host.classList.remove("room-live");
+  }
   const deep = byId.has(location.hash.slice(1));
   const gate = () => phone() && portrait.matches && !opt;
   function refresh() {
@@ -59,11 +72,13 @@ export function bootRoom() {
     if (!canRender)
       progress.textContent =
         "3D is unavailable here. Explore the building directory below.";
-    if (!locked && canRender && (deep || returning) && !starting)
+    if (!locked && canRender && (deep || returning) && !starting && !failed)
       void launch(false);
   }
   async function launch(gesture: boolean) {
     if (starting || gate() || !canRender) return;
+    if (failed) resetStage();
+    failed = false;
     starting = true;
     enter.disabled = true;
     if (gesture && /Android/.test(navigator.userAgent) && phone() && !opt) {
@@ -72,16 +87,28 @@ export function bootRoom() {
         .then(() => (screen.orientation as any).lock?.("landscape"))
         .catch(() => {});
     }
-    progress.textContent = "Opening the apartment…";
+    progress.textContent = "Opening my cyber space…";
     host.hidden = false;
     host.style.visibility = "hidden";
     try {
       const { startRoom } = await import("./room");
-      const handle = await startRoom(host, {
-        canvas: el("room-canvas") as HTMLCanvasElement,
-        tier: mobileTier(matchMedia("(pointer:coarse)").matches, phone()),
-        reducedMotion: pref.matches,
+      const attempt = (forceWebGL: boolean) =>
+        startRoom(host, {
+          canvas: el("room-canvas") as HTMLCanvasElement,
+          tier: mobileTier(matchMedia("(pointer:coarse)").matches, phone()),
+          reducedMotion: pref.matches,
+          forceWebGL,
+        });
+      const native = !!(navigator as any).gpu;
+      const handle = await attempt(!native).catch(async (error) => {
+        if (!native || host.dataset.renderer === "webgl2") throw error;
+        // A WebGPU context is permanently bound to its canvas, even if
+        // configure() rejected it. Start the second renderer on fresh DOM.
+        console.warn("WebGPU startup failed. Retrying with WebGL2.", error);
+        resetStage();
+        return attempt(true);
       });
+      progress.textContent = "";
       window.addEventListener("pagehide", (e) => {
         if (!e.persisted) handle.dispose();
       });
@@ -94,8 +121,12 @@ export function bootRoom() {
       console.error(e);
       host.hidden = true;
       progress.textContent =
-        "The room couldn’t load. The building directory is open below.";
-      enter.hidden = true;
+        "My cyber space couldn’t load. The building directory is open below.";
+      starting = false;
+      failed = true;
+      enter.disabled = false;
+      enter.hidden = gate();
+      enter.textContent = "Try again";
     }
   }
   enter.onclick = () => void launch(true);

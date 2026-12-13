@@ -1,9 +1,9 @@
 export const brand = {
-  name: "Austin McGaugh",
+  name: "Austin Hunter McGaugh",
   url: "https://austinmcgaugh.com",
   email: "contact@austinmcgaugh.com",
   description:
-    "Austin McGaugh is a software engineer, game developer, and founder of Minnsace Inc. The Lethecary is in development. Deadlight Tavern is on Steam. FreeSnakeGame.com is a browser game.",
+    "Austin Hunter McGaugh is a software engineer, game developer, and founder of Minnsace Inc. The Lethecary is in development. Deadlight Tavern is on Steam. FreeSnakeGame.com is a browser game.",
   tagline: "Software engineer, game developer, and founder of Minnsace Inc.",
   socials: [
     { id: "x", label: "X", href: "https://x.com/AustinMcGaugh" },

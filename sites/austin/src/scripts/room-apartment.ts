@@ -18,9 +18,7 @@ import { plaster, tile, stone, rope } from "./room-surfaces";
  * docs/room-v3/DESIGN-RESEARCH.md (command positions, stove/sink apart,
  * one mirror, clear sight lines). Coordinates are metres, x east, z south.
  *
- * Lights added here: four of the apartment's nine (kitchen pendant,
- * bedroom lamp, bathroom vanity, bedroom window fill). Everything else that
- * glows is emissive.
+ * Light origins match the fixtures in lamps, bed and finishes.
  */
 
 type Mat = any;
@@ -164,11 +162,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
   stoneRough.colorSpace = "";
   stoneRough.wrapS = stoneRough.wrapT = RepeatWrapping;
 
-  const kitchenPlaster = k.std(0x605353, { map: plasterMap, roughness: 0.94 });
-  const hallPlaster = k.std(0x574c4b, { map: plasterMap, roughness: 0.95 });
-  const bedPlaster = k.std(0x444557, { map: plasterMap, roughness: 0.96 });
-  const tileWall = k.std(0x71868c, {
+  const kitchenPlaster = k.std(0xc4aca1, { map: plasterMap, roughness: 0.94 });
+  const hallPlaster = k.std(0xb8b1ac, { map: plasterMap, roughness: 0.95 });
+  const bedPlaster = k.std(0xa0a1bb, { map: plasterMap, roughness: 0.96 });
+  const tileWall = k.std(0x9aaead, {
     map: tileMap,
+    bumpMap: tileMap,
+    bumpScale: 0.003,
     roughnessMap: tileRough,
     roughness: 1,
     metalness: 0.05,
@@ -181,7 +181,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   floorTileRough.repeat.copy(floorTileMap.repeat);
   floorTileRough.needsUpdate = true;
   k.disposables.push(floorTileRough);
-  const tileFloor = k.std(0x3e474d, {
+  const tileFloor = k.std(0x637079, {
     map: floorTileMap,
     roughnessMap: floorTileRough,
     roughness: 1,
@@ -196,7 +196,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   const steel = k.std(0x9aa0a6, { metalness: 0.78, roughness: 0.34 });
   const blackGlass = k.std(0x07090c, { metalness: 0.3, roughness: 0.12 });
   const ceramic = k.std(0xd9d6cf, { roughness: 0.32 });
-  const ceiling = k.std(0x15181d);
+  const ceiling = k.std(0x4c4648);
 
   /** Box with per-face materials and UVs scaled so brick/plaster/wood tile at world scale. */
   const wall = (
@@ -862,7 +862,11 @@ export function buildApartment(k: Kit): ApartmentHandle {
   adopt(barGroup, "kitchen_bar");
   decal(barGroup, 4.25, 1.032, 0.61, 1.5, 0.9, 0xffb867, 0.3);
   decal(root, 4.25, 0.012, 0.9, 2.6, 2.4, 0xffa95a, 0.12);
-  k.light(0xffb46a, 22, 4.4, 4.6, 2.0, -0.45); // kitchen pendant pool (light 6 of 9)
+  for (const x of [3.97, 4.53]) k.light(0xffbf81, 4.6, 3.8, x, 1.99, 0.61);
+  k.light(0xffdba0, 1.17, 2.42, 4.95, 1.323, -2.081);
+  for (const x of [3.47, 5.27, 7.05])
+    k.light(0xffdaa4, 7.4, 4.13, x, 2.737, 3.36);
+  k.light(0xffbd75, 0.74, 1.57, 7.536, 2.064, 3.36);
   // A runner in front of the sink run.
   const rugTop = k.models.rugs ? 0.0115 : 0.006; // v4 rug bodies lift the pattern planes
   const runner = k.plane(
@@ -883,7 +887,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     root,
     4.4,
     0.78,
-    k.std(0x7a5a4a, { map: k.rugMap }),
+    k.std(0xe1b996, { map: k.rugMap }),
     5.25,
     rugTop,
     3.36,
@@ -1028,13 +1032,11 @@ export function buildApartment(k: Kit): ApartmentHandle {
     );
   }
   k.register(bedGroup, "bed");
-  k.light(0xffa458, 9, 3.6, 8.95, 0.95, 0.75); // bedroom lamp (light 7 of 9)
-  // Window fill (v4 Stage 2): the faintest cool light, as if moon- and
-  // streetlight came through the north glass. No fixture: it sits a metre in
-  // from the window so it reaches the wardrobe front, the bed's far edge and
-  // the west wall, and the far half of the room reads as dim, not void. The
-  // lamp stays the key; the floor spill decal under the window carries the cast.
-  k.light(0x7ea6ff, 3.2, 3.0, 7.85, 1.9, -1.25); // bedroom window fill (light 9 of 9)
+  k.light(0xffad65, 3.14, 3.25, 9.05, 0.92, 0.85);
+  k.light(0xffcc98, 6.2, 3.85, 7.86, 2.95, 1.32);
+  k.light(0xffdeac, 1.46, 2.45, 6.715, 1.53, 0.839);
+  k.light(0xffc88a, 1.83, 2.48, 8.976, 2.65, -0.29);
+  k.light(0x9ec5ff, 5.21, 3.83, 7.85, 1.9, -1.72).userData.glazing = true;
   decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
   // v4: the modeled walnut wardrobe (plinth, shadow-gap doors, pulls); v3 otherwise.
@@ -1051,7 +1053,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     root,
     2.6,
     1.9,
-    k.std(0x5d5868, { map: k.rugMap }),
+    k.std(0xaca2bf, { map: k.rugMap }),
     7.75,
     rugTop,
     -0.29,
@@ -1068,7 +1070,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
     0.84,
     0.54,
     k.std(0xffffff, { map: bedPrintMap }),
-    9.268,
+    9.237,
     1.72,
     -0.29,
   );
@@ -1263,7 +1265,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
     mirrorGroup,
     0.72,
     0.9,
-    k.std(0x0b1116, { metalness: 0.9, roughness: 0.06 }),
+    // Satin cover glass. Keep the reflected vanity bar off the numerals.
+    k.std(0x0b1116, { metalness: 0.31, roughness: 0.61 }),
     6.15,
     1.62,
     6.574,
@@ -1312,7 +1315,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   );
   cove.rotation.y = Math.PI;
   decal(root, 6.15, 0.012, 5.9, 1.4, 0.8, 0x46e6ff, 0.12);
-  k.light(0xffe6cb, 11, 3.9, 7.0, 2.6, 5.45); // bathroom vanity light (light 8 of 9)
+  k.light(0xffe4c6, 4.57, 3.46, 6.15, 2.169, 6.034);
+  k.light(0xfff0df, 10.64, 4.32, 8.25, 2.79, 5.47);
 
   // ---- Mia's cat tree (living room, by the window wall) ----------------------
   const tree = new Group();
