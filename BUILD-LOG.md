@@ -8,3 +8,4 @@
 - 2026-12-12 17:49:58 -06:00 · 41efad1 · feat: drive sky, lights, glass, clocks and feline activity with Kansas City sun and NWS
 - 2026-12-12 18:05:05 -06:00 · fa0db68 · refactor: retire plaza, fold articles into directory, verify routes and refine Mia after motion review
 - 2026-12-12 18:30:50 -06:00 · 234309d · test: verify all room views, refine Mia and smooth camera travel between rooms
+- 2026-12-12 18:33:46 -06:00 · 03885ab · feat: add recognizable profile marks to outbound actions
