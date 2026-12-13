@@ -298,40 +298,38 @@ export function buildApartment(k: Kit): ApartmentHandle {
     faces({ nx: k.brickMat, px: kitchenPlaster }),
   );
   // North façade: brick behind the kitchen counter run, bedroom window.
-  const bedroomWindow = { x0: 7.5, x1: 9.0, y0: 0.9, y1: 2.6, z: -2.4 };
+  const bedroomWindow = { x0: 8.02, x1: 9.52, y0: 0.9, y1: 2.6, z: -3.1 };
   runX(2.82, 6.3, -2.52, -2.4, [], faces({ pz: k.brickMat }));
   runX(
     6.3,
-    9.42,
-    -2.52,
-    -2.4,
+    10.47,
+    -3.22,
+    -3.1,
     [[bedroomWindow.x0, bedroomWindow.x1, bedroomWindow.y0, bedroomWindow.y1]],
     faces({ pz: bedPlaster }),
   );
   // Kitchen / bedroom party wall.
-  runZ(6.3, 6.42, -2.4, 2.4, [], faces({ nx: kitchenPlaster, px: bedPlaster }));
+  runZ(6.3, 6.42, -3.1, 2.4, [], faces({ nx: kitchenPlaster, px: bedPlaster }));
   // Kitchen + bedroom south wall onto the hall.
   runX(
     2.82,
-    9.42,
+    6.42,
     2.4,
     2.52,
-    [doorGap(2), doorGap(3)],
+    [doorGap(2)],
     faces({ nz: kitchenPlaster, pz: hallPlaster }),
   );
-  // Bedroom south wall face is bedroom plaster where it backs the bedroom.
-  // (The kitchen plaster face above stops at x 6.3; the bedroom side gets its
-  // own thin skin so the two rooms keep their own colour.)
+  // Single continuous partition with separate finishes on its two faces.
   runX(
     6.42,
-    9.3,
-    2.389,
+    10.47,
     2.4,
+    2.52,
     [doorGap(3)],
-    faces({ nz: bedPlaster, other: bedPlaster }),
+    faces({ nz: bedPlaster, pz: hallPlaster }),
   );
   // Bedroom east exterior wall.
-  runZ(9.3, 9.42, -2.52, 2.52, [], faces({ nx: bedPlaster }));
+  runZ(10.35, 10.47, -3.1, 2.4, [], faces({ nx: bedPlaster }));
   // Hall end wall and the hall/bathroom wall.
   runZ(7.8, 7.92, 2.52, 4.2, [], faces({ nx: hallPlaster }));
   runX(
@@ -350,19 +348,20 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // Floors: one wood plane through kitchen, hall and bedroom; tile in the bath.
   const woodFloor = k.plane(
     root,
-    6.6,
-    6.72,
+    7.65,
+    7.42,
     k.std(0xffffff, {
       map: k.woodMap.clone(),
       bumpMap: k.woodMap,
       bumpScale: 0.025,
       roughness: 0.67,
     }),
-    6.0,
+    6.525,
     0,
-    0.96,
+    0.61,
   );
-  woodFloor.material.map.repeat.set(6.6 / 5.4, 6.72 / 6.6);
+  woodFloor.material.map.repeat.set(7.65 / 5.4, 7.42 / 6.6);
+  woodFloor.material.bumpMap = woodFloor.material.map;
   woodFloor.material.map.needsUpdate = true;
   k.disposables.push(woodFloor.material.map);
   woodFloor.rotation.x = -Math.PI / 2;
@@ -372,7 +371,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   bathFloor.rotation.x = -Math.PI / 2;
   bathFloor.userData.walkableFloor = true;
   floors.push(bathFloor);
-  const ceil = k.plane(root, 6.72, 9.12, ceiling, 6.06, WALL_HEIGHT, 2.16);
+  const ceil = k.plane(root, 7.77, 9.82, ceiling, 6.585, WALL_HEIGHT, 1.81);
   ceil.rotation.x = Math.PI / 2;
   // Skirting boards make every wall base read, and give contact AO an edge.
   const skirt = (x0: number, x1: number, z0: number, z1: number) =>
@@ -392,8 +391,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   skirt(7.6, hall.maxX, 2.53, 2.55);
   skirt(hall.minX, 5.5, 4.18, 4.2);
   skirt(6.3, hall.maxX, 4.18, 4.2);
-  skirt(bedroom.maxX - 0.02, bedroom.maxX, -2.4, 2.4);
-  skirt(bedroom.minX, bedroom.minX + 0.02, -1.8, 2.4);
+  skirt(bedroom.maxX - 0.02, bedroom.maxX, -3.1, 2.4);
+  skirt(bedroom.minX, bedroom.minX + 0.02, -2.5, 2.4);
 
   // Door frames: black steel jambs make every open frame read as a doorway.
   for (const d of DOORWAYS) {
@@ -674,14 +673,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
   }
   adopt(counterGroup, "kitchen_counter");
   adopt(counterGroup, "kitchen_strip", true);
-  decal(counterGroup, 4.96, 0.922, -2.12, 2.9, 0.9, 0xffb867, 0.32);
   k.register(counterGroup, "counter");
-  // Cool cyan toe-kick strips: the sci-fi side against the warm task light.
-  const kick = k.basic({ color: 0x3fd7e8 });
-  k.box(root, 2.6, 0.012, 0.012, kick, 4.96, 0.075, -1.8);
-  k.box(root, 0.012, 0.012, 2.4, kick, 5.69, 0.075, -0.53);
-  decal(root, 4.96, 0.011, -1.6, 2.9, 0.6, 0x3fd7e8, 0.18);
-  decal(root, 5.5, 0.011, -0.53, 0.6, 2.7, 0x3fd7e8, 0.16);
+  // Recess the source beneath the carcass, 25 mm out from the plinth.
+  const kick = k.basic({ color: 0xffcf99 });
+  k.box(root, 2.06, 0.006, 0.014, kick, 4.69, 0.096, -1.875);
+  k.box(root, 0.014, 0.006, 2.38, kick, 5.775, 0.096, -0.53);
+  decal(root, 4.69, 0.015, -1.76, 2.65, 0.58, 0xffb568, 0.095);
+  decal(root, 5.68, 0.015, -0.53, 0.58, 2.7, 0xffb568, 0.085);
   if (!kitchenModel) {
     // v3 east run, hob, oven, towel, hood
     // East run: stove in command position (cook faces both kitchen openings).
@@ -866,9 +864,10 @@ export function buildApartment(k: Kit): ApartmentHandle {
   k.light(0xffdba0, 1.17, 2.42, 4.95, 1.323, -2.081);
   for (const x of [3.47, 5.27, 7.05])
     k.light(0xffdaa4, 7.4, 4.13, x, 2.737, 3.36);
+  k.light(0xffcd8c, 4.15, 3.08, 0.55, 2.389, 3.726);
   k.light(0xffbd75, 0.74, 1.57, 7.536, 2.064, 3.36);
   // A runner in front of the sink run.
-  const rugTop = k.models.rugs ? 0.0115 : 0.006; // v4 rug bodies lift the pattern planes
+  const rugTop = k.models.rugs ? 0.013 : 0.006; // v4 rug bodies lift the pattern planes
   const runner = k.plane(
     root,
     2.0,
@@ -943,6 +942,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // ---- Bedroom: lamplight only ----------------------------------------------
   const bedGroup = new Group();
   root.add(bedGroup);
+  bedGroup.position.set(1.05, 0, -0.35);
   // v4: the modeled bed set (frame, bedding, nightstands, lamp); v3 build otherwise.
   if (k.models.bed) bedGroup.add(k.models.bed);
   else {
@@ -1001,13 +1001,13 @@ export function buildApartment(k: Kit): ApartmentHandle {
     k.box(bedGroup, 0.42, 0.06, 1.72, throwMat, 7.55, 0.6, -0.29);
     // Nightstands; one warm lamp on the door side.
     for (const z of [-1.43, 0.85]) {
-      k.box(root, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
-      k.box(root, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
-      k.box(root, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
+      k.box(bedGroup, 0.44, 0.52, 0.42, darkWood, 9.03, 0.26, z);
+      k.box(bedGroup, 0.006, 0.006, 0.36, k.std(0x0d0a08), 8.808, 0.4, z);
+      k.box(bedGroup, 0.012, 0.02, 0.08, steel, 8.805, 0.36, z);
     }
-    k.box(root, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
+    k.box(bedGroup, 0.22, 0.04, 0.16, k.std(0x2e4a6e), 9.02, 0.54, -1.43);
     k.cyl(
-      root,
+      bedGroup,
       0.06,
       0.08,
       0.2,
@@ -1017,7 +1017,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
       0.85,
     );
     k.cyl(
-      root,
+      bedGroup,
       0.1,
       0.15,
       0.2,
@@ -1032,21 +1032,24 @@ export function buildApartment(k: Kit): ApartmentHandle {
     );
   }
   k.register(bedGroup, "bed");
-  k.light(0xffad65, 3.14, 3.25, 9.05, 0.92, 0.85);
-  k.light(0xffcc98, 6.2, 3.85, 7.86, 2.95, 1.32);
+  k.light(0xffad65, 3.14, 3.25, 10.1, 0.92, 0.5);
+  k.light(0xffcc98, 8.1, 4.7, 8.385, 2.95, 1.32);
   k.light(0xffdeac, 1.46, 2.45, 6.715, 1.53, 0.839);
-  k.light(0xffc88a, 1.83, 2.48, 8.976, 2.65, -0.29);
-  k.light(0x9ec5ff, 5.21, 3.83, 7.85, 1.9, -1.72).userData.glazing = true;
-  decal(root, 8.7, 0.012, 0.6, 2.2, 2.0, 0xff9a48, 0.16);
+  k.light(0xffc88a, 1.83, 2.48, 10.026, 2.65, -0.64);
+  k.light(0x9ec5ff, 5.21, 3.83, 8.37, 1.9, -2.42).userData.glazing = true;
+  decal(root, 9.75, 0.015, 0.25, 2.2, 2.0, 0xff9a48, 0.16);
   // Wardrobe on the north wall beside the window.
   // v4: the modeled walnut wardrobe (plinth, shadow-gap doors, pulls); v3 otherwise.
-  if (k.models.wardrobe) root.add(k.models.wardrobe);
+  if (k.models.wardrobe) {
+    k.models.wardrobe.position.z -= 0.7;
+    root.add(k.models.wardrobe);
+  }
   else {
     const wardrobeMat = k.std(0x3a2a1e, { map: k.woodMap, roughness: 0.7 });
-    k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.1);
-    k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -1.805);
+    k.box(root, 0.88, 2.1, 0.58, wardrobeMat, 6.87, 1.05, -2.8);
+    k.box(root, 0.006, 1.96, 0.01, k.std(0x0d0a08), 6.87, 1.08, -2.505);
     for (const x of [6.82, 6.92])
-      k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -1.795);
+      k.box(root, 0.018, 0.22, 0.025, steel, x, 1.1, -2.495);
   }
   // Rug under the foot of the bed.
   const bedRug = k.plane(
@@ -1054,9 +1057,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
     2.6,
     1.9,
     k.std(0xaca2bf, { map: k.rugMap }),
-    7.75,
+    8.8,
     rugTop,
-    -0.29,
+    -0.64,
   );
   bedRug.rotation.x = -Math.PI / 2;
   bedRug.userData.walkableFloor = true;
@@ -1064,20 +1067,20 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // Framed print above the bed.
   const bedPrintMap = k.canvasTexture(printPainter(1), 384, 256);
   if (!k.models.frames)
-    k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 9.285, 1.72, -0.29);
+    k.box(root, 0.03, 0.62, 0.92, k.std(0x1a1512), 10.335, 1.72, -0.64);
   const bedPrint = k.plane(
     root,
     0.84,
     0.54,
     k.std(0xffffff, { map: bedPrintMap }),
-    9.237,
+    10.287,
     1.72,
-    -0.29,
+    -0.64,
   );
   bedPrint.rotation.y = -Math.PI / 2;
   // Plant in the window corner.
   if (!k.models.plants)
-    k.cyl(root, 0.15, 0.12, 0.32, terracotta, 9.07, 0.16, -2.17);
+    k.cyl(root, 0.15, 0.12, 0.32, terracotta, 10.12, 0.16, -2.87);
   const leaf = k.std(0x41663a);
   for (let i = 0; i < (k.models.plants ? 0 : 16); i++) {
     const a = i * 2.39,
@@ -1086,9 +1089,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
       root,
       0.085,
       leaf,
-      9.07 + Math.cos(a) * 0.17,
+      10.12 + Math.cos(a) * 0.17,
       y,
-      -2.17 + Math.sin(a) * 0.17,
+      -2.87 + Math.sin(a) * 0.17,
     );
     l.scale.set(0.35, 1.6, 0.6);
     l.rotation.z = a;
@@ -1104,7 +1107,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
       k.metal,
       x,
       (bw.y0 + bw.y1) / 2,
-      -2.42,
+      bw.z - 0.02,
     );
   for (const y of [bw.y0, bw.y1])
     k.box(
@@ -1115,7 +1118,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
       k.metal,
       (bw.x0 + bw.x1) / 2,
       y,
-      -2.42,
+      bw.z - 0.02,
     );
   k.box(
     root,
@@ -1125,9 +1128,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
     darkWood,
     (bw.x0 + bw.x1) / 2,
     bw.y0 - 0.02,
-    -2.32,
+    bw.z + 0.08,
   );
-  decal(root, 8.25, 0.012, -1.7, 2.4, 1.8, 0x4ab1ed, 0.16);
+  decal(root, 8.77, 0.012, -2.4, 2.4, 1.8, 0x4ab1ed, 0.16);
   const windowWash = k.plane(
     root,
     2.2,
@@ -1370,8 +1373,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
     [4.96, -1.85, 3.0, 0.6],
     [5.85, -0.53, 0.6, 2.7],
     [3.23, -1.75, 0.95, 0.5],
-    [8.2, -0.29, 2.4, 2.1],
-    [6.87, -1.78, 1.1, 0.45],
+    [9.25, -0.64, 2.4, 2.1],
+    [6.87, -2.48, 1.1, 0.45],
     [8.33, 5.8, 2.1, 0.5],
     [6.15, 6.06, 1.0, 0.4],
   ] as const)

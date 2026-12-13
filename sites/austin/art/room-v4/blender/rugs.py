@@ -8,10 +8,10 @@ from lib import rbox, material
 
 TOP = 0.011  # the code-side pattern plane sits at TOP + 0.0005
 RUGS = {  # name: (cx, cz, w (x), d (z), side colour, binding colour, fringe)
-    "living": (0.45, 1.0, 3.2, 3.1, "#4a2b2e", "#2a1c1e", False),
+    "living": (0.45, .85, 3.2, 3.1, "#4a2b2e", "#2a1c1e", False),
     "kitchen": (4.9, -1.3, 2.0, 0.7, "#4f3743", "#2c2027", False),
     "hall": (5.25, 3.36, 4.4, 0.78, "#5a4236", "#30231c", False),
-    "bed": (7.75, -0.29, 2.6, 1.9, "#46424f", "#27242c", True),
+    "bed": (8.80, -.64, 2.6, 1.9, "#46424f", "#27242c", True),
 }
 
 

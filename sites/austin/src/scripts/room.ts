@@ -136,7 +136,7 @@ const HOTSPOTS: Record<string, HotspotDef> = {
   bed: {
     id: "bed",
     focusPosition: [7.0, 1.7, 1.55],
-    focusTarget: [8.4, 0.6, -0.3],
+    focusTarget: [9.45, 0.6, -0.65],
   },
   mirror: {
     id: "mirror",
@@ -153,7 +153,7 @@ const ROOM_STANCES: Record<
   living: { position: [0, 3.65], target: [-0.45, 1.3, -1.6] },
   kitchen: { position: [3.25, 1.95], target: [5.4, 1.05, -1.4] },
   hall: { position: [3.4, 3.35], target: [7.8, 1.5, 3.36] },
-  bedroom: { position: [6.95, 1.9], target: [8.7, 0.75, -0.6] },
+  bedroom: { position: [6.95, 1.9], target: [9.3, 0.75, -0.64] },
   bathroom: { position: [6.05, 4.75], target: [6.9, 1.2, 6.6] },
 };
 
@@ -834,7 +834,7 @@ async function initialize(
   scene.add(rugGroup);
   // v4 rugs: modeled bodies (thickness, bound edge, fringe) under the code-side
   // pattern planes, which lift to sit on top. All stay walkable for click-to-walk.
-  const rugTop = models.sets.rugs ? 0.0115 : 0.006;
+  const rugTop = models.sets.rugs ? 0.013 : 0.006;
   if (models.sets.rugs) {
     models.sets.rugs.traverse(
       (o: Object3D) => (o.userData.walkableFloor = true),
@@ -848,7 +848,7 @@ async function initialize(
     std(0xffffff, { map: rugMap }),
     0.45,
     rugTop,
-    1.0,
+    0.85,
   );
   rugOuter.rotation.x = -Math.PI / 2;
   rugOuter.userData.walkableFloor = true;
@@ -1003,15 +1003,18 @@ async function initialize(
     pillow.rotation.x = 0.22;
   }
   if (!livingModel) {
+    const table = new Group();
+    table.position.z = -0.55;
+    lounge.add(table);
     // v3 coffee table and clutter
-    box(lounge, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
+    box(table, 0.98, 0.055, 1.03, woodMat, 0.72, 0.42, 1.4);
     for (const x of [0.3, 1.13])
       for (const z of [0.97, 1.83])
-        box(lounge, 0.035, 0.4, 0.035, metal, x, 0.2, z);
-    box(lounge, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
+        box(table, 0.035, 0.4, 0.035, metal, x, 0.2, z);
+    box(table, 0.76, 0.025, 0.81, woodMat, 0.72, 0.12, 1.4);
     for (let i = 0; i < 5; i++) {
       const book = box(
-        lounge,
+        table,
         0.29,
         0.035,
         0.21,
@@ -1023,7 +1026,7 @@ async function initialize(
       book.rotation.y = i * 0.13;
     }
     const magazine = box(
-      lounge,
+      table,
       0.32,
       0.012,
       0.24,
@@ -1033,15 +1036,15 @@ async function initialize(
       1.63,
     );
     magazine.rotation.y = 0.25;
-    box(lounge, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
-    cyl(lounge, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
-    cyl(lounge, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
+    box(table, 0.26, 0.018, 0.18, std(0x344f5b), 0.47, 0.46, 1.3);
+    cyl(table, 0.045, 0.04, 0.09, std(0xd8cbb1), 0.92, 0.5, 1.12);
+    cyl(table, 0.036, 0.036, 0.002, std(0x28120b), 0.92, 0.546, 1.12);
     const mugHandleGeo = new TorusGeometry(0.029, 0.007, 6, 12);
     disposables.push(mugHandleGeo);
     const mugHandle = new Mesh(mugHandleGeo, std(0xd8cbb1));
     mugHandle.position.set(0.97, 0.51, 1.12);
-    lounge.add(mugHandle);
-    box(lounge, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
+    table.add(mugHandle);
+    box(table, 0.07, 0.018, 0.19, metal, 0.48, 0.46, 1.68);
   }
   // v4: side table, cup, coffee table and its clutter, and the dumbbells.
   adoptModel("living", lounge, "living_main");
@@ -1126,7 +1129,7 @@ async function initialize(
   if (deskModel) pool(-0.12, -1.86, 0.75, 0.85, 0x5fd8ea, 0.27);
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
-    [0.72, 1.4, 1.3, 1.5],
+    [0.72, 0.85, 1.3, 1.5],
     [-2, -1.3, 1.3, 1.2],
   ]) {
     const p = plane(
@@ -1171,10 +1174,10 @@ async function initialize(
     basic({ map: screenTexture, color: 0x65e4de }),
     2.65,
     2.05,
-    0.7,
+    0.85,
   );
   display.rotation.y = -Math.PI / 2;
-  box(lounge, 0.035, 0.82, 1.36, metal, 2.67, 2.05, 0.7);
+  box(lounge, 0.035, 0.82, 1.36, metal, 2.67, 2.05, 0.85);
   box(v3Setup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
   plane(
     setupGroup,
@@ -1718,7 +1721,7 @@ async function initialize(
       },
       {
         facing: "north",
-        plane: -2.47,
+        plane: apartment.bedroomWindow.z - 0.07,
         u0: apartment.bedroomWindow.x0,
         u1: apartment.bedroomWindow.x1,
         y0: apartment.bedroomWindow.y0,

@@ -24,8 +24,8 @@ const sofa: Spot = {
   yaw: -1.42,
 };
 const bed: Spot = {
-  at: [7.86, 0.61, 0.04],
-  approach: [7.88, 0, 1.13],
+  at: [8.91, 0.61, -0.31],
+  approach: [8.93, 0, 0.78],
   yaw: -0.63,
 };
 const shelf: Spot = {

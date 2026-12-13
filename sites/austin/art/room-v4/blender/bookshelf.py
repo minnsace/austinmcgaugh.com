@@ -81,7 +81,7 @@ def build(seed=11):
         if flat:
             # lie on its side: rotate about the shelf's x axis (three x), spine still facing +x
             R = Matrix.Rotation(math.pi / 2, 4, "X")
-            M = Matrix.Translation(lib.T(0, y0 + w / 2, z)) @ R
+            M = Matrix.Translation(lib.T(0, y0 + w / 2, z - h / 2)) @ R
         else:
             # Positive lean tips the top toward +z, about the bottom edge on that side.
             piv = lib.T(0, 0, (w / 2) * (1 if lean > 0 else -1))
@@ -99,7 +99,7 @@ def build(seed=11):
         z = Z0 + T + 0.01
         zend = Z1 - T - 0.01
         kind = plan[ci]
-        reserve = 0.2
+        reserve = 0.22
         dirn = 1 if ci % 2 == 0 else -1  # rows grow from the low-z end on even shelves
         start = z if dirn == 1 else zend
         limit = (zend - reserve - 0.12) if dirn == 1 else (z + reserve + 0.12)
@@ -124,11 +124,9 @@ def build(seed=11):
         rz = (zend - reserve / 2) if dirn == 1 else (z + reserve / 2)
         if "stack" in kind:
             yy = base
-            for _ in range(rnd.choice((3, 4))):
-                w = rnd.uniform(0.025, 0.045)
-                parts += book(rz + rnd.uniform(-0.01, 0.01), w, rnd.uniform(0.15, 0.2), rnd.uniform(0.18, 0.22), yy,
-                              flat=True)
-                yy += w
+            for i, w in enumerate((.042, .038, .029, .024)):
+                parts += book(rz, w, .202-i*.009, .214-i*.008, yy, flat=True)
+                yy += w + .0008
         elif "vase" in kind:
             parts.append(lathe(col, "vase", [(0.0, 0.0), (0.045, 0.0), (0.055, 0.05), (0.05, 0.12), (0.03, 0.17),
                                              (0.026, 0.2), (0.03, 0.21), (0.026, 0.212), (0.022, 0.2), (0.0, 0.03)],

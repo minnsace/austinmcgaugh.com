@@ -159,7 +159,8 @@ def build():
     cx = (x0 + x1) / 2
     W = x1 - x0
     C.append(rbox(col, "n_plinth", W, 0.10, 0.50, (cx, 0.05, -2.15), bevel=0.002, mat=plinth))
-    C.append(rbox(col, "n_carcass", W, 0.78, 0.58, (cx, 0.49, -2.11), bevel=0.003, mat=cab))
+    case = rbox(col, "n_carcass", W, 0.78, 0.58, (cx, 0.49, -2.11), bevel=0.003, mat=cab)
+    C.append(cut(case, rbox(col, "cut_sump", .594, .30, .445, (4.45,.79,-2.06), bevel=.014)))
     FRONT = -1.8095
     units = [(3.63, 4.15, "drawers"), (4.15, 4.75, "sink"), (4.75, 5.35, "drawers"), (5.35, 5.70, "door")]
     for (a, b, kind) in units:
@@ -189,14 +190,15 @@ def build():
     hole = rbox(col, "cut_sink", 0.54, 0.2, 0.38, (4.45, 0.90, -2.06), bevel=0.02, segs=4)
     cut(top, hole)
     C.append(top)
-    basin = rbox(col, "n_basin", 0.56, 0.21, 0.40, (4.45, 0.775, -2.06), bevel=0.025, segs=4, mat=steel)
-    inner = rbox(col, "cut_basin", 0.52, 0.22, 0.36, (4.45, 0.80, -2.06), bevel=0.02, segs=4)
+    basin = rbox(col, "n_basin", .586, .214, .432, (4.45, .777, -2.06), bevel=0.025, segs=4, mat=steel)
+    inner = rbox(col, "cut_basin", .548, .22, .388, (4.45, 0.80, -2.06), bevel=0.02, segs=4)
     cut(basin, inner)
     C.append(basin)
     C.append(cyl(col, "n_drain", 0.035, 0.035, 0.004, (4.45, 0.692, -2.06), segs=24, mat=steel))
     C.append(cyl(col, "n_drain_hole", 0.02, 0.02, 0.005, (4.45, 0.693, -2.06), segs=16, bevel=0, mat=black))
     # Mixer tap: gooseneck behind the basin.
-    C.append(cyl(col, "n_tap_base", 0.026, 0.028, 0.03, (4.45, 0.935, -2.32), segs=24, mat=steel))
+    C.append(cyl(col, "seal", .033, .032, .006, (4.45,.922,-2.32), segs=32, mat=black))
+    C.append(cyl(col, "n_tap_base", 0.026, 0.028, 0.03, (4.45, .938, -2.32), segs=24, mat=steel))
     C.append(tube(col, "n_tap", [(4.45, 0.94, -2.32), (4.45, 1.20, -2.32), (4.45, 1.30, -2.26),
                                  (4.45, 1.27, -2.18), (4.45, 1.18, -2.15)], 0.012, mat=steel, segs=16))
     C.append(cyl(col, "n_tap_tip", 0.014, 0.014, 0.025, (4.45, 1.17, -2.15), segs=16, mat=steel))

@@ -7,7 +7,7 @@ just in front of these bezels); keyboard with keycaps and an underglow strip
 (hook `kb_glow`); mouse; two speakers; headset on a stand; architect lamp
 (bulb hook `lampshade_desk`); PC tower on the floor at (-0.29, -2.05) with a
 glass side panel (hook `pc_glass`) and a lit interior (hook `pc_glow`); a
-gaming chair tucked in at (-0.51, -1.24).
+gaming chair tucked in at (-0.36, -1.24).
 """
 import math
 
@@ -172,7 +172,7 @@ def build():
                       bevel=0, mat=glass))
 
     # ---- Ergonomic mesh chair, pushed back and turned out toward the room ----
-    cx, cz = -0.51, -1.24
+    cx, cz = -0.36, -1.24
     chair = []
     chair.append(cyl(col, "ch_hub", 0.03, 0.035, 0.06, (cx, 0.10, cz), segs=16, mat=steel))
     for i in range(5):

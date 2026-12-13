@@ -33,10 +33,18 @@ const HOTSPOT_FOCI = [
   { x: 6.15, z: 5.25 }, // bathroom mirror
 ];
 
-test("apartment is roughly 12 m × 9 m and the living room is unchanged", () => {
-  assert.equal(APARTMENT_BOUNDS.maxX - APARTMENT_BOUNDS.minX, 12);
-  assert.equal(APARTMENT_BOUNDS.maxZ - APARTMENT_BOUNDS.minZ, 9);
+test("apartment is 13.05 m × 9.7 m and the living room is unchanged", () => {
+  assert.equal(APARTMENT_BOUNDS.maxX - APARTMENT_BOUNDS.minX, 13.05);
+  assert.equal(APARTMENT_BOUNDS.maxZ - APARTMENT_BOUNDS.minZ, 9.7);
   assert.deepEqual(ROOMS.living, { minX: -2.7, maxX: 2.7, minZ: -2.4, maxZ: 4.2 });
+});
+
+test("walk around both sides and the foot of the expanded bedroom", () => {
+  for (const point of [{ x: 9.5, z: -2.62 }, { x: 7.68, z: -0.64 }, { x: 9.82, z: 1.36 }]) {
+    assert.equal(roomAt(point), "bedroom");
+    assert.ok(canStand(point));
+    assert.ok(routeTo(STANCES.living, point)?.length);
+  }
 });
 
 test("bounds, walls and furniture reject a player footprint", () => {
@@ -96,7 +104,8 @@ test("every stance and hotspot is reachable from every other without crossing fu
 
 test("floor walking rejects blocked straight lines while glides route around", () => {
   const a = { x: 0.7, z: 2.6 },
-    b = { x: 1.1, z: 0.4 };
+    b = { x: 1.1, z: -0.15 }; // beyond the recentered table
+  assert.equal(canStand({ x: 1.1, z: 0.4 }), false);
   assert.equal(clearLine(a, b), false);
   assert.ok(routeTo(a, b).length > 1);
   assert.deepEqual(routeTo(a, { x: 2.1, z: 1 }), []);
