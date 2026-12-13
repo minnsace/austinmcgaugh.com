@@ -15,3 +15,4 @@
 - 2026-12-12 19:03:58 -06:00 · 1b05fc6 · feat: reshape Mia from standing proportions and rebuild eyes and limb contours
 - 2026-12-12 19:07:30 -06:00 · 27c2923 · feat: rebuild workstation to scale with a task light, monitors, cable loom and seating
 - 2026-12-12 19:10:30 -06:00 · 7b4d151 · feat: mount MINNSACE on centered rails with stand-offs, cable and paired rose spill
+- 2026-12-12 19:26:26 -06:00 · df0f166 · feat: light the hall and adjoining rooms from modeled fixtures and tune the KC window spill

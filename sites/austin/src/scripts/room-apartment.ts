@@ -1265,7 +1265,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
     mirrorGroup,
     0.72,
     0.9,
-    k.std(0x0b1116, { metalness: 0.76, roughness: 0.29 }),
+    // Satin cover glass. Keep the reflected vanity bar off the numerals.
+    k.std(0x0b1116, { metalness: 0.31, roughness: 0.61 }),
     6.15,
     1.62,
     6.574,
