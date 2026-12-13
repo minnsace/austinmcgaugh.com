@@ -1,8 +1,8 @@
 """Set 5 — Mia's cat tree (living room, window wall), centre (-2.32, 3.29).
 
 Weighted carpeted base, sisal-wound posts, an enclosed cubby whose round
-entrance faces the room, two platforms, and a top perch raised to 1.50 m
-with a fleece donut bed, so Mia (set 6) curls at eye level. A pom-pom toy
+entrance faces the room, two platforms, and a braced tray with a fleece rim
+around the fitted cardboard lounge, so Mia (set 6) curls at eye level. A pom-pom toy
 hangs from the middle platform.
 """
 import math
@@ -11,7 +11,7 @@ import lib
 from lib import rbox, cyl, lathe, tube, material
 
 CX, CZ = -2.32, 3.29
-PERCH_TOP = 1.50
+PERCH_TOP = 1.598
 
 
 def build():
@@ -56,16 +56,16 @@ def build():
     # Platforms.
     parts.append(rbox(col, "plat_low", 0.42, 0.035, 0.38, at(0.1, 0.56, 0.16), bevel=0.01, mat=carpet))
     parts.append(rbox(col, "plat_mid", 0.40, 0.035, 0.40, at(-0.06, 0.98, -0.12), bevel=0.01, mat=carpet))
-    # Top perch: round board with a fleece donut bed.
-    parts.append(cyl(col, "perch", 0.25, 0.25, 0.035, at(-0.05, PERCH_TOP - 0.0175, 0), segs=48, bevel=0.008,
-                     mat=carpet))
-    bolster = lathe(col, "bed_bolster",
-                    [(0.19 + 0.045 * math.cos(t), 0.045 * math.sin(t)) for t in
-                     [i * 2 * math.pi / 14 for i in range(14)]],
-                    at(-0.05, PERCH_TOP + 0.04, 0), segs=48, mat=fleece, levels=1, closed=True)
-    parts.append(bolster)
-    parts.append(lathe(col, "bed_pad", [(0.0, 0.0), (0.19, 0.0), (0.195, 0.012), (0.19, 0.026), (0.0, 0.03)],
-                       at(-0.05, PERCH_TOP, 0), segs=48, mat=fleece, levels=1))
+    # Socket over the sisal upright, two braces under the front corners.
+    parts.append(cyl(col,'socket',.072,.065,.074,at(-.12,1.505,-.04),segs=32,bevel=.006,mat=dark))
+    for s in [-1,1]:
+        parts.append(tube(col,'strut',[at(-.12,1.26,-.04),at(.138,1.548,s*.213)],.024,mat=carpet,segs=14))
+    parts.append(cyl(col,'join',.069,.069,.067,at(-.12,1.278,-.04),segs=24,bevel=.006,mat=dark))
+    parts.append(rbox(col,'tray',.536,.059,.674,at(-.05,PERCH_TOP-.0295,0),.021,4,carpet))
+    # Padded rails enclose the replaceable, flush corrugation insert.
+    for s in [-1,1]:
+        parts.append(rbox(col,'end',.51,.089,.064,at(-.05,1.633,s*.303),.031,5,fleece))
+        parts.append(rbox(col,'rim',.066,.087,.572,at(-.05+s*.229,1.632,0),.031,5,fleece))
     # Pom-pom toy on a cord from the middle platform's front edge.
     parts.append(tube(col, "toy_cord", [at(0.12, 0.962, 0.06), at(0.125, 0.86, 0.065), at(0.13, 0.76, 0.07)],
                       0.0018, mat=dark, segs=6))

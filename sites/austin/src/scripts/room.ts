@@ -106,7 +106,7 @@ const HOTSPOTS: Record<string, HotspotDef> = {
   bible: {
     id: "bible",
     focusPosition: [-1.45, 1.12, 0.25],
-    focusTarget: [-2.32, 0.6, -0.5],
+    focusTarget: [-2.32, 0.6, -0.032],
   },
   setup: {
     id: "desk",
@@ -121,7 +121,7 @@ const HOTSPOTS: Record<string, HotspotDef> = {
   chair: {
     id: "chair",
     focusPosition: [-0.85, 1.35, -0.25],
-    focusTarget: [-2.0, 0.7, -1.3],
+    focusTarget: [-2.0, 0.7, -0.863],
   },
   cat: {
     id: "cat",
@@ -581,13 +581,6 @@ async function initialize(
   ceiling.rotation.x = Math.PI / 2;
   for (const z of [-2.25, 0, 2.25, 4.05])
     box(roomGroup, 5.4, 0.13, 0.13, metal, 0, 3.17, z);
-  box(roomGroup, 5.4, 0.12, 0.06, woodMat, 0, 0.06, -2.36);
-  for (const [z0, z1] of [
-    [-2.4, -2.2],
-    [-0.6, 2.75],
-    [3.95, 4.2],
-  ])
-    box(roomGroup, 0.06, 0.12, z1 - z0, woodMat, 2.67, 0.06, (z0 + z1) / 2);
   // The twin conduits and their brackets are in the finish carpentry.
 
   // ---- Hotspot registry ----
@@ -819,8 +812,8 @@ async function initialize(
 
   // ---- Reading corner: armchair, side table, the Bible ----
   const chairGroup = new Group();
-  chairGroup.position.set(-2.0, 0, -1.3);
-  chairGroup.rotation.y = 0.6;
+  chairGroup.position.set(-2.0, 0, -0.863);
+  chairGroup.rotation.y = 1.065;
   scene.add(chairGroup);
   const leather = std(0xffffff, {
     map: leatherMap,
@@ -864,14 +857,14 @@ async function initialize(
   const tableWood = std(0x5e4128);
   if (!livingModel) {
     // v3 side table and cup
-    cyl(tableGroup, 0.27, 0.27, 0.035, tableWood, -2.32, 0.56, -0.5);
-    cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.5);
-    cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.5);
-    cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.1, 0.615, -0.64);
+    cyl(tableGroup, 0.234, 0.234, 0.035, tableWood, -2.32, 0.56, -0.032);
+    cyl(tableGroup, 0.03, 0.03, 0.54, tableWood, -2.32, 0.28, -0.032);
+    cyl(tableGroup, 0.16, 0.18, 0.025, tableWood, -2.32, 0.015, -0.032);
+    cyl(tableGroup, 0.035, 0.03, 0.07, std(0xb8b0a4), -2.16, 0.615, -0.118);
   }
 
   const bibleGroup = new Group();
-  bibleGroup.position.set(-2.34, 0.578, -0.46);
+  bibleGroup.position.set(-2.363, 0.578, -0.018);
   bibleGroup.rotation.y = 0.4;
   scene.add(bibleGroup);
   if (!livingModel) {
@@ -1185,7 +1178,7 @@ async function initialize(
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
     [0.72, 0.85, 1.3, 1.5],
-    [-2, -1.3, 1.3, 1.2],
+    [-2, -0.863, 1.25, 1.15],
   ]) {
     const p = plane(
       lounge,
@@ -2139,6 +2132,7 @@ async function initialize(
       host.dataset.look = "drag";
     }
   };
+  if (!canvas.requestPointerLock) lookButton.setAttribute("disabled", "");
   lookButton.onclick = requestLook;
   document.addEventListener(
     "pointerlockchange",
@@ -2422,6 +2416,7 @@ async function initialize(
     if (
       e.pointerType === "mouse" &&
       !e.altKey &&
+      host.dataset.look !== "drag" &&
       typeof canvas.requestPointerLock === "function"
     ) {
       requestLook();

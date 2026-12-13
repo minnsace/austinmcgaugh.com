@@ -1,6 +1,8 @@
+import { bindLeg } from "./mia-leg";
 import { footfall, strideLength, pileHeight } from "./gait";
 import {
   Group,
+  type Mesh,
   Vector3,
   BufferAttribute,
   CatmullRomCurve3,
@@ -30,9 +32,9 @@ const bed: Spot = {
   yaw: -0.63,
 };
 const shelf: Spot = {
-  at: [-2.31, 1.55, 2.27],
+  at: [-2.31, 1.568, 2.27],
   approach: [-1.6, 0, 2.27],
-  via: [[-2.18, 0.87, 2.27]],
+  via: [[-2.18, 0.888, 2.27]],
   yaw: 1.65,
 };
 const floor = (x: number, z: number, yaw = 0): Spot => ({
@@ -47,6 +49,7 @@ const spots: Record<string, Spot> = {
   shelf,
   rug: floor(-0.63, 1.7),
   post: floor(-1.77, 3.26, -1.57),
+  food: floor(-1.91, 2.728, -Math.PI / 2),
   kitchen: floor(4.28, -1.03),
   hall: floor(4.1, 3.33),
   toy: floor(-1.49, 2.55),
@@ -72,7 +75,7 @@ const offers: Offer[] = [
   ["drape", "tree", [0.92, 0, 0.08, 0, 0]],
   ["sphinx", "sofa", [0.84, 0, 0.1, 0.15, 0]],
   ["groom", "rug", [0.24, 0, 0.26, 0, 0.1]],
-  ["snack", "kitchen", [0, 1, 0, 0, 0]],
+  ["snack", "food", [0, 1, 0, 0, 0]],
   ["scratch", "post", [0, 0, 0.2, 0, 0.63]],
   ["explore", "hall", [0, 0, 0.85, 0.06, 0]],
   ["greet", "rug", [0, 0, 0.08, 0.95, 0]],
@@ -146,9 +149,9 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
         o.material.sheen = 0.115;
         o.material.sheenColor.set(0x758090);
       }
-      o.material.color.multiplyScalar(0.79);
-      o.material.emissive.set(0x30323c);
-      o.material.emissiveIntensity = 0.16;
+      o.material.color.multiplyScalar(0.93);
+      o.material.emissive.set(0x474e60);
+      o.material.emissiveIntensity = 0.28;
     }
   });
   const legs: any[] = [],
@@ -162,19 +165,8 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       const k = (rear ? "Hind" : "Fore") + id,
         z = rear ? -0.111 : 0.078,
         x = 0.052 * s;
-      const lower = joint(k + "Lower", x, 0.048, z + 0.021);
-      const metatarsal = rear ? lower.clone() : null;
-      if (metatarsal) model.add(metatarsal);
-      legs.push({
-        rear,
-        s,
-        x,
-        z,
-        upper: joint(k + "Upper", x, 0.076, z),
-        lower,
-        metatarsal,
-        paw: joint(k + "Paw", x, 0.021, z + 0.039),
-      });
+      const skin = bindLeg(model.getObjectByName(k + "Skin") as Mesh);
+      legs.push({ rear, s, x, z, skin, paw: new Group(), plant: null });
     }
   }
   const mouse = lounge?.getObjectByName("Mouse");
@@ -460,11 +452,12 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     const look = time < attention || act === "greet",
       awake =
         travel || !rest || act === "sphinx" || look || (age < 1.4 && time > 3);
+    const eating = act === "snack" && !travel;
     const bow =
       act === "groom" && !travel
         ? 0.5 + 0.39 * Math.sin(time * 5)
-        : act === "snack" && !travel
-          ? 0.6
+        : eating
+          ? 0.92
           : 0;
     head.position.set(
       0.027 * settle + 0.004 * sway,
@@ -473,8 +466,8 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
         lift * 1.29 +
         0.004 * breath -
         0.068 * drape -
-        0.1 * bow,
-      0.17 + 0.055 * up + 0.144 * drape + 0.08 * side,
+        (eating ? 0.16 : 0.1) * bow,
+      0.17 + 0.055 * up + (eating ? 0.085 : 0) + 0.144 * drape + 0.08 * side,
     );
     ruff.position
       .copy(head.position)
@@ -525,7 +518,8 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
     body.position.y += floorLift;
     head.position.y += floorLift;
     ruff.position.y += floorLift;
-    for (const { rear, s, x, z, upper, lower, metatarsal, paw } of legs) {
+    for (const leg of legs) {
+      const { rear, s, x, z, skin, paw } = leg;
       const cycle = footfall(walk, rear, s, act === "zoom");
       const reach = motion && !hop ? cycle.reach : 0;
       const raise = motion && !hop ? cycle.height : 0;
@@ -553,52 +547,46 @@ export function resident(root: Group, lounge: Group, host: HTMLElement) {
       );
       if (!travel && act === "cover" && !rear && s < 0)
         ankle.set(0.035, 0.102, 0.194);
+      // Keep stance in world coordinates through turns and short pauses.
+      if (motion && !hop) {
+        const ground = root.localToWorld(ankle.clone());
+        ground.y = 0;
+        if (raise === 0) leg.plant ??= ground.clone();
+        else leg.plant = null;
+        if (leg.plant) ground.copy(leg.plant);
+        ground.y = 0.017 + pileHeight(ground) + raise;
+        ankle.copy(root.worldToLocal(ground));
+      } else leg.plant = null;
       const hip = new Vector3(
-        x * 0.78 + 0.004 * sway,
-        0.084 + lift + floorLift,
+        x * (0.78 - up * 0.34) + (rear ? -0.003 : 0.011) * up + 0.004 * sway,
+        0.084 + lift + 0.017 * up + floorLift,
         z * (0.87 + 0.31 * up),
       );
       const heel = ankle.clone();
-      heel.y += 0.009;
-      heel.z -= 0.008;
+      heel.y += 0.012;
+      heel.z -= 0.014;
       const hock = heel.clone();
       if (rear) {
         hock.y += 0.065 * up;
         hock.z -= up * (0.043 + 0.19 * reach);
+      } else {
+        hock.y += 0.039 * up;
+        hock.z -= 0.004 * up;
       }
       const axis = hock.clone().sub(hip);
       // Stifle points towards the head, elbow points back. Fold the limb
       // under the chest as she settles. Keep the feet inside the shoulders.
       const bend = Math.sqrt(
-        Math.max(0, (rear ? 0.086 : 0.112) ** 2 - axis.lengthSq() / 4),
+        Math.max(0, (rear ? 0.09 : 0.092) ** 2 - axis.lengthSq() / 4),
       );
       const knee = hip
         .clone()
         .lerp(hock, 0.5)
         .addScaledVector(
           new Vector3(0, axis.z, -axis.y).normalize(),
-          (rear ? 1 : -1) * bend * (0.26 + 0.74 * up),
+          (rear ? 0.86 : -0.52) * bend * (0.26 + 0.74 * up),
         );
-      function connect(
-        j: Group,
-        a: Vector3,
-        b: Vector3,
-        length: number,
-        width = 1,
-      ) {
-        j.position.lerpVectors(a, b, 0.5);
-        j.scale.set(width, (a.distanceTo(b) + 0.019) / length, width);
-        j.quaternion.setFromUnitVectors(
-          new Vector3(0, 1, 0),
-          a.clone().sub(b).normalize(),
-        );
-      }
-      connect(upper, hip, knee, 0.136);
-      connect(lower, knee, hock, 0.098, rear ? 1.18 : 1);
-      if (metatarsal) {
-        metatarsal.visible = up > 0.09;
-        if (metatarsal.visible) connect(metatarsal, hock, heel, 0.098, 0.86);
-      }
+      skin(hip, knee, hock, heel, ankle);
       paw.position.copy(ankle);
       paw.rotation.x = hop ? 0.68 : raise * 6;
     }

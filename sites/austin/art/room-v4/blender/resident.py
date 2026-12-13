@@ -30,7 +30,7 @@ def coat(mat):
     for y in range(512):
         for x in range(512):
             streak[x]=.78*streak[x]+rng.uniform(-.034,.034)
-            v=.215+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
+            v=.264+streak[x]+.013*math.cos(x*.14+math.sin(y*.06))
             i=4*(y*512+x)
             a[i:i+4]=[v*.89,v*.975,v*1.135,1]
     tex.pixels.foreach_set(a)
@@ -80,7 +80,7 @@ def face_coat(ob):
                 return math.exp(-((x-a)/w)**2-((y-b)/h)**2)
             u=(i+int(.13*y*math.sin(.023*i)))%512
             streak[u]=.75*streak[u]+rng.uniform(-.038,.038)
-            level=.217+streak[u]+.067*g(9,-35,25,17)
+            level=.266+streak[u]+.067*g(9,-35,25,17)
             level-=.099*g(29,4,19,12)+.039*g(0,-8,9,18)
             level+=.036*g(32,17,17,6)-.034*g(3+.16*y,39,3.7,18)
             level-=.031*g(13+.29*y,38,4,17)
@@ -107,7 +107,7 @@ def build():
     col=lib.clear_collection('MiaResident')
     fur=flat('blue_smoke','#666974',.91)
     coat(fur)
-    down=flat('blue_down','#343944',.91)
+    down=flat('blue_down','#505663',.91)
     shadow=flat('earvelvet','#392f39',.95)
     dark=flat('kohl','#211e27',.78)
     nose=flat('slate','#3c3138',.5)
@@ -218,33 +218,34 @@ def build():
     for s in [-1,1]:
         fs.append(o(P(.005*s,-.017,.082),(.0018,.00125,.001),dark,12))
     join(fs,'Head')
+    # Each leg is a single welded surface. Rest height encodes the bind
+    # station so meshopt can reorder the vertices without losing weights.
     for s in [-1,1]:
         for back in (False,True):
-            x=.052*s; z=-.111 if back else .078
             key=('Hind' if back else 'Fore')+('L' if s<0 else 'R')
-            # The proximal limb is full at the hip and narrows into the knee.
-            limb=o((x,.076,z),(.033 if back else .026,.068,.044 if back else .031),fur)
-            for v in limb.data.vertices:
-                t=v.co.z/.076
-                v.co.x*=.94+.19*t
-                v.co.y*=.9+.23*t
-                v.co.y+=(.007 if back else -.005)*(1-t*t)
-            skin(limb);limb.name=key+'Upper'
-            shin=o((x,.048,z+.021),(.0175,.049,.019),fur,24)
-            for v in shin.data.vertices:
-                t=v.co.z/.049
-                v.co.x*=1+.14*t; v.co.y*=1+.09*t
-            skin(shin);shin.name=key+'Lower'
-            # Single continuous metacarpal silhouette, compressed plantar plane,
-            # shallow fur furrows between toes, no bead-shaped toe meshes.
-            paw=o((x,.021,z+.039),(.019,.0185,.029),fur,32)
-            for v in paw.data.vertices:
-                t=-v.co.y/.029
-                v.co.x*=1+.16*t
-                v.co.z=max(-.017,v.co.z-.003*t+.005*max(0,-t))
-                g=sum(math.exp(-((v.co.x-k)/.0016)**2) for k in [-.0105,0,.0105])*max(0,t)**2
-                v.co.y+=.00125*g;v.co.z-=.0018*g
-            skin(paw);paw.name=key+'Paw'
+            profile=[(0,.012,.018),(3,.033,.052) if back else (3,.028,.037),
+                     (7,.033,.046) if back else (7,.026,.032),
+                     (11,.025,.032),(16,.019,.022),(21,.015,.017),
+                     (26,.013,.014),(29,.016,.016),(32,.02,.016),
+                     (35,.021,.014),(37,.016,.011),(38,.011,.008),(39,.002,.002)]
+            bm=bmesh.new()
+            prev=None
+            for i in range(40):
+                (a,w,d),(b,u,v)=next((a,b) for a,b in zip(profile,profile[1:]) if a[0]<=i<=b[0])
+                f=(i-a)/(b-a)
+                ring=[]
+                for j in range(16):
+                    t=math.pi*j/8
+                    ring.append(bm.verts.new(T((w+(u-w)*f)*math.cos(t),.3*(1-i/39),(d+(v-d)*f)*math.sin(t))))
+                if prev:
+                    for j in range(16):
+                        bm.faces.new((prev[j-1],prev[j],ring[j],ring[j-1]))
+                else: bm.faces.new(list(reversed(ring)))
+                prev=ring
+            bm.faces.new(ring)
+            limb=lib._mesh_obj(key+'Skin',bm,col)
+            limb.data.materials.append(fur)
+            skin(limb)
     pts=[(-.014,.076,-.175),(-.095,.049,-.199),(-.146,.038,-.136),(-.149,.035,-.039),(-.132,.031,.068),(-.09,.032,.137),(-.038,.031,.159)]
     tube(col,'Tail',pts,.0178,mat=down,segs=16,radii=[1,1.16,1.2,1.13,1,.88,.62])
     o(pts[-1],(.011,.011,.011),down,16).name='Tip'
@@ -273,14 +274,36 @@ def props():
     honey=flat('honey','#d5ad76',.94)
     black=flat('tweed','#312d33',.85)
     oat=flat('oat','#e8cca7',.89)
-    x,y,z=-2.37,1.598,3.29
+    home=x,y,z=-2.37,1.598,3.29
     items=[rbox(col,'board',.39,.038,.546,(x,y+.018,z),.006,3,kraft)]
     for s in [-1,1]:
         items.append(rbox(col,'lip',.394,.064,.016,(x,y+.032,z+s*.266),.004,2,honey))
         items.append(rbox(col,'edge',.014,.05,.52,(x+s*.19,y+.025,z),.004,2,kraft))
     for i in range(93):
         items.append(rbox(col,'flute',.36,.003,.003,(x,y+.039,z-.252+.0055*i),0,1,honey))
+    # Low ceramic dishes on nonslip mats, along perpendicular walls.
+    sky=flat("lagoon glaze","#5797a3",.19)
+    water=flat("water","#74cbd5",.07,.24)
+    clay=flat("rust glaze","#c96943",.22)
+    kibble=[flat("biscuit","#97502e",.86),flat("roast","#65311e",.86)]
+    rng=random.Random(37)
+    for x,z,glaze in [(-2.32,2.728,clay),(1.61,3.888,sky)]:
+        items.append(cyl(col,"mat",.195,.196,.009,(x,.005,z),40,.003,black))
+        items.append(lib.lathe(col,"dish",[(.055,0),(.124,0),(.139,.009),(.141,.019),
+            (.125,.068),(.122,.074),(.11,.075),(.105,.07),(.104,.035),
+            (.088,.017),(.028,.017)],(x,.009,z),40,oat,0))
+        items.append(lib.lathe(col,'band',[(.14,0),(.134,.019)],(x,.034,z),40,glaze,0,caps=False))
+        if glaze==sky:
+            items.append(cyl(col,'water',.103,.103,.009,(x,.064,z),48,.002,water))
+            items.append(tube(col,'glint',[(x+.091*math.cos(t*.1),.069,z+.091*math.sin(t*.1)) for t in range(8)],.0018,mat=oat))
+        else:
+            items.append(cyl(col,'meal',.101,.101,.043,(x,.048,z),32,.002,kibble[1]))
+            for n in range(55):
+                t=n*2.4
+                r=.092*math.sqrt(n/55)
+                items.append(cyl(col,'pellet',.013,.014,.014,(x+r*math.cos(t),.073+.024*(1-r/.092)+rng.random()*.006,z+r*math.sin(t)),7,0,kibble[n%2]))
     join(items,'Lounge')
+    x,y,z=home
     q=(x+.114,y+.068,z-.196)
     parts=[oval(col,'mouse',q,(.052,.024,.024),oat)]
     for i in range(4):

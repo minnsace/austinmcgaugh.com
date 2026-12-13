@@ -47,6 +47,13 @@ test("walk around both sides and the foot of the expanded bedroom", () => {
   }
 });
 
+test("the reading chair and window seat have a clear approach", () => {
+  for (const p of [{ x: -1.25, z: -0.46 }, { x: 8.55, z: -2.1 }, { x: 8.7, z: 1.38 }]) {
+    assert.ok(canStand(p));
+    assert.ok(routeTo(STANCES.living, p)?.length);
+  }
+});
+
 test("bounds, walls and furniture reject a player footprint", () => {
   assert.equal(canStand(STANCES.living), true);
   for (const b of FURNITURE)

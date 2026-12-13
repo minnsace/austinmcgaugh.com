@@ -379,27 +379,6 @@ export function buildApartment(k: Kit): ApartmentHandle {
   floors.push(bathFloor);
   const ceil = k.plane(root, 7.77, 9.82, ceiling, 6.585, WALL_HEIGHT, 1.81);
   ceil.rotation.x = Math.PI / 2;
-  // Skirting boards make every wall base read, and give contact AO an edge.
-  const skirt = (x0: number, x1: number, z0: number, z1: number) =>
-    k.box(
-      root,
-      Math.max(0.02, x1 - x0),
-      0.1,
-      Math.max(0.02, z1 - z0),
-      darkWood,
-      (x0 + x1) / 2,
-      0.05,
-      (z0 + z1) / 2,
-    );
-  skirt(kitchen.minX, kitchen.minX + 0.02, -0.6, 2.4);
-  skirt(hall.minX, 3.3, 2.53, 2.55);
-  skirt(4.5, 6.7, 2.53, 2.55);
-  skirt(7.6, hall.maxX, 2.53, 2.55);
-  skirt(hall.minX, 5.5, 4.18, 4.2);
-  skirt(6.3, hall.maxX, 4.18, 4.2);
-  skirt(bedroom.maxX - 0.02, bedroom.maxX, -3.1, 2.4);
-  skirt(bedroom.minX, bedroom.minX + 0.02, -2.5, 2.4);
-
   // Narrow shadow reveals at the wall/ceiling junctions.
   for (const r of [kitchen, hall, bedroom, ROOMS.bathroom]) {
     const cx = (r.minX + r.maxX) / 2,
@@ -1407,6 +1386,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
     [3.23, -1.75, 0.95, 0.5],
     [9.25, -0.64, 2.4, 2.1],
     [6.87, -2.48, 1.1, 0.45],
+    [8.36, -2.76, 2.15, 0.74],
+    [8.96, 2.01, 2.23, 0.8],
     [8.33, 5.8, 2.1, 0.5],
     [6.15, 6.06, 1.0, 0.4],
   ] as const)
@@ -1440,6 +1421,9 @@ export function buildApartment(k: Kit): ApartmentHandle {
     opacity: 0.5,
     depthWrite: false,
   });
+  // One walnut profile, cut around open frames and the entry casing.
+  const skirting = k.std(0x68412c, { roughness: 0.54 });
+  const bead = k.std(0x986743, { roughness: 0.48 });
   const allRooms = Object.values(ROOMS);
   for (const r of allRooms) {
     const sides: {
@@ -1471,6 +1455,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
             number,
           ],
       );
+      const south = side.along === "x" && side.fixed === r.maxZ;
+      if (r === ROOMS.living && south) cuts.push([-0.139, 1.239]);
       let from = side.a;
       for (const [c0, c1] of [
         ...cuts.sort((p, q) => p[0] - q[0]),
@@ -1480,6 +1466,30 @@ export function buildApartment(k: Kit): ApartmentHandle {
         if (to - from > 0.05) {
           const len = to - from,
             mid = (from + to) / 2;
+          const alongX = side.along === "x";
+          const lining = r === hall && south ? 0.061 : 0;
+          const trim = (
+            depth: number,
+            height: number,
+            y: number,
+            mat: typeof bead,
+          ) => {
+            const fixed = side.fixed + side.inward * (lining + depth / 2);
+            const run = len - (alongX ? 0 : depth * 2);
+            if (run > 0)
+              k.box(
+                root,
+                alongX ? run : depth,
+                height,
+                alongX ? depth : run,
+                mat,
+                alongX ? mid : fixed,
+                y,
+                alongX ? fixed : mid,
+              );
+          };
+          trim(0.022, 0.11, 0.055, skirting);
+          trim(0.027, 0.012, 0.116, bead);
           const wallStrip = k.plane(root, len, 0.32, aoWall, 0, 0.16, 0);
           const floorStrip = k.plane(root, len, 0.3, aoFloor, 0, 0.004, 0);
           const off = 0.006 * side.inward;

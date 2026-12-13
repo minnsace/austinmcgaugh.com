@@ -22,7 +22,7 @@ def build():
     col = lib.clear_collection("set_door")
     paint = material("door_paint", "plain", "#27313a", "#252e37", rough=(0.46, 0.52), bump=0.015, scale=40)
     steel = material("door_steel", "metal", "#1c1d20", "#151618", rough=(0.45, 0.6), metal=0.85, bump=0.05)
-    brass = material("door_brass", "metal", "#b08d57", "#8f7044", rough=(0.25, 0.4), metal=1.0, bump=0.02)
+    brass = material("door_brass", "metal", "#b08d57", "#8f7044", rough=(0.25, 0.4), metal=.51, bump=0.02)
     brushed = material("door_kick", "metal", "#9a9da2", "#7f8287", rough=(0.3, 0.45), metal=1.0, bump=0.06,
                        scale=40)
     oak = material("door_oak", "wood", "#7a5a3a", "#5e4329", rough=(0.4, 0.58), bump=0.1, grain_axis="X")
@@ -34,8 +34,8 @@ def build():
     p = 0.008  # proud of the slab face
     zf = ZF - p / 2
     for x in (HINGE_X + 0.06, CX + W / 2 - 0.06):
-        parts.append(rbox(col, "stile", 0.12, H - 0.02, p, (x, H / 2 + 0.012, zf), bevel=0.003, mat=paint))
-    for y, h in ((H - 0.06 + 0.012, 0.12), (1.02, 0.2), (0.13, 0.24)):
+        parts.append(rbox(col, "stile", 0.12, H, p, (x, H / 2 + 0.012, zf), bevel=0.003, mat=paint))
+    for y, h in ((H - 0.06 + 0.012, 0.12), (1.02, 0.2), (0.131, 0.238)):
         parts.append(rbox(col, "rail", W - 0.24, h, p, (CX, y, zf), bevel=0.003, mat=paint))
     # Centre mullion in two lengths, rail to rail, so no two face pieces overlap.
     for y0, y1 in ((0.25, 0.92), (1.12, H - 0.108)):
@@ -49,12 +49,18 @@ def build():
                 parts.append(rbox(col, "bead", bw, bh, 0.006, (bx, by, ZF - 0.003), bevel=0.002, mat=paint))
     # Kick plate.
     parts.append(rbox(col, "kick", W - 0.08, 0.2, 0.002, (CX, 0.115, ZF - p - 0.001), bevel=0.0008, mat=brushed))
-    # Frame: black steel jambs and head, as v3, now with a stop and bevels.
-    for x in (CX - W / 2 - 0.05, CX + W / 2 + 0.05):
-        parts.append(rbox(col, "jamb", 0.06, 2.32, 0.1, (x, 1.16, 4.15), bevel=0.004, mat=steel))
-    parts.append(rbox(col, "head", W + 0.16, 0.06, 0.1, (CX, 2.32 + 0.03, 4.15), bevel=0.004, mat=steel))
-    # Threshold.
-    parts.append(rbox(col, "threshold", W + 0.1, 0.018, 0.12, (CX, 0.009, 4.16), bevel=0.004, mat=oak))
+    # 3 mm shadow gap on all edges, closed behind by overlapping stops.
+    bottom=.012
+    head=bottom+H+.003
+    reveal=W+.006
+    for sign in (-1,1):
+        x=CX+sign*(reveal/2+.0515)
+        parts.append(rbox(col,"jamb",.103,head,.109,(x,head/2,4.148),bevel=.003,mat=steel))
+        parts.append(rbox(col,"rebate",.042,H+.006,.019,(CX+sign*.5,head/2,4.186),bevel=.002,mat=steel))
+    parts.append(rbox(col,"head",reveal+.206,2.379-head,.109,(CX,(head+2.379)/2,4.148),bevel=.003,mat=steel))
+    parts.append(rbox(col,"stop",1.005,.045,.021,(CX,head-.003,4.186),bevel=.002,mat=steel))
+    parts.append(rbox(col,"weatherseal",1.009,.025,.016,(CX,.0125,4.186),bevel=.002,mat=steel))
+    parts.append(rbox(col,"threshold",reveal,.009,.095,(CX,.0045,4.142),bevel=.002,mat=oak))
     # Hinges: knuckle barrels on the west edge.
     for y in (0.25, 1.12, 2.0):
         parts.append(cyl(col, "hinge", 0.008, 0.008, 0.1, (HINGE_X - 0.002, y, ZF - 0.004), segs=12, bevel=0.001,
