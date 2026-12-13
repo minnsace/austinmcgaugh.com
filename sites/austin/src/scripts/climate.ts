@@ -80,7 +80,7 @@ export function environment(
   };
   const hemi = scene.children.find((o: any) => o.isHemisphereLight);
   const lamps = scene.children
-    .filter((o: any) => o.isPointLight)
+    .filter((o: any) => o.isPointLight||o.isSpotLight)
     .map((o: any) => ({
       o,
       v: o.intensity,

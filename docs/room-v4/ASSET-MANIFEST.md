@@ -178,3 +178,4 @@ The final head uses a second 512² fur projection to shade the remeshed chin, wh
 
 Finish carpentry and smalls · 24,856 triangles · 749,132 raw bytes · 191,036 optimized bytes. Case lettering and poster prints share artwork.
 Round 2 · Mia · 78,140 triangles · 3,182,376 raw bytes · 848,036 shipped bytes. The head and its pivots scale by 0.848. Two 512² coat maps and a 128² radial iris. The torso now has a narrower waist and a maximum hindquarter width of 192 mm. The feet are continuous, furrowed surfaces.
+Round 2 · Desk · 38,704 triangles · 3,721,384 raw bytes · 638,628 shipped bytes. 1.70 × 0.72 m at 770 mm. 598 × 337 mm and 299 × 530 mm active screens, 19.05 mm key pitch, 480 mm chair cushion centre, 1.175 m seated review eye. PC relocated from the game console to below the right edge of the desk.

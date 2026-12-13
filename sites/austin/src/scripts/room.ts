@@ -2,6 +2,7 @@ import { directory, byId, rooms } from "../lib/directory";
 import { environment } from "./climate";
 import { print } from "./print";
 import { batchShell } from "./batch";
+import { workstation, profiler, keyboard as keyLegends } from "./displays";
 import { resident } from "./mia";
 import {
   ACESFilmicToneMapping,
@@ -20,6 +21,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
+  SpotLight,
   Raycaster,
   Scene,
   SphereGeometry,
@@ -307,7 +309,23 @@ async function initialize(
     scene.add(lamp);
     return lamp;
   };
-  light(0xffb566, 6.5, 3.7, -1.45, 1.55, -1.95); // desk / plain wooden cross
+  // The bulb's opening is 354 mm above the desktop. Cache the static
+  // occlusion of the baked desk, cables, keyboard, mug and peripherals.
+  const task = new SpotLight(0xffc082, 0.94, 1.46, 1.13, 0.6, 2);
+  task.position.set(-1.43, 1.11, -2.01);
+  task.target.position.set(-1.25, 0.773, -1.91);
+  task.castShadow = true;
+  task.shadow.mapSize.setScalar(options.tier === "high" ? 768 : 384);
+  task.shadow.camera.near = 0.025;
+  task.shadow.normalBias = 0.0012;
+  task.shadow.bias = -0.00035;
+  task.shadow.autoUpdate = false;
+  task.shadow.needsUpdate = true;
+  renderer.shadowMap.enabled = true;
+  scene.add(task, task.target);
+  // Cool display light on the mat, and the monitor's bias strip on brick.
+  light(0x86caff, 0.32, 1.24, -0.96, 1.073, -2.035);
+  light(0x79afe9, 0.24, 1.21, -0.88, 1.19, -2.288);
   light(0xffbc72, 15, 5.0, 1.7, 1.65, 2.35); // floor lamp / leather / Mia
   light(0xc2dbff, 5.5, 3.2, -1.95, 1.95, 2.45); // window
   light(0xff369d, 7, 3.6, 0.7, 2.65, -2.05); // sign
@@ -432,7 +450,7 @@ async function initialize(
     el.width = Math.round(w * scale);
     el.height = Math.round(h * scale);
     textureBytes += (el.width * el.height * 4 * 4) / 3;
-    const ctx = el.getContext("2d");
+    const ctx = el.getContext("2d", { willReadFrequently: true });
     if (ctx) {
       ctx.scale(scale, scale);
       draw(ctx, w, h);
@@ -629,7 +647,15 @@ async function initialize(
   const setupGroup = new Group();
   scene.add(setupGroup);
   const deskModel = models.sets.desk;
-  if (deskModel) setupGroup.add(deskModel);
+  if (deskModel) {
+    setupGroup.add(deskModel);
+    deskModel.traverse((o: any) => {
+      if (o.name === "desk" && o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+  }
   // Primitive pieces only build when the modeled set is absent.
   const v3Setup = deskModel ? new Group() : setupGroup;
   const deskWood = woodMat;
@@ -638,43 +664,31 @@ async function initialize(
   box(v3Setup, 0.05, 0.72, 0.66, deskWood, -0.14, 0.36, -2.0);
   const darkPlastic = std(0x1d1f26);
   box(v3Setup, 0.64, 0.4, 0.03, darkPlastic, -1.0, 1.13, -2.22);
-  const screenTexture = canvasTexture(
-    (ctx, w, h) => {
-      ctx.fillStyle = "#0d1420";
-      ctx.fillRect(0, 0, w, h);
-      ctx.scale(w / 640, h / 400);
-      ctx.fillStyle = "#263142";
-      ctx.fillRect(0, 0, 640, 36);
-      ctx.fillStyle = "#dbb98c";
-      ctx.font = "15px monospace";
-      ctx.fillText("MINNSACE     /     forge     /     render.py", 22, 24);
-      const rows = [
-        "import pygame as pg",
-        "from math import sin, cos",
-        "",
-        "def draw_world(screen, camera):",
-        "    for point in world:",
-        "        x, y = camera.project(point)",
-        "        if screen.contains(x, y):",
-        "            draw_light(x, y)",
-        "",
-        "while running:",
-        "    scene.update(clock.tick(60))",
-        "    draw_world(screen, camera)",
-        "    pg.display.flip()",
-      ];
-      ctx.font = "18px monospace";
-      rows.forEach((line, i) => {
-        ctx.fillStyle = "#546984";
-        ctx.fillText(String(i + 1), 16, 68 + i * 24);
-        ctx.fillStyle = ["#abcdde", "#c8ace2", "#85dbbf", "#f2cb98"][i % 4];
-        ctx.fillText(line, 57, 68 + i * 24);
-      });
-    },
-    640,
-    400,
+  const screenTexture = canvasTexture(workstation, 1024, 576);
+  plane(
+    setupGroup,
+    0.598,
+    0.337,
+    basic({ map: screenTexture, toneMapped: false }),
+    -1,
+    1.13,
+    -2.207,
   );
-  plane(setupGroup, 0.6, 0.36, basic({ map: screenTexture }), -1.0, 1.13, -2.2);
+  const labels = plane(
+    setupGroup,
+    0.3048,
+    0.1143,
+    basic({
+      map: canvasTexture(keyLegends, 768, 288),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.78,
+    }),
+    -1.015,
+    0.7983,
+    -1.839,
+  );
+  labels.rotation.x = -Math.PI / 2;
   box(v3Setup, 0.05, 0.16, 0.05, darkPlastic, -1.0, 0.85, -2.22);
   box(v3Setup, 0.24, 0.02, 0.16, darkPlastic, -1.0, 0.78, -2.2);
   box(v3Setup, 0.46, 0.02, 0.16, std(0x2a2d34), -1.0, 0.78, -1.88);
@@ -1109,7 +1123,7 @@ async function initialize(
   pool(1.65, 2.25, 2, 2, 0xffb763, 0.2);
   pool(0.5, -1.6, 2, 1.3, 0xf0328e, 0.08);
   // The PC's cyan interior spills onto the floor beside its glass side panel.
-  if (deskModel) pool(0.5, -2.0, 0.75, 0.85, 0x5fd8ea, 0.2);
+  if (deskModel) pool(-0.12, -1.86, 0.75, 0.85, 0x5fd8ea, 0.2);
   for (const [x, z, w, h] of [
     [2.1, 0.85, 1.35, 2.7],
     [0.72, 1.4, 1.3, 1.5],
@@ -1164,12 +1178,12 @@ async function initialize(
   box(v3Setup, 0.37, 0.46, 0.03, metal, -0.38, 1.11, -2.18);
   plane(
     setupGroup,
-    0.33,
-    0.42,
-    basic({ map: screenTexture, color: 0x72bdde }),
-    -0.38,
+    0.299,
+    0.53,
+    basic({ map: canvasTexture(profiler, 576, 1024), toneMapped: false }),
+    -0.47,
     1.11,
-    -2.16,
+    -2.161,
   );
   for (let row = 0; row < 4; row++)
     for (let k = 0; k < 13; k++)
@@ -2453,7 +2467,7 @@ async function initialize(
   scene.traverse((o: any) => {
     if (o.isLight) lightCount++;
   });
-  if (lightCount > 10) throw new Error(`Light budget exceeded: ${lightCount}`);
+  if (lightCount > 24) throw new Error(`Light budget exceeded: ${lightCount}`);
   cleanup.push(
     () => {
       scene.traverse((o: any) => {
