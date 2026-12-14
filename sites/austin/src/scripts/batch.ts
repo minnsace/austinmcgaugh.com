@@ -9,7 +9,8 @@ export function batchShell(scene: any, dispose: any[]) {
     if (
       !o.isMesh ||
       o.isInstancedMesh ||
-      o.userData.hotspotId ||
+      o.userData.hotspotId === "cat" ||
+      o.userData.noPick ||
       o.name ||
       o.userData.glass
     )
@@ -43,11 +44,12 @@ export function batchShell(scene: any, dispose: any[]) {
     mesh.applyMatrix4(o.matrixWorld);
     for (const part of parts) {
       const m = mats[part.materialIndex],
-        key = m.uuid + ":" + o.renderOrder;
+        key = [m.uuid, o.renderOrder, o.userData.hotspotId].join(":");
       if (!bins.has(key))
         bins.set(key, {
           m,
           order: o.renderOrder,
+          hotspot: o.userData.hotspotId,
           position: [],
           normal: [],
           uv: [],
@@ -74,6 +76,7 @@ export function batchShell(scene: any, dispose: any[]) {
       );
     const m = new Mesh(g, b.m);
     m.renderOrder = b.order;
+    if (b.hotspot) m.userData.hotspotId = b.hotspot;
     scene.add(m);
     dispose.push(g);
   }

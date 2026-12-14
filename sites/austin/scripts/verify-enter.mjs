@@ -97,16 +97,14 @@ try {
     await page.goto(base + "/");
     await page.locator("#enter").click();
     await page.waitForSelector(".room-live canvas", { timeout: 60000 });
-    // The Explore button lives in the door panel: the page keeps a hidden
-    // template copy and clones it into the open dialog, so #begin matches
-    // two elements. Wait for the dialog and use the visible one.
     await page.waitForSelector("#panel[open]", { timeout: 60000 });
     // Prove the button is what a visitor's pointer would hit — the top
     // element at its own centre — then force the click. A normal click's
     // frame-stability check starves in CI, where the software renderer
     // saturates the main thread and animation frames crawl; the hit test
     // above keeps the reachability evidence the stability check gave.
-    const begin = page.locator("#begin:visible");
+    const begin = page.locator("#begin");
+    assert.equal(await begin.count(), 1);
     const hit = await begin.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return (
@@ -121,6 +119,10 @@ try {
     const backend = await page
       .locator("#room-stage")
       .getAttribute("data-renderer");
+    await page.waitForSelector('[data-models="17"]', {
+      state: "attached",
+      timeout: 60000,
+    });
     assert.equal(assets.size, 17);
     if (mode === "late-failure") assert.equal(backend, "webgl2");
     assert.ok(["webgpu", "webgl2"].includes(backend));

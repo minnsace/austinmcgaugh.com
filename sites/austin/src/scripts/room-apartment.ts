@@ -93,6 +93,7 @@ export interface ApartmentHandle {
   mia: Group;
   display(time: string, condition: string, warning: string): void;
   update(now: number): void;
+  mountDetail(name: string, model: Group): void;
 }
 
 /** Move a loaded model's meshes whose names start with `prefix` into `group`
@@ -110,6 +111,8 @@ function adoptFrom(
   });
   for (const o of found) {
     if (noPick) o.userData.noPick = true;
+    if (group.userData.hotspotId)
+      o.userData.hotspotId = group.userData.hotspotId;
     group.attach(o);
   }
 }
@@ -479,9 +482,18 @@ export function buildApartment(k: Kit): ApartmentHandle {
   // piece moves into the group that carries its hotspot. Without it, the v3
   // primitives below build instead. Herbs, pendants, the fridge screen and the
   // glow decals stay code-side either way.
+  // The shell owns the targets, including the fridge display and mirror.
+  // When a split model arrives, attach its pieces to those same targets.
+  const parts = new Map<Group, Array<(loaded: Group) => void>>();
+  function bind(model: Group, group: Group, prefix: string, noPick = false) {
+    if (!parts.has(model)) parts.set(model, []);
+    parts
+      .get(model)!
+      .push((loaded) => adoptFrom(loaded, group, prefix, noPick));
+  }
   const kitchenModel = k.models.kitchen;
   const adopt = (group: Group, prefix: string, noPick = false) =>
-    adoptFrom(kitchenModel, group, prefix, noPick);
+    bind(kitchenModel, group, prefix, noPick);
   // Fridge at the west end of the north run, beside the wide doorway.
   const fridgeGroup = new Group();
   root.add(fridgeGroup);
@@ -1274,7 +1286,7 @@ export function buildApartment(k: Kit): ApartmentHandle {
   root.add(mirrorGroup);
   if (!bathModel)
     k.box(mirrorGroup, 0.78, 0.96, 0.025, k.metal, 6.15, 1.62, 6.588);
-  adoptFrom(bathModel, mirrorGroup, "bath_mirror");
+  bind(bathModel, mirrorGroup, "bath_mirror");
   k.plane(
     mirrorGroup,
     0.72,
@@ -1303,8 +1315,8 @@ export function buildApartment(k: Kit): ApartmentHandle {
   ui.rotation.y = Math.PI;
   ui.userData.noPick = true;
   k.register(mirrorGroup, "mirror");
-  adoptFrom(bathModel, root, "bath_main");
-  adoptFrom(bathModel, root, "bath_glass", true);
+  bind(bathModel, root, "bath_main");
+  bind(bathModel, root, "bath_glass", true);
   // Cyan LED strips: under the mirror and along the ceiling cove.
   const cyan = k.basic({ color: 0x46e6ff });
   k.box(root, 0.7, 0.01, 0.015, cyan, 6.15, 1.155, 6.585);
@@ -1555,6 +1567,19 @@ export function buildApartment(k: Kit): ApartmentHandle {
       m.font = "22px Instrument Sans";
       m.fillText(condition, 49, 141);
       mirrorUi.needsUpdate = true;
+    },
+    mountDetail(name, model) {
+      const target = k.models[name]!;
+      const bindings = parts.get(target);
+      if (bindings) {
+        for (const attach of bindings) attach(model);
+      } else {
+        if (target.userData.hotspotId)
+          model.traverse(
+            (o: Object3D) => (o.userData.hotspotId = target.userData.hotspotId),
+          );
+        target.add(model);
+      }
     },
     update() {},
   };

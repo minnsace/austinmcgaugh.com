@@ -6,34 +6,18 @@ export function bootRoom() {
   const landing = el("landing"),
     host = el("room-stage"),
     enter = el("enter") as HTMLButtonElement,
-    rotate = el("rotate"),
-    pocket = el("pocket"),
     progress = el("progress");
   const pref = matchMedia("(prefers-reduced-motion: reduce)");
-  const portrait = matchMedia("(orientation: portrait)");
   const phone = () =>
     isPhone(
       matchMedia("(pointer:coarse)").matches,
       screen.width,
       screen.height,
     );
-  let opt = false,
-    shown = false,
-    starting = false,
+  let starting = false,
     ready = false,
-    timer = 0,
     returning = false;
-  const record = (key: string) => {
-    try {
-      const k = "door.count." + key;
-      localStorage.setItem(
-        k,
-        String((Number(localStorage.getItem(k)) || 0) + 1),
-      );
-    } catch {}
-  };
   try {
-    opt = sessionStorage.getItem("portrait") === "yes";
     returning = !!sessionStorage.getItem("apartment");
   } catch {}
   const canRender =
@@ -51,42 +35,21 @@ export function bootRoom() {
     host.classList.remove("room-live");
   }
   const deep = byId.has(location.hash.slice(1));
-  const gate = () => phone() && portrait.matches && !opt;
   function refresh() {
-    const locked = gate();
-    if (locked && !shown) {
-      shown = true;
-      record("shown");
-      timer = window.setTimeout(() => (el("rescue").hidden = false), 9000);
-    } else if (!locked && shown) {
-      shown = false;
-      clearTimeout(timer);
-      el("rescue").hidden = true;
-      record(opt ? "portrait" : "rotated");
-    }
-    rotate.hidden = !locked;
-    pocket.hidden = !locked;
-    landing.hidden = ready && !locked;
-    host.hidden = !starting || locked;
-    enter.hidden = locked || !canRender;
+    landing.hidden = ready;
+    host.hidden = !starting;
+    enter.hidden = !canRender;
     if (!canRender)
       progress.textContent =
         "3D is unavailable here. Explore the building directory below.";
-    if (!locked && canRender && (deep || returning) && !starting && !failed)
-      void launch(false);
+    if (canRender && (deep || returning) && !starting && !failed) void launch();
   }
-  async function launch(gesture: boolean) {
-    if (starting || gate() || !canRender) return;
+  async function launch() {
+    if (starting || !canRender) return;
     if (failed) resetStage();
     failed = false;
     starting = true;
     enter.disabled = true;
-    if (gesture && /Android/.test(navigator.userAgent) && phone() && !opt) {
-      document.documentElement
-        .requestFullscreen?.()
-        .then(() => (screen.orientation as any).lock?.("landscape"))
-        .catch(() => {});
-    }
     progress.textContent = "Opening my cyber space…";
     host.hidden = false;
     host.style.visibility = "hidden";
@@ -125,25 +88,11 @@ export function bootRoom() {
       starting = false;
       failed = true;
       enter.disabled = false;
-      enter.hidden = gate();
+      enter.hidden = false;
       enter.textContent = "Try again";
     }
   }
-  enter.onclick = () => void launch(true);
-  el("portrait").onclick = () => {
-    opt = true;
-    try {
-      sessionStorage.setItem("portrait", "yes");
-    } catch {}
-    refresh();
-    void launch(false);
-  };
-  window.addEventListener("pagehide", () => {
-    if (shown) record("left");
-  });
-  window.addEventListener("resize", refresh);
-  portrait.addEventListener("change", refresh);
-  screen.orientation?.addEventListener("change", refresh);
+  enter.onclick = () => void launch();
   if (import.meta.env.DEV && location.search.includes("room-stance"))
     returning = true;
   refresh();

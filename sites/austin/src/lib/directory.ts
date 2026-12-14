@@ -261,9 +261,9 @@ add(
   "about",
   "Front door · controls",
   "Welcome in",
-  "Click Explore to lock the mouse. Look around and walk with W A S D. Click or press E to interact. Esc frees the mouse. Click anywhere in the room to lock again. Alt-click opens an object directly. M or Tab opens the index. On touch, drag to look and tap to move.",
+  "Click Explore to lock the mouse. Look around and walk with W A S D. Click or press E to interact. Esc frees the mouse. Click anywhere in the room to lock again. Alt-click opens an object directly. M or Tab opens the index. On touch, use the left stick to walk and the right stick to look.",
   [],
-  "On a phone, move with the left thumb and drag with the right. Tap a clear spot on the floor to walk there. Escape closes a panel.",
+  "On a phone, slide either thumb from its resting spot. Push farther to move faster. Tap an object to open it. Tap a clear spot on the floor to walk there. Escape closes a panel.",
 );
 export const directory = entries;
 export const byId = new Map(entries.map((e) => [e.id, e]));

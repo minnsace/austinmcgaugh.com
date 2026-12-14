@@ -8,11 +8,14 @@ import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
 
 const models = fileURLToPath(new URL("./public/models/room/", import.meta.url));
-const hash = createHash("sha256");
+const versions = {};
 for (const file of readdirSync(models)
   .filter((f) => f.endsWith(".glb"))
   .sort())
-  hash.update(file).update(readFileSync(join(models, file)));
+  versions[file.slice(0, -4)] = createHash("sha256")
+    .update(readFileSync(join(models, file)))
+    .digest("hex")
+    .slice(0, 16);
 export default defineConfig({
   site: "https://austinmcgaugh.com",
   trailingSlash: "always",
@@ -67,9 +70,7 @@ export default defineConfig({
   },
   vite: {
     define: {
-      "import.meta.env.PUBLIC_ROOM_ASSETS": JSON.stringify(
-        hash.digest("hex").slice(0, 16),
-      ),
+      "import.meta.env.PUBLIC_ROOM_ASSETS": JSON.stringify(versions),
     },
     ssr: {
       noExternal: ["@digital-forge/ui"],

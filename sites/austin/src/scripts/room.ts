@@ -1,3 +1,5 @@
+import { indexPicking } from "./picking";
+import { twinSticks } from "./sticks";
 import { directory, byId, rooms } from "../lib/directory";
 import { environment } from "./climate";
 import { print } from "./print";
@@ -44,7 +46,13 @@ import {
   carpet,
   neon,
 } from "./room-surfaces";
-import { canStand, clearLine, roomAt, routeTo } from "./room-navigation";
+import {
+  canStand,
+  clearLine,
+  roomAt,
+  routeTo,
+  prepareRoutes,
+} from "./room-navigation";
 import { buildApartment } from "./room-apartment";
 import { buildExterior } from "./room-exterior";
 import { loadModels } from "./room-models";
@@ -266,31 +274,35 @@ async function initialize(
   );
 
   // v4 modeled sets: fetch in parallel with the procedural build below.
-  const MODEL_SETS: ModelSet[] = [
+  const shell: ModelSet[] = [
     "sofa",
-    "bed",
     "desk",
-    "kitchen",
     "cattree",
     "mia",
     "lounge",
     "finishes",
     "bookshelf",
-    "bath",
     "living",
-    "wardrobe",
     "lamps",
     "frames",
     "rugs",
     "plants",
     "door",
   ];
-  const modelsReady = loadModels(
-    MODEL_SETS,
-    options.tier,
-    options.tier === "high" ? 8 : 4,
-  );
+  const details: ModelSet[] = ["kitchen", "bed", "wardrobe", "bath"];
+  const total = shell.length + details.length;
+  const progress = document.getElementById("progress")!;
+  const stream = document.getElementById("stream")!;
+  const anisotropy = options.tier === "high" ? 8 : 4;
+  let loaded = 0;
+  host.dataset.models = "0";
+  progress.textContent = "Loading the living room…";
+  const modelsReady = loadModels(shell, options.tier, anisotropy, () => {
+    progress.textContent =
+      "Loading the living room · " + ++loaded + " / " + shell.length;
+  });
 
+  prepareRoutes();
   const scene = new Scene();
   scene.background = new Color(0x030711);
 
@@ -622,6 +634,11 @@ async function initialize(
   for (const x of [-2.68, 2.68])
     box(roomGroup, 0.044, 0.057, 6.508, metal, x, 3.27, 0.9);
   const models = await modelsReady;
+  // Reserve attachment points so the rest of the apartment can be walked
+  // immediately, with the final transforms and collision footprints.
+  for (const name of details) models.sets[name] = new Group();
+  host.dataset.models = String(loaded);
+  progress.textContent = "Preparing lights and surfaces…";
   // Generate grain in metres on the bevelled solid wood
   // pieces. The articulated props and baked upholstery keep their own UVs.
   models.sets.finishes?.updateMatrixWorld(true);
@@ -1722,6 +1739,7 @@ async function initialize(
     register(group, defs.get(id)!);
   }
   batchShell(scene, disposables);
+  indexPicking(scene);
   const mia = resident(apartment.mia, models.sets.lounge, host);
   const contactShadow = plane(
     scene,
@@ -2013,9 +2031,17 @@ async function initialize(
     drag = false,
     showAll = false,
     keyboard = true;
-  let dx = 0,
-    dy = 0,
-    downX = 0,
+  const coarse = matchMedia("(pointer:coarse)");
+  const sticks = twinSticks(
+    host,
+    () => {
+      cancelGlide();
+      keyboard = pointer = drag = false;
+    },
+    tap,
+    signal,
+  );
+  let downX = 0,
     downY = 0,
     clientX = 0,
     clientY = 0;
@@ -2066,8 +2092,7 @@ async function initialize(
       .filter(
         (m) =>
           m.visible &&
-          Math.hypot(m.x - x, m.y - y) <
-            (matchMedia("(pointer:coarse)").matches ? 22 : 12),
+          Math.hypot(m.x - x, m.y - y) < (coarse.matches ? 22 : 12),
       )
       .sort(
         (a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
@@ -2104,7 +2129,7 @@ async function initialize(
   };
   const stop = () => {
     keys.clear();
-    dx = dy = 0;
+    sticks.stop();
     velocity.setScalar(0);
     drag = false;
   };
@@ -2207,8 +2232,14 @@ async function initialize(
       widget.append(iframe);
     }
     get("copy").textContent = "Copy link";
-    if (id === "door")
-      get("begin").onclick = (e) => {
+    if (id === "door") {
+      const begin = content.querySelector<HTMLButtonElement>("[data-begin]")!;
+      if (coarse.matches) {
+        content.querySelector("p")!.textContent =
+          "Slide your left thumb to walk and your right thumb to look around. Tap an object to open it, or use the index to jump to a room.";
+      }
+      begin.id = "begin";
+      begin.onclick = (e) => {
         close();
         teleport(roomStance("living"));
         const type = (e as PointerEvent).pointerType;
@@ -2219,6 +2250,7 @@ async function initialize(
           requestLook();
         save();
       };
+    }
     panelExtras();
     if (!panel.open) panel.showModal();
     panel.scrollTop = 0;
@@ -2266,8 +2298,8 @@ async function initialize(
   }
   function showIndex() {
     unlock();
-    close();
-    stop();
+    if (panel.open) close();
+    else stop();
     cancelGlide();
     index.showModal();
   }
@@ -2404,6 +2436,13 @@ async function initialize(
     { signal },
   );
   window.addEventListener("keyup", (e) => keys.delete(e.code), { signal });
+  // Touch activation happens on pointerup. Suppress the compatibility
+  // click so it cannot follow a link in a panel that just opened.
+  for (const surface of [canvas, get("sticks")])
+    surface.addEventListener("touchend", (e) => e.preventDefault(), {
+      passive: false,
+      signal,
+    });
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || blocked()) return;
     if (locked()) {
@@ -2449,39 +2488,21 @@ async function initialize(
     if (!drag) return;
     drag = false;
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > CLICK_TRAVEL) return;
-    const id = hit(e.clientX, e.clientY);
+    tap(e.clientX, e.clientY);
+  };
+  function tap(x: number, y: number) {
+    if (blocked()) return;
+    const id = hit(x, y);
     if (id) {
       open(id);
       return;
     }
-    const p = rays(e.clientX, e.clientY)?.point;
+    const p = rays(x, y)?.point;
     if (p && p.y < 0.09 && canStand(p) && !mia.blocks(p))
       flyTo({ ...current, position: p });
-  };
+  }
   canvas.onpointercancel = () => (drag = false);
   canvas.onpointerleave = () => (pointer = false);
-  const stick = get("stick"),
-    nub = stick.firstElementChild as HTMLElement;
-  function pad(e: PointerEvent) {
-    if (!stick.hasPointerCapture(e.pointerId)) return;
-    const r = stick.getBoundingClientRect(),
-      x = e.clientX - r.left - r.width / 2,
-      y = e.clientY - r.top - r.height / 2;
-    const d = Math.max(36, Math.hypot(x, y));
-    dx = x / d;
-    dy = y / d;
-    nub.style.transform = "translate(" + dx * 33 + "px," + dy * 33 + "px)";
-  }
-  stick.onpointerdown = (e) => {
-    cancelGlide();
-    stick.setPointerCapture(e.pointerId);
-    pad(e);
-  };
-  stick.onpointermove = pad;
-  stick.onlostpointercapture = () => {
-    dx = dy = 0;
-    nub.style.transform = "";
-  };
   let lastPick = -1,
     lastRoom = "",
     lastX = -1,
@@ -2498,9 +2519,10 @@ async function initialize(
     }
     const w = host.clientWidth,
       h = host.clientHeight;
-    pins.hidden = blocked();
-    if (blocked()) {
-      prompt.hidden = true;
+    const modal = blocked();
+    if (pins.hidden !== modal) pins.hidden = modal;
+    if (modal) {
+      if (!prompt.hidden) prompt.hidden = true;
       return;
     }
     for (const m of markers) {
@@ -2516,7 +2538,7 @@ async function initialize(
         m.x < w - 8 &&
         m.y > 74 &&
         m.y < h - 14;
-      m.pin.hidden = !m.visible;
+      if (m.pin.hidden === m.visible) m.pin.hidden = !m.visible;
       if (m.visible)
         m.pin.style.transform = "translate(" + m.x + "px," + m.y + "px)";
     }
@@ -2540,10 +2562,13 @@ async function initialize(
           : mouse && id && host.dataset.look === "drag"
             ? "pointer"
             : "grab";
-      prompt.hidden = !target;
-      if (target)
-        prompt.textContent =
-          (keyboard ? "E  ·  " : "") + byId.get(target)!.label;
+      if (prompt.hidden === !!target) prompt.hidden = !target;
+      if (target) {
+        const label =
+          (keyboard && !coarse.matches ? "E  ·  " : "") +
+          byId.get(target)!.label;
+        if (prompt.textContent !== label) prompt.textContent = label;
+      }
     }
   }
   const resize = () => {
@@ -2648,8 +2673,24 @@ async function initialize(
   camera.rotation.set(current.pitch, current.yaw, 0, "YXZ");
   camera.updateMatrixWorld();
   climate.update(performance.now());
+  // Compile and upload even the surfaces behind the entry camera. Otherwise
+  // the first turn into the hall can block on a new pipeline or texture.
+  function includeOffscreen(root: Group) {
+    const restore: Mesh[] = [];
+    root.traverseVisible((o: Mesh) => {
+      if (o.isMesh && o.frustumCulled) {
+        restore.push(o);
+        o.frustumCulled = false;
+      }
+    });
+    return () => {
+      for (const o of restore) o.frustumCulled = true;
+    };
+  }
+  const restoreCulling = includeOffscreen(scene);
   await renderer.compileAsync(scene, camera);
   renderer.render(scene, camera);
+  restoreCulling();
   // A modal reaches the top layer even over a hidden loading stage.
   // Expose entry actions only once this canvas has rendered successfully.
   if (!auditing) {
@@ -2663,6 +2704,36 @@ async function initialize(
     } else if (byId.has(deep)) focus(deep);
     else focus("door");
   }
+  // Start the next requests only after the first interactive frame. One
+  // decode at a time bounds upload work and avoids a burst of bitmap resizes.
+  async function furnish() {
+    stream.hidden = false;
+    for (const name of details) {
+      stream.textContent = "Loading furnishings · " + loaded + " / " + total;
+      await new Promise(requestAnimationFrame);
+      if (signal.aborted) return;
+      const detail = await loadModels([name], options.tier, anisotropy);
+      const model = detail.sets[name];
+      if (!model || signal.aborted) continue;
+      indexPicking(model);
+      const restore = includeOffscreen(model);
+      apartment.mountDetail(name, model);
+      // Wait until the animation loop has submitted a frame with this set.
+      await new Promise(requestAnimationFrame);
+      restore();
+      if (signal.aborted) return;
+      textureBytes += detail.textureBytes;
+      host.dataset.models = String(++loaded);
+    }
+    if (loaded === total) stream.hidden = true;
+    else
+      stream.textContent =
+        "Some furnishings couldn’t load · " + loaded + " / " + total;
+  }
+  void furnish().catch((error) => {
+    console.warn("Room detail unavailable", error);
+    stream.textContent = "Some furnishings couldn’t load.";
+  });
   last = sampleStart = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now(),
@@ -2712,22 +2783,27 @@ async function initialize(
         host.dataset.walk = "arrived";
       }
     } else {
+      const turnBy = sticks.turn(dt);
       current.yaw +=
+        turnBy.yaw +
         dt *
-        1.48 *
-        (Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight")));
+          1.48 *
+          (Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight")));
       current.pitch = clamp(
         current.pitch +
+          turnBy.pitch +
           dt *
             1.2 *
             (Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"))),
         -1.25,
         1.25,
       );
-      let forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) - dy;
-      let side = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + dx;
+      let forward =
+        Number(keys.has("KeyW")) - Number(keys.has("KeyS")) - sticks.walk.y;
+      let side =
+        Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + sticks.walk.x;
       const length = Math.hypot(side, forward);
-      if (length) {
+      if (length > 1) {
         forward /= length;
         side /= length;
       }
