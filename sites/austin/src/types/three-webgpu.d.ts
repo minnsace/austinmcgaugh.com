@@ -27,6 +27,9 @@ declare module "three/webgpu" {
   export type BoxGeometry = any;
   export const BoxGeometry: any;
   export type BoxHelper = any;
+  export const Box3: any;
+  export const Matrix4: any;
+  export const Ray: any;
   export const BoxHelper: any;
   export type CanvasTexture = any;
   export const CanvasTexture: any;

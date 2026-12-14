@@ -12,20 +12,7 @@ import {directory,rooms,sections} from "../lib/directory";
  <button id="enter" class="primary" hidden>Enter my cyber space <span aria-hidden="true">→</span></button>
  <p role="status" id="progress"></p>
  </div>
- <section id="rotate" hidden>
- <svg viewBox="0 0 32 32" width="36" aria-hidden="true"><rect x="8" y="2" width="16" height="28" rx="3"/><path d="M14 26h4"/></svg>
- <p>Turn your phone sideways — my cyber space needs the wide view.</p>
- <small id="rescue" hidden>Rotation locked? Check your phone’s rotation lock.</small>
- <button id="portrait">Continue in portrait anyway</button>
- </section>
  <Directory/>
- <div id="pocket" hidden>
- <p>Software engineer, game developer, and founder of Minnsace Inc.</p>
- <h2>Games</h2>
- {directory.filter(e=>e.section==="games"&&e.id.startsWith("poster")).map(e=><article><h3>{e.title}</h3><p>{e.body}</p><Links links={e.links}/></article>)}
- <article><h3>FreeSnakeGame</h3><Links links={[["FreeSnakeGame","https://freesnakegame.com/"]]}/></article>
- <h2>Contact</h2><Links links={directory.find(e=>e.id==="contact")!.links}/>
- </div>
 </main>
 <section id="room-stage" hidden aria-label="Cyber space">
  <canvas tabindex="0" id="room-canvas" aria-label="Walk with W A S D. Arrow keys look around. E opens an object. M opens the index."></canvas>
@@ -39,7 +26,10 @@ import {directory,rooms,sections} from "../lib/directory";
  </div>
  <button id="mouse-look" type="button">Click to look around</button>
  <button id="prompt" hidden></button>
- <div id="stick" aria-hidden="true"><span></span></div>
+ <div id="sticks" aria-hidden="true">
+  {["walk","look"].map(id=><div class="pad" id={id}><div class="ring"><span></span><small>{id}</small></div></div>)}
+ </div>
+ <div id="stream" role="status" hidden></div>
  <dialog id="index" aria-labelledby="index-title">
  <button class="close" aria-label="Close index">×</button>
  <h2 id="index-title">Cyber space index</h2>
@@ -67,7 +57,7 @@ import {directory,rooms,sections} from "../lib/directory";
  <h2 class="panel-heading">{e.title}</h2><p>{e.body}</p>
  {e.id==="clock"&&<p class="forecast"></p>}
  {e.id==="fridge"&&<p class="alerts"></p>}
- {e.id==="door"&&<button id="begin" class="primary">Explore the space →</button>}
+ {e.id==="door"&&<button data-begin class="primary">Explore the space →</button>}
  {e.more&&<details><summary>More</summary><p>{e.more}</p></details>}
  <Links links={e.links}/>
  {["poster-deadlight-tavern","games-shelf"].includes(e.id)&&<div class="widget"><small>Deadlight Tavern · store.steampowered.com · Store actions open a new tab</small></div>}

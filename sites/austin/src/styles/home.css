@@ -356,6 +356,14 @@ iframe {
 #index {
   width: min(90vw, 840px);
 }
+/* Keep the index layout ready between visits. A closed dialog stays
+   invisible, unfocusable and out of the document flow. */
+.room-live #index:not([open]) {
+  display: block;
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+}
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -426,24 +434,81 @@ input {
   font-size: 0.9rem;
   color: var(--dim);
 }
-#stick {
-  display: none;
+#stream {
   position: absolute;
-  left: calc(16px + var(--l));
-  bottom: calc(7px + var(--b));
-  background: #0c0e1244;
-  border: 1px solid #ffffff78;
-  width: 108px;
-  height: 108px;
-  border-radius: 50%;
-  touch-action: none;
-  place-items: center;
+  top: calc(var(--t) + 62px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--glass);
+  color: var(--dim);
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
 }
-#stick span {
-  background: #fff9ed96;
-  width: 42px;
-  height: 42px;
+#sticks {
+  display: none;
+}
+.pad {
+  position: absolute;
+  bottom: 0;
+  width: min(50%, 240px);
+  height: min(42%, calc(152px + var(--b)));
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#walk {
+  left: 0;
+}
+#look {
+  right: 0;
+}
+.ring {
+  position: absolute;
+  bottom: var(--b);
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
+  background: #0c0e124d;
+  border: 1px solid #ffffff80;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#walk .ring {
+  left: calc(var(--l) + 6px);
+}
+#look .ring {
+  right: calc(var(--r) + 6px);
+}
+.ring span {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff9ed99;
+  box-shadow: 0 1px 6px #0004;
+}
+.ring small {
+  position: absolute;
+  bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink);
+  text-shadow: 0 1px 3px #000;
+}
+.active .ring {
+  border-color: var(--warm);
+}
+.active span {
+  background: #ffcd9dda;
+}
+.active small {
+  visibility: hidden;
 }
 #mouse-look {
   display: none;
@@ -524,34 +589,28 @@ input {
     opacity: 0.35;
   }
 }
-#rotate svg {
-  width: 36px;
-  color: var(--warm);
-  animation: turn 3s infinite;
-}
-@keyframes turn {
-  40%,
-  75% {
-    transform: rotate(90deg);
-  }
-}
-#rotate small {
-  display: block;
-  margin-bottom: 1em;
-}
-#rotate button {
-  margin-bottom: 16px;
-}
 @media (pointer: coarse) {
-  #stick {
-    display: grid;
+  #room-stage.room-live:not(:has(dialog[open])) #sticks {
+    display: block;
+  }
+  #room-stage #prompt {
+    z-index: 1;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(var(--b) + 124px);
+    min-height: 48px;
+    max-width: 68%;
+    width: max-content;
   }
   #hud button {
     min-height: 48px;
   }
-  #prompt {
-    min-height: 48px;
-    max-width: 49%;
+}
+@media (pointer: coarse) and (min-width: 520px) {
+  #room-stage #prompt {
+    bottom: var(--b);
+    max-width: calc(100% - 320px);
   }
 }
 @media (max-width: 720px) {

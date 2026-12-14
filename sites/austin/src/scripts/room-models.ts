@@ -55,6 +55,7 @@ export async function loadModels(
   names: ModelSet[],
   tier: string,
   anisotropy: number,
+  onLoaded?: (name: ModelSet) => void,
 ): Promise<LoadedModels> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -62,11 +63,12 @@ export async function loadModels(
   const result: LoadedModels = { sets: {}, textureBytes: 0, triangles: 0 };
   const seen = new Set<unknown>();
 
-  const shrink = async (texture: any, slot: string) => {
+  const shrink = async (texture: any, slot: string, packed: boolean) => {
     // The packed roughness/metallic fields are low-frequency. Keep fine
     // color plates at full resolution on desktop.
-    const ratio =
-      slot === "roughnessMap" || slot === "metalnessMap"
+    const ratio = packed
+      ? scale
+      : slot === "roughnessMap" || slot === "metalnessMap"
         ? scale * 0.5
         : slot === "normalMap"
           ? scale * 0.5625
@@ -83,6 +85,7 @@ export async function loadModels(
       premultiplyAlpha: "none",
       colorSpaceConversion: "none",
     });
+    if (image instanceof ImageBitmap) image.close();
     texture.needsUpdate = true;
   };
 
@@ -90,12 +93,12 @@ export async function loadModels(
     names.map(async (name) => {
       try {
         // Model files are also available at their old stable paths on Pages.
-        // Include a build fingerprint so an older rig cannot be paired with new code.
+        // Include a per-file fingerprint so an older rig cannot be paired with new code.
         const url =
           "/models/room/" +
           name +
           ".glb?v=" +
-          import.meta.env.PUBLIC_ROOM_ASSETS;
+          import.meta.env.PUBLIC_ROOM_ASSETS[name];
         async function fetchSet(path: string) {
           const asset = await loader.loadAsync(path);
           if (name === "mia")
@@ -139,7 +142,11 @@ export async function loadModels(
             seen.add(texture);
             texture.anisotropy = anisotropy;
             jobs.push(
-              shrink(texture, slot).then(() => {
+              shrink(
+                texture,
+                slot,
+                !!gltf.parser.json.asset.extras?.roomPacked,
+              ).then(() => {
                 const img = texture.image as { width: number; height: number };
                 result.textureBytes += (img.width * img.height * 4 * 4) / 3;
               }),
@@ -149,6 +156,7 @@ export async function loadModels(
         await Promise.all(jobs);
         gltf.scene.name = `model:${name}`;
         result.sets[name] = gltf.scene;
+        onLoaded?.(name);
       } catch (error) {
         // The v3 primitive version of the piece stays in place.
         console.warn(`room model ${name} failed to load`, error);

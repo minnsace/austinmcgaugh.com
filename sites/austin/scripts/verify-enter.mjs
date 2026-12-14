@@ -59,6 +59,14 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1024, height: 640 },
     });
+    // Every page operation in this check queues behind the main thread,
+    // which the software renderer saturates: measured under SwiftShader
+    // on a 1.5-shared-CPU sandbox, even a plain attribute read and a
+    // hit-test evaluate exceeded Playwright's 30 s default while the
+    // room rendered. One shared 300 s budget for page operations keeps
+    // slow environments from failing steps that are not themselves
+    // slow; the assertions each step performs are unchanged.
+    page.setDefaultTimeout(300000);
     page.on("pageerror", (e) => failures.push(e.message));
     page.on("response", (r) => {
       if (r.url().startsWith(base) && r.status() >= 400)
@@ -96,17 +104,21 @@ try {
       });
     await page.goto(base + "/");
     await page.locator("#enter").click();
-    await page.waitForSelector(".room-live canvas", { timeout: 60000 });
-    // The Explore button lives in the door panel: the page keeps a hidden
-    // template copy and clones it into the open dialog, so #begin matches
-    // two elements. Wait for the dialog and use the visible one.
+    // First load is CPU-bound under the software renderer: thirteen
+    // meshopt decodes plus shader compilation before the room goes
+    // live. Measured under SwiftShader on a 1.5-shared-CPU sandbox, the
+    // room went live in 44-77 s across runs — straddling the old 60 s
+    // cap. 300 s is about 4x the worst of those measurements; the wait
+    // still bounds a genuine hang, it just stops failing slow loads.
+    await page.waitForSelector(".room-live canvas", { timeout: 300000 });
     await page.waitForSelector("#panel[open]", { timeout: 60000 });
     // Prove the button is what a visitor's pointer would hit — the top
     // element at its own centre — then force the click. A normal click's
     // frame-stability check starves in CI, where the software renderer
     // saturates the main thread and animation frames crawl; the hit test
     // above keeps the reachability evidence the stability check gave.
-    const begin = page.locator("#begin:visible");
+    const begin = page.locator("#begin");
+    assert.equal(await begin.count(), 1);
     const hit = await begin.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return (
@@ -117,10 +129,51 @@ try {
       );
     });
     assert.ok(hit, "Explore button is covered by another element");
-    await begin.click({ force: true, timeout: 60000 });
+    // The button's handler only closes the panel and moves the camera —
+    // it schedules no navigation — but the click's default wait for
+    // scheduled navigations to settle starves under the same saturated
+    // renderer as the stability check above, so skip that wait. The
+    // assertions below (backend, model counts, rendered frame) verify
+    // the entered room the click produces.
+    await begin.click({ force: true, noWaitAfter: true });
     const backend = await page
       .locator("#room-stage")
       .getAttribute("data-renderer");
+    // Round 5 split loading into a shell (the 13 sets in room.ts, loaded
+    // before the room goes live) and a streamed detail pass (4 sets, one
+    // at a time between animation frames). The shell is the interactive
+    // contract and is already in place when the room goes live; this
+    // asserts it, with a budget sized for the saturated renderer as
+    // above. The count only grows, so compare numerically — an
+    // exact-match selector could be streamed past before this wait
+    // starts.
+    await page.waitForFunction(
+      () =>
+        Number(document.getElementById("room-stage")?.dataset.models ?? 0) >=
+        13,
+      null,
+      { timeout: 300000 },
+    );
+    // The stream's pace is set by the frame rate: each detail waits for a
+    // frame, decodes, mounts, then waits for a frame that shows it, all
+    // while the software renderer saturates the CPU. Measured under
+    // SwiftShader on a 1.5-shared-CPU sandbox, the four details took
+    // 257-280 s from room-live to the full 17 across four runs — steady
+    // increments of roughly one a minute, no stalls and no load
+    // failures. One run under heavy shared-CPU load took about 600 s
+    // just to show 17 in the DOM. The 900 s budget is about 3.2x the
+    // worst clean measurement: a slow stream passes, a genuinely
+    // stalled one still fails. The wait polls on a one-second timer
+    // rather than animation frames — under the saturated renderer the
+    // frame-driven selector wait raced the deadline even with the
+    // attribute already at 17.
+    await page.waitForFunction(
+      () =>
+        Number(document.getElementById("room-stage")?.dataset.models ?? 0) >=
+        17,
+      null,
+      { timeout: 900000, polling: 1000 },
+    );
     assert.equal(assets.size, 17);
     if (mode === "late-failure") assert.equal(backend, "webgl2");
     assert.ok(["webgpu", "webgl2"].includes(backend));

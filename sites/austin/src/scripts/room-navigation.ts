@@ -44,7 +44,12 @@ export const DOORWAYS: Doorway[] = [
 ];
 
 /** Whole-apartment extent: 13.05 m × 9.7 m. */
-export const APARTMENT_BOUNDS = { minX: -2.7, maxX: 10.35, minZ: -3.1, maxZ: 6.6 };
+export const APARTMENT_BOUNDS = {
+  minX: -2.7,
+  maxX: 10.35,
+  minZ: -3.1,
+  maxZ: 6.6,
+};
 /** v2 name, kept for callers that only need the living room. */
 export const ROOM_BOUNDS = ROOMS.living;
 
@@ -84,8 +89,10 @@ export const FURNITURE: FloorRect[] = [
   { minX: 8.57, maxX: 9.3, minZ: 4.42, maxZ: 5.1 }, // toilet
 ];
 
+const interiors = Object.values(ROOMS);
+const entries = Object.entries(ROOMS);
 const insideRoom = (p: FloorPoint, r: number) =>
-  Object.values(ROOMS).some(
+  interiors.some(
     (room) =>
       p.x >= room.minX + r &&
       p.x <= room.maxX - r &&
@@ -106,7 +113,7 @@ const insideDoorway = (p: FloorPoint, r: number) =>
   );
 
 export function roomAt(p: FloorPoint): RoomName | null {
-  for (const [name, room] of Object.entries(ROOMS))
+  for (const [name, room] of entries)
     if (
       p.x >= room.minX &&
       p.x <= room.maxX &&
@@ -129,11 +136,39 @@ export function canStand(p: FloorPoint): boolean {
   );
 }
 export function clearLine(a: FloorPoint, b: FloorPoint): boolean {
-  const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.04);
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    r = PLAYER_RADIUS;
+  // Clip the segment against each expanded footprint once, instead of
+  // checking all furniture at every 4 cm sample. Edges remain walkable.
+  for (const box of FURNITURE) {
+    const x0 = box.minX - r,
+      x1 = box.maxX + r;
+    const z0 = box.minZ - r,
+      z1 = box.maxZ + r;
+    if (
+      Math.max(a.x, b.x) <= x0 ||
+      Math.min(a.x, b.x) >= x1 ||
+      Math.max(a.z, b.z) <= z0 ||
+      Math.min(a.z, b.z) >= z1
+    )
+      continue;
+    if (!dx || !dz) return false;
+    const enter = Math.max(
+      ((dx > 0 ? x0 : x1) - a.x) / dx,
+      ((dz > 0 ? z0 : z1) - a.z) / dz,
+    );
+    const exit = Math.min(
+      ((dx > 0 ? x1 : x0) - a.x) / dx,
+      ((dz > 0 ? z1 : z0) - a.z) / dz,
+    );
+    if (enter < exit) return false;
+  }
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   for (let i = 0; i <= steps; i++) {
-    const t = steps ? i / steps : 0;
-    if (!canStand({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }))
-      return false;
+    const t = i / steps;
+    const p = { x: a.x + dx * t, z: a.z + dz * t };
+    if (!insideRoom(p, r) && !insideDoorway(p, r)) return false;
   }
   return true;
 }
@@ -183,19 +218,41 @@ const graphNodes = () => {
   return staticNodes;
 };
 
+// The fixed edges do not depend on the visitor or their destination.
+// Prepare them during loading so a tap only tests the two endpoints.
+let edges: Uint8Array[] | undefined;
+export function prepareRoutes() {
+  if (edges) return edges;
+  const nodes = graphNodes();
+  const table = nodes.map(() => new Uint8Array(nodes.length));
+  nodes.forEach((p, i) => {
+    for (let j = 0; j < i; j++)
+      table[i][j] = table[j][i] = Number(clearLine(p, nodes[j]));
+  });
+  return (edges = table);
+}
+
 /** A small visibility graph gives glides collision-free corners and doorways. */
 export function routeTo(a: FloorPoint, b: FloorPoint): FloorPoint[] {
   if (!canStand(a) || !canStand(b)) return [];
   if (clearLine(a, b)) return [b];
   const nodes = [a, b, ...graphNodes()];
+  const visibility = prepareRoutes();
   const costs = nodes.map(() => Infinity),
     previous = nodes.map(() => -1),
     visited = new Set<number>();
+  // Euclidean distance never overestimates the remaining walk. Avoid
+  // testing sight lines to corners that cannot improve the shortest route.
+  const remaining = nodes.map((p) => Math.hypot(b.x - p.x, b.z - p.z));
   costs[0] = 0;
   while (visited.size < nodes.length) {
     let best = -1;
     nodes.forEach((_, i) => {
-      if (!visited.has(i) && (best < 0 || costs[i] < costs[best])) best = i;
+      if (
+        !visited.has(i) &&
+        (best < 0 || costs[i] + remaining[i] < costs[best] + remaining[best])
+      )
+        best = i;
     });
     if (best < 0 || !Number.isFinite(costs[best])) break;
     if (best === 1) {
@@ -208,7 +265,13 @@ export function routeTo(a: FloorPoint, b: FloorPoint): FloorPoint[] {
       if (visited.has(i)) return;
       const cost =
         costs[best] + Math.hypot(p.x - nodes[best].x, p.z - nodes[best].z);
-      if (cost >= costs[i] || !clearLine(nodes[best], p)) return;
+      if (cost >= costs[i] || cost + remaining[i] >= costs[1]) return;
+      if (
+        best < 2 || i < 2
+          ? !clearLine(nodes[best], p)
+          : !visibility[best - 2][i - 2]
+      )
+        return;
       costs[i] = cost;
       previous[i] = best;
     });
